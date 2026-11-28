@@ -11,7 +11,7 @@
     "eval:mcp-tools": "tsx mcp-tools/generate-tools.ts && tsx run-eval.ts mcp-tools/promptfooconfig.yaml",
     "eval:agent-chat": "tsx agent-chat/generate-tools.ts && tsx run-eval.ts agent-chat/promptfooconfig.yaml",
     "eval:agent-chat-latency": "tsx agent-chat/generate-tools.ts && tsx agent-chat/latency.ts",
-    "eval:all": "tsx run-eval.ts promptfooconfig.yaml",
+    "eval:all": "tsx run-all.ts",
     "eval:view": "promptfoo view"
   },
   "devDependencies": {
