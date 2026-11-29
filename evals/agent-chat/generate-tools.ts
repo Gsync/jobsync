@@ -1,7 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getTools } from './tools';
+import { getPasteTurnTools, getTools } from './tools';
 
 // promptfoo's tools: loader imports TS but returns an empty namespace, so the
 // array is materialized to JSON on every eval run. Generated, never edited.
-writeFileSync(join(__dirname, 'tools.json'), JSON.stringify(getTools(), null, 2) + '\n');
+const write = (file: string, tools: unknown) => writeFileSync(join(__dirname, file), JSON.stringify(tools, null, 2) + '\n');
+write('tools.json', getTools());
+write('tools-paste-turn.json', getPasteTurnTools());

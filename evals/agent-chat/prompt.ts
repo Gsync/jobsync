@@ -1,4 +1,7 @@
-import { AGENT_CHAT_SYSTEM_PROMPT, historicalPageHint, buildPasteContextMessage } from '../../src/lib/agent/prompt';
+import {
+  AGENT_ADD_JOB_INTRO, AGENT_PASTE_ONLY_USER_MESSAGE, agentChatSystemPrompt, historicalPageHint,
+  buildPasteContextMessage,
+} from '../../src/lib/agent/prompt';
 import { APP_CONSTANTS } from '../../src/lib/constants';
 import { questionResultsForModel } from '../../src/models/agent.model';
 import type { SaveQuestionResult } from '../../src/models/question.model';
@@ -81,7 +84,8 @@ function resumeSelectionTurn(providerId: string): Message[] {
 }
 
 // The confirmed write ends with its result card in the transcript.
-function addJobTurn(providerId: string): Message[] {
+// From a paste turn the call has no jobDescription: that schema has none.
+function addJobTurn(providerId: string, fromPaste: boolean): Message[] {
   const output = {
     created: true,
     jobId: 'job-eval-created-1',
@@ -108,7 +112,9 @@ function addJobTurn(providerId: string): Message[] {
               {
                 company: 'Helio Systems',
                 jobTitle: 'Staff Data Engineer',
-                jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                ...(!fromPaste && {
+                  jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                }),
               },
               providerId,
             ),
@@ -205,6 +211,15 @@ function noJobTurn(providerId: string): Message[] {
   ];
 }
 
+// The route seeds the "Add a job" exchange with no model call
+function afterAddJobChip(userMessage: string | undefined): Message[] {
+  return [
+    { role: 'user', content: 'Add a job' },
+    { role: 'assistant', content: AGENT_ADD_JOB_INTRO },
+    { role: 'user', content: userMessage || AGENT_PASTE_ONLY_USER_MESSAGE },
+  ];
+}
+
 export default function prompt({
   vars,
   provider,
@@ -223,14 +238,17 @@ export default function prompt({
     : vars.userMessage;
 
   const messages: Message[] = [
-    { role: 'system', content: AGENT_CHAT_SYSTEM_PROMPT },
+    // As the route; the tools path switches add_job's schema on jobPosting
+    { role: 'system', content: agentChatSystemPrompt(vars.jobPosting) },
     ...(vars.longHistory
       ? longHistory(vars.longHistory, userMessage, Number(vars.historyTurns))
-      : [{ role: 'user', content: userMessage }]),
+      : vars.afterAddJobChip
+        ? afterAddJobChip(userMessage)
+        : [{ role: 'user', content: userMessage }]),
   ];
 
   if (vars.priorReview) messages.push(...reviewTurn(vars.priorReview, providerId));
-  if (vars.priorAddJob) messages.push(...addJobTurn(providerId));
+  if (vars.priorAddJob) messages.push(...addJobTurn(providerId, vars.priorAddJob === 'pasted'));
   if (vars.priorResumeSelection) messages.push(...resumeSelectionTurn(providerId));
   if (vars.priorNoJob) messages.push(...noJobTurn(providerId));
   if (vars.priorAddQuestion) {

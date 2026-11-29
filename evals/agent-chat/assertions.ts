@@ -1,6 +1,5 @@
 import { parseResumeReview } from '../../src/lib/ai/resumeReview/parse';
-import { APP_CONSTANTS } from '../../src/lib/constants';
-import { AgentAddJobSchema } from '../../src/models/agent.schema';
+import { AgentAddJobPasteTurnSchema, AgentAddJobSchema } from '../../src/models/agent.schema';
 
 type AssertionResult = { pass: boolean; score: number; reason: string };
 type ToolCall = { name: string; args: Record<string, any> };
@@ -56,12 +55,14 @@ function argsOf(output: unknown): Record<string, any> {
 // this same schema before execute runs, so anything it rejects is a dead turn
 // the user sees as an error card. qwen3.5 sends "" for optional fields it has
 // no value for, which every other assertion here scores as a pass.
-export function assertValidToolInput(output: unknown): AssertionResult {
+export function assertValidToolInput(output: unknown, context: Context): AssertionResult {
   const calls = parseToolCalls(output);
   if (!calls.some((c) => c.name === 'add_job')) {
     return { pass: false, score: 0, reason: `no add_job call to validate: ${describe(calls)}` };
   }
-  const parsed = AgentAddJobSchema.safeParse(argsOf(output));
+  // As buildAddJobTool: a turn with a paste offers the paste-turn schema
+  const schema = context.vars.jobPosting ? AgentAddJobPasteTurnSchema : AgentAddJobSchema;
+  const parsed = schema.safeParse(argsOf(output));
   if (parsed.success) return { pass: true, score: 1, reason: 'input passes the tool schema' };
   const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
   return { pass: false, score: 0, reason: `the app would reject this call — ${issues}` };
@@ -112,12 +113,11 @@ function copiedFrom(copy: string, source: string): number {
   return total;
 }
 
-// The paste path's defining assertion, inverted: the model must now COPY the
-// posting into jobDescription rather than omit it, because a message that only
-// looks pasted to it arrives with no pastedText for the app to splice in.
-export function assertDescriptionCopiedFromPaste(output: unknown, context: Context): AssertionResult {
-  const head = String(context.vars.jobPosting ?? '').slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
-  return assertCopiedFrom(output, head, 'the paste path');
+// A copy here means the prompt and paste-turn schema disagree again
+export function assertNoDescriptionOnPaste(output: unknown): AssertionResult {
+  const jobDescription = argsOf(output).jobDescription;
+  const pass = jobDescription === undefined;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no jobDescription on the paste path' : `sent jobDescription (${String(jobDescription).length} chars) on the paste path` };
 }
 
 // The sub-threshold path, and the one that actually decides what gets stored:

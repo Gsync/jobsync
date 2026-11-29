@@ -36,6 +36,9 @@ export const AgentAddJobSchema = z
 
 export const AgentAddJobInputShape = AgentAddJobSchema.shape;
 
+// A paste turn: execute saves the paste, so there is no field to copy into
+export const AgentAddJobPasteTurnSchema = AgentAddJobSchema.omit({ jobDescription: true });
+
 // Parsed inside execute, after the model's input has been validated.
 export const AgentAddJobParseSchema = AgentAddJobSchema.extend({
   dueDate: z.iso.datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),

@@ -1,7 +1,7 @@
 import { tool, type UIMessageStreamWriter } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_TOOL_DESCRIPTIONS } from "@/lib/agent/prompt";
-import { AgentAddJobParseSchema, AgentAddJobSchema } from "@/models/agent.schema";
+import { AgentAddJobParseSchema, AgentAddJobPasteTurnSchema, AgentAddJobSchema } from "@/models/agent.schema";
 import { createJobFromNames } from "@/lib/jobs/createJobFromNames";
 import { JobResolutionError } from "@/lib/jobs/resolve";
 import { log } from "@/lib/telemetry";
@@ -58,7 +58,8 @@ export function buildAddJobTool({
     description: AGENT_TOOL_DESCRIPTIONS.add_job,
     // Date transforms are deferred here so this schema doubles as the JSON
     // schema the model reads — see src/models/agent.schema.ts.
-    inputSchema: AgentAddJobSchema,
+    // Must match agentChatSystemPrompt(pastedText)
+    inputSchema: pastedText ? AgentAddJobPasteTurnSchema : AgentAddJobSchema,
     execute: async (raw, { toolCallId }): Promise<AgentAddJobResult> => {
       const parsed = AgentAddJobParseSchema.safeParse(raw);
       if (!parsed.success) {

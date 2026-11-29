@@ -65,11 +65,15 @@ import { getModel } from "@/lib/ai/providers";
 import { getChatConversation, saveChatConversation } from "@/actions/agentChat.actions";
 import { buildAgentTools } from "@/lib/agent/tools";
 import { statusOf } from "@/lib/aiUsage/tracker";
-import { buildPageContextMessage } from "@/lib/agent/prompt";
+import {
+  AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT,
+  AGENT_CHAT_SYSTEM_PROMPT,
+  AGENT_PASTE_ONLY_USER_MESSAGE,
+  buildPageContextMessage,
+} from "@/lib/agent/prompt";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_CHAT_TERMINAL_TOOLS } from "@/lib/agent/registry";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
-import { AGENT_PASTE_ONLY_USER_MESSAGE } from "@/lib/agent/prompt";
 
 // signal is not optional on a real Request — the route composes the turn's
 // abort signal from it so a client disconnect stops generation.
@@ -328,6 +332,20 @@ describe("POST /api/ai/chat", () => {
     // qwen3.5 deliberates in the content channel when thinking is off, and
     // content and a tool call are mutually exclusive. Measured 1/7 vs 7/7.
     expect(args.providerOptions.ollama.think).toBe(true);
+  });
+
+  it("drops add_job's jobDescription rule and field together on a turn with a paste", async () => {
+    await POST(req({ messages: [pasteMessage("posting")] }));
+    const args = streamArgs();
+    expect(args.instructions).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
+    expect(args.tools.add_job.inputSchema.shape).not.toHaveProperty("jobDescription");
+  });
+
+  it("keeps add_job's jobDescription rule and field on a turn without a paste", async () => {
+    await POST(req({ messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }] }));
+    const args = streamArgs();
+    expect(args.instructions).toBe(AGENT_CHAT_SYSTEM_PROMPT);
+    expect(args.tools.add_job.inputSchema.shape).toHaveProperty("jobDescription");
   });
 
   // v7 runs only onEnd when both are set, and that is where usage is recorded.

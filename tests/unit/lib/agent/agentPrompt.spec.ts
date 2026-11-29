@@ -1,6 +1,8 @@
 import {
+  AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT,
   AGENT_CHAT_PROMPT_SECTIONS,
   AGENT_CHAT_SYSTEM_PROMPT,
+  agentChatSystemPrompt,
   AGENT_TOOL_DESCRIPTIONS,
   buildLimitations,
   buildPasteContextMessage,
@@ -69,7 +71,8 @@ describe("agent chat system prompt", () => {
   // markers, then treated a missing marker as an anomaly to raise with the
   // user, and spent 18k characters of reasoning either way. execute prefers
   // pastedText over the model's field, so an unconditional rule is correct
-  // in both cases and has no decision to get wrong.
+  // in both cases and has no decision to get wrong. A paste turn drops this
+  // section and the field together (AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT).
   it("requires jobDescription unconditionally, with no paste branch to decide", () => {
     expect(AGENT_CHAT_PROMPT_SECTIONS.paste).toMatch(/verbatim/i);
     expect(AGENT_CHAT_PROMPT_SECTIONS.paste).toMatch(/no case where you leave it out/i);
@@ -89,6 +92,16 @@ describe("agent chat system prompt", () => {
     expect(described).toMatch(/always include this field/i);
     expect(described).not.toMatch(/omit/i);
     expect(described).not.toMatch(/the app (replaces|supplies|already has)/i);
+  });
+
+  // Copying the paste was about half of qwen3.5:9b's decide time
+  it("leaves only the paste section out of the paste-turn prompt", () => {
+    expect(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT).toBe(
+      AGENT_CHAT_SYSTEM_PROMPT.replace(`${AGENT_CHAT_PROMPT_SECTIONS.paste}\n\n`, ""),
+    );
+    expect(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT).not.toContain("jobDescription");
+    expect(agentChatSystemPrompt("posting")).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
+    expect(agentChatSystemPrompt(undefined)).toBe(AGENT_CHAT_SYSTEM_PROMPT);
   });
 
   it("names the approval verbs the UI actually uses", () => {

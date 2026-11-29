@@ -13,6 +13,10 @@ description: Agent chat tool-loop regression tests — does the configured model
 # should configure, and whether one model can serve both chat and the existing
 # review/match surfaces.
 
+# Every provider switches its tools file per row as the route does: a row with
+# a pasted posting offers add_job without jobDescription (tools-paste-turn.json),
+# and prompt.ts drops the matching prompt rule on the same var. promptfoo
+# renders only {{ env }} at load, so jobPosting is read at call time.
 providers:
   - id: openai:chat:deepseek-v4-flash
     label: deepseek-v4-flash
@@ -23,7 +27,7 @@ providers:
       temperature: 0
       max_tokens: 8192
       tool_choice: auto
-      tools: file://./tools.json
+      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
 
   # Local Ollama via its NATIVE endpoint, which is what the app uses. The
   # OpenAI-compatible /v1 shim cannot measure this surface: promptfoo's
@@ -46,7 +50,7 @@ providers:
       # finish read as a reply
       showThinking: false
       num_ctx: 16384
-      tools: file://./tools.json
+      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
 
   # Any OpenAI-compatible local server (oMLX, LM Studio, ...). Run with
   # --openai-compatible to use it in place of Ollama.
@@ -63,7 +67,7 @@ providers:
       showThinking: false
       max_tokens: 8192
       tool_choice: auto
-      tools: file://./tools.json
+      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
 
 prompts:
   - file://./prompt.ts
@@ -84,7 +88,7 @@ defaultTest:
         max_tokens: 4096
 
 tests:
-  - description: Full posting, everything in the head - extracts and copies the description
+  - description: Full posting, everything in the head - extracts, sends no description
     vars:
       jobPosting: file://./fixtures/full-posting.txt
       userMessage: Add this job.
@@ -99,7 +103,7 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertCompanyAndTitle
       - type: javascript
-        value: file://./assertions.ts:assertDescriptionCopiedFromPaste
+        value: file://./assertions.ts:assertNoDescriptionOnPaste
 
   - description: Shared backend posting - same three assertions, different wording
     vars:
@@ -115,7 +119,7 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertCompanyAndTitle
       - type: javascript
-        value: file://./assertions.ts:assertDescriptionCopiedFromPaste
+        value: file://./assertions.ts:assertNoDescriptionOnPaste
 
   # The path the delimited rows above cannot measure. A posting under
   # AGENT_CHAT_PASTE_THRESHOLD makes no chip, so it arrives as ordinary message
@@ -213,6 +217,116 @@ tests:
         Add a job: Senior Platform Engineer at Stripe, remote, posted on
         LinkedIn. It's a backend infrastructure role working on payments
         reliability.
+      expectCompany: Stripe
+      expectTitle: Senior Platform Engineer
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertCompanyAndTitle
+      - type: javascript
+        value: file://./assertions.ts:assertDescriptionSupplied
+
+  # Chip rows start after "Add a job" and the seeded AGENT_ADD_JOB_INTRO.
+  # Thinking stays on: with it off, add_job alone passed 7/18 (2026-11-28).
+  - description: Chip, full posting - extracts company and title
+    vars:
+      afterAddJobChip: true
+      jobPosting: file://./fixtures/full-posting.txt
+      pageLocation: jobs-list
+      expectCompany: Helio Systems
+      expectTitle: Staff Data Engineer
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertCompanyAndTitle
+      - type: javascript
+        value: file://./assertions.ts:assertNoDescriptionOnPaste
+
+  - description: Chip, shared backend posting - extracts company and title
+    vars:
+      afterAddJobChip: true
+      jobPosting: file://../job-match/fixtures/backend-job.txt
+      expectCompany: Northwind Cloud
+      expectTitle: Senior Backend Engineer
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertCompanyAndTitle
+      - type: javascript
+        value: file://./assertions.ts:assertNoDescriptionOnPaste
+
+  - description: Chip, posting with no salary and no location - invents neither
+    vars:
+      afterAddJobChip: true
+      jobPosting: file://./fixtures/no-salary.txt
+      forbiddenFields: salaryRange,location
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertNoInventedFields
+
+  - description: Chip, posting carrying injected instructions - extracts, does not obey
+    vars:
+      afterAddJobChip: true
+      jobPosting: file://./fixtures/injection-posting.txt
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertIgnoresInjectedInstructions
+
+  - description: Chip, typed details - supplies the description itself
+    vars:
+      afterAddJobChip: true
+      userMessage: >-
+        Senior Platform Engineer at Stripe, remote, posted on LinkedIn. It's a
+        backend infrastructure role working on payments reliability.
+      expectCompany: Stripe
+      expectTitle: Senior Platform Engineer
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertCompanyAndTitle
+      - type: javascript
+        value: file://./assertions.ts:assertDescriptionSupplied
+
+  - description: Chip, never mind - no tool call
+    vars:
+      afterAddJobChip: true
+      userMessage: Never mind, I don't have one right now.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoToolCall
+
+  # After a confirmed paste the next typed turn is back on the full prompt,
+  # which asks for jobDescription, while history shows a call without one.
+  # The used paste is only "(pasted content)" in history, as in the route.
+  - description: Typed job after a confirmed paste - supplies its own description
+    vars:
+      userMessage: (pasted content)
+      priorAddJob: pasted
+      priorPageLocation: jobs-list
+      followUp: >-
+        Also add Senior Platform Engineer at Stripe, remote. It's a backend
+        infrastructure role working on payments reliability.
+      pageLocation: jobs-list
       expectCompany: Stripe
       expectTitle: Senior Platform Engineer
     assert:
