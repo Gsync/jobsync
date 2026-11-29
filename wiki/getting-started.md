@@ -49,11 +49,13 @@ There is a faster route once an AI provider is set: click **Chat AI** in the hea
 
 ## How do I save interview questions from AI chat?
 
-Click **Chat AI**, then **Add a question** (or just type or paste your questions and ask the assistant to save them); they go straight into **Questions**, with no approval step, and an open Questions page updates by itself. If you gave no answers, the assistant may first ask whether you want to add any, or save them straight away; a question saved without an answer shows **TBD**, and you can fill it in later on the Questions page. It picks a few skill tags for each question itself.
+In **Chat AI**, click **Add a question** or ask the assistant to save typed or pasted questions. It picks skill tags and saves directly to **Questions**, which updates automatically. If you omit answers, it may ask whether to save now. Unanswered questions show **TBD** and can be edited later.
 
-Each question is checked against your bank first. One already saved, sent without an answer, is reported as already in your bank. For one already saved that you did answer, or one close to a saved question, the assistant asks what to do. Your answer can become the saved question's first answer if it has none, go below the saved answer, or replace it; a close match can also be saved as a new question, and any can be skipped. Without an answer, a close match can only be saved as new or skipped. Replace only works on questions an agent created that already have an answer; on one you wrote in the app, your answer can only be added to it. The saved question always keeps its wording. The check compares shared words, not meaning, so "Describe a conflict with a coworker" and "Tell me about a time you disagreed with a colleague" save as two questions.
+For one waiting question, click a choice to apply it immediately. For several, pick an action for each, including **Skip**, then click **Save choices**. You can also reply by typing.
 
-The assistant reads the first 2,000 characters of a long paste. When your list runs past that, the result card names the last question read; paste the rest, starting after it.
+An exact duplicate without an incoming answer is skipped. With an answer, you can add the first answer or append below the saved one. Replace is available for answered questions created by an agent. The saved wording stays intact. For a close match you can also **save as new**. Without an incoming answer, choose **save as new** or **skip**. When two answers target one question, pick the first, then append the other. Check the result card to see what was saved.
+
+Matching compares shared words, so paraphrases with different wording can save separately. For pastes over 2,000 characters, the card names the last question read. Paste the rest starting after it.
 
 ## How do I add something quickly from the Dashboard?
 

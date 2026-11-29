@@ -12,10 +12,11 @@ import { Button } from "@/components/ui/button";
 import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { AgentStatusRow } from "@/components/agent/AgentStatusRow";
 import { AgentToolPart } from "@/components/agent/AgentToolPart";
-import { HeldQuestionChoices } from "@/components/agent/agent-chat-messages/HeldQuestionChoices";
-import { heldAfterSilence } from "@/components/agent/agent-chat-messages/heldQuestions";
+import { HeldQuestionChoices, HeldQuestionFallback } from "@/components/agent/agent-chat-messages/HeldQuestionChoices";
+import { hasCapabilities, heldAfterSilence, unresolvedHeld } from "@/components/agent/agent-chat-messages/heldQuestions";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { resolvePastedText } from "@/lib/agent/memory/paste";
+import { APP_CONSTANTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import {
   AGENT_DIRECT_INVOKE_PART_TYPE,
@@ -124,9 +125,11 @@ export function AgentChatMessages() {
   const last = messages.at(-1);
   const directTool = pendingDirectTool(messages, status);
   const thinking = showThinking(messages, status);
-  // A held result then only reasoning leaves the user no way forward
-  const held = status === "ready" && !showContinue && last?.role === "assistant" &&
-    !stoppedReplies.get(last.id) ? heldAfterSilence(last) : undefined;
+  const held = status === "ready" && !interruptedTurn && !showContinue && last?.role === "assistant" &&
+    !stoppedReplies.get(last.id) ? unresolvedHeld(last) : undefined;
+  const actionable = held && held.waiting.every(({ held, inputs }) => hasCapabilities(held) && inputs.length > 0) &&
+    held.waiting.reduce((total, entry) => total + entry.inputs.length, 0) <= APP_CONSTANTS.MAX_QUESTIONS_PER_CALL;
+  const fallback = held && !actionable && last ? heldAfterSilence(last) : undefined;
 
   const dismiss = () => {
     setDismissed(true);
@@ -191,7 +194,8 @@ export function AgentChatMessages() {
           </div>;
         })}
 
-        {held && <HeldQuestionChoices outcome={held} />}
+        {actionable && <HeldQuestionChoices key={last!.id} waiting={held.waiting} changed={held.changed} />}
+        {fallback && <HeldQuestionFallback outcome={fallback} />}
 
         {showContinue && (
           <div className="flex items-center gap-2 rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
