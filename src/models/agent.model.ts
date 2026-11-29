@@ -113,7 +113,7 @@ export type AgentQuestionPasteCut = {
 
 // saved and note are for the model: qwen read a held result as a save
 export type AgentAddQuestionResult = {
-  items: (SaveQuestionResult & { saved?: boolean })[];
+  items: (SaveQuestionResult & { saved?: boolean; choices?: string[] })[];
   note?: string;
   paste?: AgentQuestionPasteCut;
   error?: string;
@@ -126,6 +126,13 @@ const QUESTION_NOTE_GROUPS: [SaveQuestionResult["status"][], string][] = [
   [["invalid", "failed"], "Not saved"],
 ];
 
+// An exact match takes only these modes; save as new is not one of them
+function existsChoices(item: SaveQuestionResult): { choices?: string[] } {
+  if (item.status !== "exists") return {};
+  const { canReplace } = item.existing;
+  return { choices: canReplace ? ["append", "replace", "skip"] : ["append", "skip"] };
+}
+
 export function questionResultsForModel(
   items: SaveQuestionResult[],
 ): Pick<AgentAddQuestionResult, "items" | "note"> {
@@ -134,6 +141,7 @@ export function questionResultsForModel(
   const marked = items.map((item) => ({
     ...item,
     saved: item.status === "repeat" ? items.some((o) => o.index === item.of && wrote(o)) : wrote(item),
+    ...existsChoices(item),
   }));
   if (marked.every((item) => item.saved)) return { items: marked };
   const note = QUESTION_NOTE_GROUPS

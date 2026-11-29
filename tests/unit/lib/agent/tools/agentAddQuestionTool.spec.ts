@@ -49,6 +49,17 @@ describe("add_question agent tool", () => {
     expect(output.items).toEqual([{ ...merged, saved: true }, { ...similar, saved: false }]);
   });
 
+  // Both models re-sent an exact match with notSameAs as "save as new"
+  it("lists an exact match's choices, with no save as new and replace only when allowed", async () => {
+    const exists = (id: string, canReplace: boolean): SaveQuestionResult => ({
+      index: 1, question: "Why Postgres?", status: "exists",
+      existing: { id, question: "Why Postgres?", hasAnswer: true, canReplace },
+    });
+    (saveQuestions as any).mockResolvedValue([exists("q-1", true), exists("q-2", false)]);
+    const output = await execute(buildAddQuestionTool({ userId: "user-1", writer }), { questions: [{ question: "x" }] });
+    expect(output.items.map((item: any) => item.choices)).toEqual([["append", "replace", "skip"], ["append", "skip"]]);
+  });
+
   it("marks a repeat like the item it folded into", async () => {
     (saveQuestions as any).mockResolvedValue([...items, { index: 2, question: "tell me about yourself", status: "repeat", of: 1 }]);
     const output = await execute(buildAddQuestionTool({ userId: "user-1", writer }), { questions: [{ question: "x" }] });
