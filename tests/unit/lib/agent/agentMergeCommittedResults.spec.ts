@@ -21,6 +21,15 @@ describe("mergeCommittedResults", () => {
     );
   });
 
+  // A direct run streams its input before execute, so Stop leaves no output.
+  it("replaces a direct run's input-only part with the stored result", () => {
+    const started = { ...pending("c1"), state: "input-available", approval: undefined };
+    const ran = { ...finished("c1"), approval: undefined };
+    const next = { ...user, id: "u2" };
+    expect(mergeCommittedResults([user, assistant(started), next], [user, assistant(ran)]))
+      .toEqual([user, assistant(ran), next]);
+  });
+
   it("leaves parts without a finished stored match untouched", () => {
     const text = { type: "text", text: "Saved." };
     const incoming = [user, assistant(pending("c2"), finished("c3"), text), { ...user, id: "u2" }];

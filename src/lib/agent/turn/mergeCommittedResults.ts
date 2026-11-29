@@ -2,7 +2,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, isToolUIPart, typ
 
 type Part = UIMessage["parts"][number];
 
-// After Stop the browser still holds an approval the server already finished.
+// After Stop the browser still holds a call the server already finished.
 export function mergeCommittedResults(incoming: UIMessage[], stored: UIMessage[]): UIMessage[] {
   const finished = new Map<string, Part>();
   for (const part of stored.flatMap(message => message.parts ?? [])) {
@@ -15,8 +15,11 @@ export function mergeCommittedResults(incoming: UIMessage[], stored: UIMessage[]
     : message);
 }
 
+// A direct run streams its input before execute, so Stop leaves input-available
+const STALE_STATES = new Set(["approval-responded", "input-available"]);
+
 function committedOr(part: Part, finished: Map<string, Part>): Part {
-  if (!isToolUIPart(part) || part.state !== "approval-responded") return part;
+  if (!isToolUIPart(part) || !STALE_STATES.has(part.state)) return part;
   const stored = finished.get(part.toolCallId);
   return stored?.type === part.type ? stored : part;
 }

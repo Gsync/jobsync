@@ -508,6 +508,20 @@ describe("a held-question click", () => {
       expect(appended()).toBe(1);
     });
 
+    it("keeps an Append committed before Stop when a typed message follows", async () => {
+      const stored = await cancelAfterWrite(append);
+      const [clicked, ran] = stored;
+      const stale = { ...ran!, parts: ran!.parts.map(part => part.type === "tool-add_question"
+        ? { type: part.type, toolCallId: "click_1", state: "input-available", input: part.input }
+        : part) };
+      load.mockResolvedValueOnce({ success: true, data: stored });
+      await postTurn({ messages: [clicked, stale, user("u2", "Thanks")] });
+      expect(save.mock.lastCall![0][1]).toEqual(ran);
+      expect(bank.update).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(streamText.mock.calls[0]![0].messages)).toContain('"type":"tool-result","toolCallId":"click_1"');
+      expect(appended()).toBe(1);
+    });
+
     it("records a cancelled write update-only, so a Clear in between stays deleted", async () => {
       await cancelAfterWrite(append);
       expect(save).toHaveBeenCalledTimes(1);
