@@ -1,4 +1,4 @@
-import { isToolUIPart, type UIMessage } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse, isToolUIPart, type UIMessage } from "ai";
 
 type Part = UIMessage["parts"][number];
 
@@ -19,4 +19,32 @@ function committedOr(part: Part, finished: Map<string, Part>): Part {
   if (!isToolUIPart(part) || part.state !== "approval-responded") return part;
   const stored = finished.get(part.toolCallId);
   return stored?.type === part.type ? stored : part;
+}
+
+type StoredChoice = { messageId: string; toolCallId: string; input: unknown; output: unknown };
+
+// Only the stored chat counts; a result the browser sends proves nothing
+export function committedChoice(stored: UIMessage[], toolCallId: string): StoredChoice | undefined {
+  for (const message of stored) {
+    for (const part of message.parts) {
+      if (!isToolUIPart(part) || part.type !== "tool-add_question" || part.toolCallId !== toolCallId) continue;
+      if (part.state !== "output-available") continue;
+      return { messageId: message.id, toolCallId, input: part.input, output: part.output };
+    }
+  }
+  return undefined;
+}
+
+// The click already ran, so its stored result streams instead of a second run
+export function replayCommittedChoice({ messageId, toolCallId, input, output }: StoredChoice): Response {
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({
+      execute: ({ writer }) => {
+        writer.write({ type: "start", messageId });
+        writer.write({ type: "tool-input-available", toolCallId, toolName: "add_question", input });
+        writer.write({ type: "tool-output-available", toolCallId, output });
+        writer.write({ type: "finish", finishReason: "stop" });
+      },
+    }),
+  });
 }

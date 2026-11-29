@@ -40,6 +40,10 @@ describe("a direct call that returns after cancellation", () => {
     ["add_job", { created: true, jobId: "j1", resolutions: [] }],
     ["add_job", { created: false, duplicateOf: { id: "j0", title: "Engineer", company: "Acme" }, resolutions: [] }],
     ["review_resume", { ...okReview, saved: true }],
+    ["add_question", { items: [
+      { index: 0, question: "A?", status: "merged", mode: "append" }, { index: 1, question: "B?", status: "failed" },
+    ] }],
+    ["add_question", { items: [{ index: 0, question: "A?", status: "saved" }] }],
   ] as const)("commits a completed %s write %j", async (toolName, output) => {
     const { run, chunks } = await runCancelled(toolName, output);
     expect(chunks.at(-1)).toEqual({ type: "abort" });
@@ -53,6 +57,10 @@ describe("a direct call that returns after cancellation", () => {
     ["match_job", { ...okReview, saved: false, saveError: "db down" }],
     ["generate_cover_letter", { status: "no_job" }],
     ["add_job", { created: false, resolutions: [], validationError: "company: Required" }],
+    ["add_question", { items: [
+      { index: 0, question: "A?", status: "similar" }, { index: 1, question: "B?", status: "exists" },
+      { index: 2, question: "C?", status: "invalid" }, { index: 3, question: "D?", status: "skipped" },
+    ] }],
   ] as const)("does not commit %s output %j", async (toolName, output) => {
     const { run, chunks } = await runCancelled(toolName, output);
     expect(chunks.at(-1)).toEqual({ type: "abort" });
@@ -150,7 +158,10 @@ describe("a held-question click", () => {
       id: "k1", role: "user", parts: heldQuestionInvokeParts("Append it", appendQuestions, id),
     });
     expect(call.toolCallId).toBe(id);
-    expect(run).toEqual({});
+    // Carried even uncancelled: a disconnect can still land before onEnd
+    expect(run.committed).toMatchObject({
+      toolName: "add_question", toolCallId: id, output: { items: [{ status: "merged" }] },
+    });
     expect(bank.update).toHaveBeenCalledTimes(1);
     expect(chunks).toContainEqual(expect.objectContaining({
       type: "tool-output-available", toolCallId: id,

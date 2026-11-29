@@ -39,6 +39,14 @@ function heldChoiceCall(data: { toolCallId?: unknown; input?: unknown }): Direct
   return { toolName: "add_question", toolCallId: id, input: data.input, heldChoice: { malformed: false } };
 }
 
+// A well-formed click id, looked up in the stored chat before it runs again
+export function heldChoiceIdOf(message?: UIMessage): string | undefined {
+  // Unvalidated client input; a malformed message is left for the SDK's 400
+  if (!Array.isArray(message?.parts)) return;
+  const call = directCallFor(message);
+  return call?.heldChoice?.malformed === false ? call.toolCallId : undefined;
+}
+
 export function directCallFor(message?: UIMessage): DirectCall | undefined {
   if (message?.role === "assistant") {
     const step = message.parts.findLastIndex(part => part.type === "step-start");
@@ -97,6 +105,10 @@ function completedWrite(toolName: AgentToolName, output: unknown): boolean {
   if (toolName === "add_job") {
     const result = output as AgentAddJobResult | undefined;
     return result?.created === true || result?.duplicateOf !== undefined;
+  }
+  // A partial batch counts: its saved items must not be written twice
+  if (toolName === "add_question") {
+    return (output as AgentAddQuestionResult).items.some(item => item.status === "saved" || item.status === "merged");
   }
   const result = output as { status?: string; saved?: boolean } | undefined;
   return result?.status === "ok" && result.saved === true;
@@ -161,11 +173,13 @@ export async function runToolDirect({
   }
   writer.write({ type: "tool-output-available", toolCallId, output });
   // A finished write already happened, so cancellation must not discard it.
+  // Carried uncancelled too: a disconnect can still land before onEnd.
+  const run: DirectRun = completedWrite(toolName, output)
+    ? { committed: { toolName, toolCallId, input: parsed.value, output, progress: lastProgress(toolCallId) } }
+    : {};
   if (abortSignal.aborted) {
     writer.write({ type: "abort" });
-    if (!completedWrite(toolName, output)) return {};
-    const progress = lastProgress(toolCallId);
-    return { committed: { toolName, toolCallId, input: parsed.value, output, progress } };
+    return run;
   }
   if (approval && output?.validationError) {
     const last = messages.at(-1);
@@ -175,5 +189,5 @@ export async function runToolDirect({
     }] }] };
   }
   writer.write({ type: "finish", finishReason: "stop" });
-  return {};
+  return run;
 }
