@@ -5,12 +5,14 @@ import { POST } from "@/app/api/ai/chat/route";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
 import { repairStringifiedInput } from "@/lib/agent/turn/repairToolInput";
 
-const { save, update, load, startUsage, createJob, resolveResume, resolveJob } = vi.hoisted(() => ({
+const { save, update, load, startUsage, createJob, resolveResume, resolveJob, bank } = vi.hoisted(() => ({
+  bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   resolveResume: vi.fn(async (..._args: unknown[]) => ({ status: "no_resumes" })),
   resolveJob: vi.fn(async (..._args: unknown[]) => ({ status: "no_job" })),
   save: vi.fn(), update: vi.fn(), load: vi.fn(async () => ({ success: true, data: [] as unknown[] })),
   startUsage: vi.fn(() => ({ markFirstToken: vi.fn(), finish: vi.fn() })), createJob: vi.fn(),
 }));
+vi.mock("@/lib/db", () => ({ default: { question: bank } }));
 vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: createJob }));
 vi.mock("@/lib/agent/steps/jobLookup", () => ({ resolveJobForAgent: resolveJob }));
 vi.mock("@/lib/agent/steps/resumeLookup", () => ({
@@ -333,4 +335,89 @@ it("settles the running picker card when a lookup throws", async () => {
     type: "tool-review_resume", state: "output-error",
   }));
   expect(streamText).not.toHaveBeenCalled();
+});
+
+describe("a held-question click", () => {
+  const POSTGRES = "Why Postgres?";
+  const text = `Append the answer for “${POSTGRES}” to “${POSTGRES}”`;
+  const savedRow = (createdVia: string | null) =>
+    ({ id: "t", question: POSTGRES, answer: "<p>Relational integrity.</p>", createdVia, tags: [] });
+  const choice = (mergeInto: unknown, toolCallId: unknown = "click_1") => ({
+    toolName: "add_question", toolCallId,
+    input: { questions: [{ question: POSTGRES, answer: "Joins and constraints.", mergeInto }] },
+  });
+  const click = (data: unknown) => ({ id: "k1", role: "user", parts: [
+    { type: "text", text }, { type: "data-direct-invoke", data },
+  ] });
+  const savedTool = () => save.mock.lastCall![0].at(-1).parts.find((p: { type: string }) => p.type === "tool-add_question");
+
+  beforeEach(() => {
+    bank.findMany.mockResolvedValue([savedRow("chat")]);
+    bank.update.mockResolvedValue({ id: "t" });
+  });
+
+  it("appends once with no model, then replays as history on the next turn", async () => {
+    const stream = await postTurn({ messages: [click(choice({ questionId: "t", mode: "append" }))] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(startUsage).not.toHaveBeenCalled();
+    expect(bank.findMany).toHaveBeenCalledTimes(1);
+    expect(bank.update).toHaveBeenCalledTimes(1);
+    expect(stream).toContain('"toolCallId":"click_1"');
+    const [clicked, ran] = save.mock.lastCall![0];
+    expect(clicked.parts[0]).toEqual({ type: "text", text });
+    expect(savedTool()).toMatchObject({
+      toolCallId: "click_1", state: "output-available",
+      output: { items: [{ status: "merged", mode: "append" }] },
+    });
+
+    await postTurn({ messages: [clicked, ran, user("u2", "What else is in my bank?")] });
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(streamText.mock.calls[0]![0].messages.slice(0, 4)).toMatchObject([
+      { role: "user", content: [{ type: "text", text }] },
+      { role: "assistant", content: [{ type: "tool-call", toolName: "add_question", toolCallId: "click_1" }] },
+      { role: "tool", content: [{
+        type: "tool-result", toolCallId: "click_1",
+        output: { type: "json", value: { items: [{ status: "merged" }] } },
+      }] },
+      { role: "user", content: [{ type: "text", text: "What else is in my bank?" }] },
+    ]);
+  });
+
+  it("shows a fixed line for a target the bank no longer offers, and writes nothing", async () => {
+    await postTurn({ messages: [click(choice({ questionId: "gone", mode: "append" }))] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(bank.update).not.toHaveBeenCalled();
+    expect(bank.create).not.toHaveBeenCalled();
+    expect(savedTool().output.items).toEqual([expect.objectContaining({
+      status: "invalid", userFacing: true,
+      error: "This saved question changed since the choices were shown. Reply with what to do with it.",
+    })]);
+  });
+
+  it("keeps a refused Replace's own reason", async () => {
+    bank.findMany.mockResolvedValue([savedRow(null)]);
+    await postTurn({ messages: [click(choice({ questionId: "t", mode: "replace" }))] });
+    expect(bank.update).not.toHaveBeenCalled();
+    expect(savedTool().output.items).toEqual([expect.objectContaining({
+      status: "invalid", userFacing: true, appendOnly: true,
+      error: "Only an answer added below the saved one is allowed for this app-created question.",
+    })]);
+  });
+
+  it.each([
+    ["no questions", { toolName: "add_question", toolCallId: "click_1", input: { questions: [] } }],
+    ["21 questions", { toolName: "add_question", toolCallId: "click_1", input: {
+      questions: Array.from({ length: 21 }, (_, i) => ({ question: `Question number ${i}?` })),
+    } }],
+    ["a 65-character id", choice({ questionId: "t", mode: "append" }, "a".repeat(65))],
+    ["a spaced id", choice({ questionId: "t", mode: "append" }, "click 1")],
+  ])("ends a click with %s on the fixed error card", async (_label, data) => {
+    await postTurn({ messages: [click(data)] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(startUsage).not.toHaveBeenCalled();
+    expect(bank.findMany).not.toHaveBeenCalled();
+    expect(savedTool()).toMatchObject({
+      state: "output-error", errorText: "This choice couldn't be applied. Reply with what you'd like to do.",
+    });
+  });
 });

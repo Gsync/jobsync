@@ -1,8 +1,12 @@
 import { tool, type UIMessage, type UIMessageStreamWriter } from "ai";
 import { z } from "zod";
-import { reasonlessCancelFor, recordToolProgress, runToolDirect } from "@/lib/agent/turn/runToolDirect";
+import { directCallFor, reasonlessCancelFor, recordToolProgress, runToolDirect } from "@/lib/agent/turn/runToolDirect";
+import { buildAddQuestionTool } from "@/lib/agent/tools/addQuestion";
 import type { AgentToolName } from "@/lib/agent/registry";
-import { AGENT_TOOL_PROGRESS_PART_TYPE } from "@/models/agent.model";
+import { AGENT_TOOL_PROGRESS_PART_TYPE, heldQuestionInvokeParts } from "@/models/agent.model";
+
+const { bank } = vi.hoisted(() => ({ bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() } }));
+vi.mock("@/lib/db", () => ({ default: { question: bank } }));
 
 // The tool reports progress, then the turn is cancelled before it returns.
 async function runCancelled(toolName: AgentToolName, output: unknown) {
@@ -101,5 +105,88 @@ describe("reasonlessCancelFor", () => {
   it("ignores a user message and no message", () => {
     expect(reasonlessCancelFor({ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] })).toBeUndefined();
     expect(reasonlessCancelFor(undefined)).toBeUndefined();
+  });
+});
+
+const POSTGRES = "Why Postgres?";
+const appendQuestions = [{ question: POSTGRES, answer: "Joins and constraints.", mergeInto: { questionId: "t", mode: "append" as const } }];
+const clickWith = (data: unknown) => ({ id: "k1", role: "user", parts: [
+  { type: "text", text: `Append the answer for “${POSTGRES}” to “${POSTGRES}”` },
+  { type: "data-direct-invoke", data },
+] }) as UIMessage;
+const CHOICE_FAILED = "This choice couldn't be applied. Reply with what you'd like to do.";
+
+async function runClick(message: UIMessage) {
+  const chunks: any[] = [];
+  const writer = { write: (chunk) => chunks.push(chunk), merge: vi.fn(), onError: undefined } as UIMessageStreamWriter;
+  const call = directCallFor(message)!;
+  const run = await runToolDirect({
+    call, tools: { add_question: buildAddQuestionTool({ userId: "user-1", writer }) },
+    toolApproval: {} as never, writer, lastProgress: () => undefined,
+    messages: [], abortSignal: new AbortController().signal, onError: String,
+  });
+  return { call, run, chunks };
+}
+
+describe("a held-question click", () => {
+  beforeEach(() => {
+    bank.findMany.mockResolvedValue([
+      { id: "t", question: POSTGRES, answer: "<p>Relational integrity.</p>", createdVia: "chat", tags: [] },
+    ]);
+    bank.update.mockResolvedValue({ id: "t" });
+  });
+
+  it("builds readable text beside an add_question direct invoke", () => {
+    expect(heldQuestionInvokeParts("Append it", appendQuestions, "click_1")).toEqual([
+      { type: "text", text: "Append it" },
+      { type: "data-direct-invoke", data: {
+        toolName: "add_question", toolCallId: "click_1", input: { questions: appendQuestions },
+      } },
+    ]);
+  });
+
+  it.each(["click_1", "a".repeat(64)])("runs the real tool under the client id %s and appends", async (id) => {
+    const { call, run, chunks } = await runClick({
+      id: "k1", role: "user", parts: heldQuestionInvokeParts("Append it", appendQuestions, id),
+    });
+    expect(call.toolCallId).toBe(id);
+    expect(run).toEqual({});
+    expect(bank.update).toHaveBeenCalledTimes(1);
+    expect(chunks).toContainEqual(expect.objectContaining({
+      type: "tool-output-available", toolCallId: id,
+      output: expect.objectContaining({ items: [expect.objectContaining({ status: "merged", mode: "append" })] }),
+    }));
+    expect(chunks.at(-1)).toEqual({ type: "finish", finishReason: "stop" });
+  });
+
+  const failedChunks = (toolCallId: string) => [
+    { type: "start" },
+    { type: "tool-input-error", toolCallId, toolName: "add_question", input: {}, errorText: CHOICE_FAILED },
+    { type: "finish", finishReason: "error" },
+  ];
+
+  it.each([
+    ["no questions", { questions: [] }],
+    ["21 questions", { questions: Array.from({ length: 21 }, (_, i) => ({ question: `Question number ${i}?` })) }],
+    ["a question with no text", { questions: [{ answer: "Joins and constraints." }] }],
+    ["no input", undefined],
+  ])("ends a click with %s on the fixed error, running nothing", async (_label, input) => {
+    const { run, chunks } = await runClick(clickWith({ toolName: "add_question", toolCallId: "click_1", input }));
+    expect(run).toEqual({});
+    expect(bank.findMany).not.toHaveBeenCalled();
+    expect(chunks).toEqual(failedChunks("click_1"));
+  });
+
+  it.each([
+    ["missing", undefined], ["blank", ""], ["a number", 7], ["65 characters", "a".repeat(65)], ["spaced", "click 1"],
+  ])("ends a click whose id is %s on the fixed error under a fresh id", async (_label, toolCallId) => {
+    const { call, run, chunks } = await runClick(clickWith({
+      toolName: "add_question", toolCallId, input: { questions: appendQuestions },
+    }));
+    expect(call.toolCallId).not.toBe(toolCallId);
+    expect(call.toolCallId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    expect(run).toEqual({});
+    expect(bank.findMany).not.toHaveBeenCalled();
+    expect(chunks).toEqual(failedChunks(call.toolCallId));
   });
 });

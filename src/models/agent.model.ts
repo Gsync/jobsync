@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import type { AGENT_DATA_AREAS, DirectInvokeToolName } from "@/lib/agent/registry";
 import type { DescriptionCompleteness } from "@/models/job.model";
 import type { JobMatchScores, ResumeScores } from "@/models/ai.schemas";
-import type { SaveQuestionResult } from "@/models/question.model";
+import type { SaveQuestionInput, SaveQuestionResult } from "@/models/question.model";
 
 // Dependency-free by design: client components import these types, so nothing
 // here may pull in Prisma or server-only code. Type-only imports are erased.
@@ -30,6 +30,26 @@ export function directInvokeParts(
     },
   ];
 }
+
+// A held-question click; the id lets a stale retry find its stored result
+export function heldQuestionInvokeParts(
+  text: string,
+  questions: SaveQuestionInput[],
+  toolCallId: string,
+): UIMessage["parts"] {
+  return [
+    { type: "text", text },
+    {
+      type: AGENT_DIRECT_INVOKE_PART_TYPE,
+      data: { toolName: "add_question", toolCallId, input: { questions } },
+    },
+  ];
+}
+
+// Fixed copy for a held-question click the server could not run as sent
+export const HELD_CHOICE_FAILED_TEXT = "This choice couldn't be applied. Reply with what you'd like to do.";
+export const HELD_CHOICE_STALE_TARGET_TEXT =
+  "This saved question changed since the choices were shown. Reply with what to do with it.";
 
 // Custom data part, not a FileUIPart: a file part is a standard type that
 // convertToModelMessages would carry to the model in full, defeating head

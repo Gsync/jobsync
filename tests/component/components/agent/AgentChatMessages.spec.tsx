@@ -97,6 +97,29 @@ describe("AgentChatMessages", () => {
     expect(screen.getByText(new RegExp(posting.slice(0, 30)))).toBeInTheDocument();
   });
 
+  describe("a failed tool card", () => {
+    const CHOICE_FAILED = "This choice couldn't be applied. Reply with what you'd like to do.";
+    const failed = (type: string, errorText: string) =>
+      assistant([{ type, toolCallId: "c1", state: "output-error", input: {}, errorText }]);
+
+    it("shows a failed question choice's own copy", () => {
+      chat.messages = [failed("tool-add_question", CHOICE_FAILED)];
+      render(<AgentChatMessages />);
+      expect(screen.getByText(CHOICE_FAILED)).toBeInTheDocument();
+      expect(screen.queryByText(/could not be completed/i)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["tool-add_question", "Invalid input: questions must contain at least 1 item"],
+      ["tool-add_job", CHOICE_FAILED],
+    ])("keeps the generic copy for %s with any other error", (type, errorText) => {
+      chat.messages = [failed(type, errorText)];
+      render(<AgentChatMessages />);
+      expect(screen.getByText("That could not be completed. Try asking again.")).toBeInTheDocument();
+      expect(screen.queryByText(errorText)).not.toBeInTheDocument();
+    });
+  });
+
   it("offers Continue on an interrupted turn and calls regenerate only on click", async () => {
     chat.interruptedTurn = true;
     chat.messages = [assistant([{ type: "text", text: "half a s" }])];
