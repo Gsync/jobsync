@@ -31,7 +31,7 @@ const {
   MAX_QUESTION_ANSWER_LENGTH,
 } = APP_CONSTANTS;
 
-const FOREIGN_MERGE_ID =
+export const FOREIGN_MERGE_ID =
   "That question id does not match this question. Send it again without mergeInto to see its matches.";
 
 function lengthError(question: string, answer: string | undefined): string | undefined {

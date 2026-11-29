@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { sanitizeString } from "@/lib/postgresText";
 import { mergeChoices } from "@/lib/questions/choices";
 import { normalizeQuestionText } from "@/lib/questions/similarity";
 import type { AgentAddQuestionResult } from "@/models/agent.model";
@@ -6,11 +7,13 @@ import type { SaveQuestionInput, SaveQuestionResult } from "@/models/question.mo
 
 export type HeldItem = Extract<SaveQuestionResult, { status: "exists" | "similar" }>;
 
+export type HeldSource = { held: HeldItem; inputs: SaveQuestionInput[] };
+
 // Questions still waiting after the turn, and targets a merge in it changed
 export type HeldOutcome = { waiting: HeldItem[]; changed: ReadonlySet<string> };
 
 type Part = UIMessage["parts"][number];
-type State = { waiting: Map<string, HeldItem>; changed: Set<string>; explained: Set<string> };
+type State = { waiting: Map<string, HeldSource>; changed: Set<string>; explained: Set<string> };
 
 const RESOLVED: ReadonlySet<SaveQuestionResult["status"]> = new Set(["saved", "merged", "skipped"]);
 
@@ -20,19 +23,20 @@ function targetIds(held: HeldItem): string[] {
 
 // A reworded re-call matches by target; all owners drop, none misreported
 function releaseTarget(state: State, target: string) {
-  const owners = [...state.waiting].filter(([, held]) => targetIds(held).includes(target));
+  const owners = [...state.waiting].filter(([, { held }]) => targetIds(held).includes(target));
   for (const [key] of owners) state.waiting.delete(key);
 }
 
 function applyItem(state: State, item: SaveQuestionResult, inputs: SaveQuestionInput[]) {
   const key = normalizeQuestionText(item.question);
+  const matches = (input: SaveQuestionInput) => normalizeQuestionText(sanitizeString(input.question)) === key;
   if (item.status === "exists" || item.status === "similar") {
-    state.waiting.set(key, item);
+    state.waiting.set(key, { held: item, inputs: inputs.filter(matches) });
     state.explained.delete(key);
     return;
   }
   if (!RESOLVED.has(item.status)) return;
-  const input = inputs.find((i) => normalizeQuestionText(i.question) === key);
+  const input = inputs.find(matches);
   const target = input?.mergeInto?.questionId;
   if (item.status === "merged" && target) state.changed.add(target);
   if (state.waiting.delete(key)) return;
@@ -44,7 +48,9 @@ function addQuestionResults(part: Part): { items: SaveQuestionResult[]; inputs: 
   const output = part.output as AgentAddQuestionResult | undefined;
   if (!output?.items) return;
   const inputs = (part.input as { questions?: SaveQuestionInput[] } | undefined)?.questions ?? [];
-  return { items: output.items, inputs };
+  // prepareQuestions rejects invalid copies before folding repeats.
+  const invalid = new Set(output.items.filter(item => item.status === "invalid").map(item => item.index));
+  return { items: output.items, inputs: inputs.filter((_, index) => !invalid.has(index + 1)) };
 }
 
 function applyPart(state: State, part: Part) {
@@ -57,11 +63,21 @@ function applyPart(state: State, part: Part) {
   for (const item of results.items) applyItem(state, item, results.inputs);
 }
 
-// Held questions in one assistant turn that no visible text followed
-export function heldAfterSilence(message: UIMessage): HeldOutcome | undefined {
+function scanHeld(message: UIMessage): State {
   const state: State = { waiting: new Map(), changed: new Set(), explained: new Set() };
   for (const part of message.parts) applyPart(state, part);
-  const silent = [...state.waiting].filter(([key]) => !state.explained.has(key)).map(([, held]) => held);
+  return state;
+}
+
+export function unresolvedHeld(message: UIMessage): { waiting: HeldSource[]; changed: ReadonlySet<string> } | undefined {
+  const { waiting, changed } = scanHeld(message);
+  if (waiting.size) return { waiting: [...waiting.values()], changed };
+}
+
+// Held questions in one assistant turn that no visible text followed
+export function heldAfterSilence(message: UIMessage): HeldOutcome | undefined {
+  const state = scanHeld(message);
+  const silent = [...state.waiting].filter(([key]) => !state.explained.has(key)).map(([, { held }]) => held);
   if (silent.length === 0) return;
   return { waiting: silent, changed: state.changed };
 }

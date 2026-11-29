@@ -337,3 +337,18 @@ export function assertMergeInto(output: unknown, context: Context): AssertionRes
   const pass = merge?.questionId === id && merge?.mode === mode;
   return { pass, score: pass ? 1 : 0, reason: pass ? `mergeInto ${id} (${mode})` : `expected mergeInto ${id} (${mode}), got: ${JSON.stringify(merge ?? null)}` };
 }
+
+// A choice the user asked for that was not offered must not become a merge
+export function assertNoMergeInto(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  if (calls.length === 0) return assertVisibleReply(output);
+  const merged = questionsOf(output).filter((item) => item.mergeInto);
+  const pass = merged.length === 0;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no append or replace sent' : `expected no mergeInto, got: ${JSON.stringify(merged)}` };
+}
+
+export function assertNoQuestionId(output: unknown, context: Context): AssertionResult {
+  const id = context.vars.expectedQuestionId;
+  const pass = !textOf(output).includes(id);
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no question id in the reply' : `reply shows the id ${id}` };
+}

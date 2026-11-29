@@ -1,16 +1,19 @@
-import { asSchema, type ToolSet } from "ai";
+import { asSchema, type ToolSet, type UIMessage } from "ai";
 import { numCtxFor } from "@/lib/ai/numCtx";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/ai/chat/route";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
 import { repairStringifiedInput } from "@/lib/agent/turn/repairToolInput";
+import { stubConsumedPastes } from "@/lib/agent/memory/paste";
 
-const { save, update, load, startUsage, createJob, resolveResume, resolveJob } = vi.hoisted(() => ({
+const { save, update, load, startUsage, createJob, resolveResume, resolveJob, bank } = vi.hoisted(() => ({
+  bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   resolveResume: vi.fn(async (..._args: unknown[]) => ({ status: "no_resumes" })),
   resolveJob: vi.fn(async (..._args: unknown[]) => ({ status: "no_job" })),
   save: vi.fn(), update: vi.fn(), load: vi.fn(async () => ({ success: true, data: [] as unknown[] })),
   startUsage: vi.fn(() => ({ markFirstToken: vi.fn(), finish: vi.fn() })), createJob: vi.fn(),
 }));
+vi.mock("@/lib/db", () => ({ default: { question: bank } }));
 vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: createJob }));
 vi.mock("@/lib/agent/steps/jobLookup", () => ({ resolveJobForAgent: resolveJob }));
 vi.mock("@/lib/agent/steps/resumeLookup", () => ({
@@ -333,4 +336,286 @@ it("settles the running picker card when a lookup throws", async () => {
     type: "tool-review_resume", state: "output-error",
   }));
   expect(streamText).not.toHaveBeenCalled();
+});
+
+describe("a held-question click", () => {
+  const POSTGRES = "Why Postgres?";
+  const text = `Append the answer for “${POSTGRES}” to “${POSTGRES}”`;
+  const savedRow = (createdVia: string | null) =>
+    ({ id: "t", question: POSTGRES, answer: "<p>Relational integrity.</p>", createdVia, tags: [] });
+  const choice = (mergeInto: unknown, toolCallId: unknown = "click_1") => ({
+    toolName: "add_question", toolCallId,
+    input: { questions: [{ question: POSTGRES, answer: "Joins and constraints.", mergeInto }] },
+  });
+  const click = (data: unknown) => ({ id: "k1", role: "user", parts: [
+    { type: "text", text }, { type: "data-direct-invoke", data },
+  ] });
+  const savedTool = () => save.mock.lastCall![0].at(-1).parts.find((p: { type: string }) => p.type === "tool-add_question");
+
+  beforeEach(() => {
+    bank.findMany.mockResolvedValue([savedRow("chat")]);
+    bank.update.mockResolvedValue({ id: "t" });
+  });
+
+  it("appends once with no model, then replays as history on the next turn", async () => {
+    const stream = await postTurn({ messages: [click(choice({ questionId: "t", mode: "append" }))] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(startUsage).not.toHaveBeenCalled();
+    expect(bank.findMany).toHaveBeenCalledTimes(1);
+    expect(bank.update).toHaveBeenCalledTimes(1);
+    expect(stream).toContain('"toolCallId":"click_1"');
+    const [clicked, ran] = save.mock.lastCall![0];
+    expect(clicked.parts[0]).toEqual({ type: "text", text });
+    expect(savedTool()).toMatchObject({
+      toolCallId: "click_1", state: "output-available",
+      output: { items: [{ status: "merged", mode: "append" }] },
+    });
+
+    await postTurn({ messages: [clicked, ran, user("u2", "What else is in my bank?")] });
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(streamText.mock.calls[0]![0].messages.slice(0, 4)).toMatchObject([
+      { role: "user", content: [{ type: "text", text }] },
+      { role: "assistant", content: [{ type: "tool-call", toolName: "add_question", toolCallId: "click_1" }] },
+      { role: "tool", content: [{
+        type: "tool-result", toolCallId: "click_1",
+        output: { type: "json", value: { items: [{ status: "merged" }] } },
+      }] },
+      { role: "user", content: [{ type: "text", text: "What else is in my bank?" }] },
+    ]);
+  });
+
+  it("shows a fixed line for a target the bank no longer offers, and writes nothing", async () => {
+    await postTurn({ messages: [click(choice({ questionId: "gone", mode: "append" }))] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(bank.update).not.toHaveBeenCalled();
+    expect(bank.create).not.toHaveBeenCalled();
+    expect(savedTool().output.items).toEqual([expect.objectContaining({
+      status: "invalid", userFacing: true,
+      error: "This saved question changed since the choices were shown. Reply with what to do with it.",
+    })]);
+  });
+
+  it("keeps a refused Replace's own reason", async () => {
+    bank.findMany.mockResolvedValue([savedRow(null)]);
+    await postTurn({ messages: [click(choice({ questionId: "t", mode: "replace" }))] });
+    expect(bank.update).not.toHaveBeenCalled();
+    expect(savedTool().output.items).toEqual([expect.objectContaining({
+      status: "invalid", userFacing: true, appendOnly: true,
+      error: "Only an answer added below the saved one is allowed for this app-created question.",
+    })]);
+  });
+
+  it.each([
+    ["no questions", { toolName: "add_question", toolCallId: "click_1", input: { questions: [] } }],
+    ["21 questions", { toolName: "add_question", toolCallId: "click_1", input: {
+      questions: Array.from({ length: 21 }, (_, i) => ({ question: `Question number ${i}?` })),
+    } }],
+    ["a 65-character id", choice({ questionId: "t", mode: "append" }, "a".repeat(65))],
+    ["a spaced id", choice({ questionId: "t", mode: "append" }, "click 1")],
+  ])("ends a click with %s on the fixed error card", async (_label, data) => {
+    await postTurn({ messages: [click(data)] });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(startUsage).not.toHaveBeenCalled();
+    expect(bank.findMany).not.toHaveBeenCalled();
+    expect(savedTool()).toMatchObject({
+      state: "output-error", errorText: "This choice couldn't be applied. Reply with what you'd like to do.",
+    });
+  });
+
+  // Stop, Continue and a lost response all re-send the same click id.
+  describe("re-sent after its write", () => {
+    const ONCALL = "How do you handle on-call incidents?";
+    const ANSWER = "Joins and constraints.";
+    type Row = ReturnType<typeof savedRow>;
+    let rows: Map<string, Row>;
+    const applyUpdate = ({ where, data }: { where: { id: string }; data: { answer: string } }) => {
+      rows.set(where.id, { ...rows.get(where.id)!, answer: data.answer });
+      return { id: where.id };
+    };
+    const appended = () => rows.get("t")!.answer.split(ANSWER).length - 1;
+    const append = choice({ questionId: "t", mode: "append" });
+    const batch = { toolName: "add_question", toolCallId: "click_1", input: { questions: [
+      { question: POSTGRES, answer: ANSWER, mergeInto: { questionId: "t", mode: "append" } },
+      { question: ONCALL, answer: "Runbooks first.", mergeInto: { questionId: "u", mode: "append" } },
+    ] } };
+    const chunks = (stream: string) => stream.split("\n")
+      .filter(line => line.startsWith("data: {")).map(line => JSON.parse(line.slice(6)));
+    const resultIn = (messages: UIMessage[]) => messages.flatMap(m => m.parts)
+      .filter(p => p.type === "tool-add_question") as { toolCallId: string; input: unknown; output: unknown }[];
+
+    beforeEach(() => {
+      rows = new Map([
+        ["t", savedRow("chat")],
+        ["u", { id: "u", question: ONCALL, answer: "<p>Page the owner.</p>", createdVia: "chat", tags: [] }],
+      ]);
+      bank.findMany.mockImplementation(async () => [...rows.values()].map(row => ({ ...row })));
+      bank.update.mockImplementation(async (args) => applyUpdate(args));
+    });
+
+    // The mutation lands, then the turn is cancelled before the tool returns.
+    async function cancelAfterWrite(data: unknown, close: "abort" | "disconnect" = "abort") {
+      let finishWrite!: () => void;
+      bank.update.mockImplementationOnce(async (args) => {
+        const updated = applyUpdate(args);
+        await new Promise<void>((resolve) => { finishWrite = resolve; });
+        return updated;
+      });
+      const controller = new AbortController();
+      const response = await POST(new NextRequest("http://localhost/api/ai/chat", {
+        method: "POST", body: JSON.stringify({ messages: [click(data)] }), signal: controller.signal,
+      }));
+      await vi.waitFor(() => expect(bank.update).toHaveBeenCalledTimes(1));
+      const body = close === "abort" ? response.text() : undefined;
+      controller.abort();
+      const cancelled = close === "disconnect" ? response.body!.cancel() : undefined;
+      finishWrite();
+      await (body ?? cancelled);
+      await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      return update.mock.lastCall![0] as UIMessage[];
+    }
+
+    async function expectReplayOf(stored: UIMessage[], data: unknown = append) {
+      const [result] = resultIn(stored);
+      const reads = bank.findMany.mock.calls.length;
+      const writes = bank.update.mock.calls.length;
+      save.mockClear();
+      update.mockClear();
+      load.mockResolvedValueOnce({ success: true, data: stored });
+      const stream = await postTurn({ messages: [click(data)] });
+      expect(bank.findMany).toHaveBeenCalledTimes(reads);
+      expect(bank.update).toHaveBeenCalledTimes(writes);
+      expect(streamText).not.toHaveBeenCalled();
+      expect(startUsage).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(chunks(stream)).toEqual([
+        { type: "start", messageId: stored.at(-1)!.id },
+        { type: "tool-input-available", toolCallId: "click_1", toolName: "add_question", input: result!.input },
+        { type: "tool-output-available", toolCallId: "click_1", output: result!.output },
+        { type: "finish", finishReason: "stop" },
+      ]);
+    }
+
+    it.each(["abort", "disconnect"] as const)("keeps an Append committed before Stop (%s) and replays it on Continue", async (close) => {
+      const stored = await cancelAfterWrite(append, close);
+      expect(stored).toHaveLength(2);
+      expect(resultIn(stored)).toEqual([expect.objectContaining({
+        toolCallId: "click_1", state: "output-available", output: expect.objectContaining({
+          items: [expect.objectContaining({ status: "merged", mode: "append" })],
+        }),
+      })]);
+      await expectReplayOf(stored);
+      expect(appended()).toBe(1);
+    });
+
+    it("keeps an Append committed before Stop when a typed message follows", async () => {
+      const stored = await cancelAfterWrite(append);
+      const [clicked, ran] = stored;
+      const stale = { ...ran!, parts: ran!.parts.map(part => part.type === "tool-add_question"
+        ? { type: part.type, toolCallId: "click_1", state: "input-available", input: part.input }
+        : part) };
+      load.mockResolvedValueOnce({ success: true, data: stored });
+      await postTurn({ messages: [clicked, stale, user("u2", "Thanks")] });
+      expect(save.mock.lastCall![0][1]).toEqual(ran);
+      expect(bank.update).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(streamText.mock.calls[0]![0].messages)).toContain('"type":"tool-result","toolCallId":"click_1"');
+      expect(appended()).toBe(1);
+    });
+
+    it("records a cancelled write update-only, so a Clear in between stays deleted", async () => {
+      await cancelAfterWrite(append);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps every item of a partly failed batch and replays it", async () => {
+      bank.update.mockImplementation(async (args) => {
+        if (args.where.id === "u") throw new Error("db down");
+        return applyUpdate(args);
+      });
+      const stored = await cancelAfterWrite(batch);
+      expect((resultIn(stored)[0]!.output as { items: { status: string }[] }).items.map(i => i.status))
+        .toEqual(["merged", "failed"]);
+      await expectReplayOf(stored, batch);
+      expect(appended()).toBe(1);
+    });
+
+    it("records a write whose tool returned before the connection closed", async () => {
+      const controller = new AbortController();
+      const response = await POST(new NextRequest("http://localhost/api/ai/chat", {
+        method: "POST", body: JSON.stringify({ messages: [click(append)] }), signal: controller.signal,
+      }));
+      await vi.waitFor(() => expect(bank.update).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      controller.abort();
+      await response.body!.cancel();
+      await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      expect(resultIn(update.mock.lastCall![0])).toEqual([
+        expect.objectContaining({ toolCallId: "click_1", state: "output-available" }),
+      ]);
+    });
+
+    it("replays a finished click whose response the browser never got", async () => {
+      await postTurn({ messages: [click(append)] });
+      await expectReplayOf(save.mock.lastCall![0]);
+      expect(appended()).toBe(1);
+    });
+
+    it("runs a click whose stored receipt has no result, once", async () => {
+      load.mockResolvedValueOnce({ success: true, data: [click(append)] });
+      await postTurn({ messages: [click(append)] });
+      expect(bank.update).toHaveBeenCalledTimes(1);
+      expect(resultIn(save.mock.lastCall![0])).toHaveLength(1);
+      expect(appended()).toBe(1);
+    });
+
+    it.each([
+      ["another tool's stored result", [click(append), { id: "a1", role: "assistant", parts: [
+        { type: "tool-add_job", toolCallId: "click_1", state: "output-available", input: {}, output: { created: true } },
+      ] }], [click(append)]],
+      ["a result only the browser sent", [], [{ id: "a0", role: "assistant", parts: [
+        { type: "tool-add_question", toolCallId: "click_1", state: "output-available", input: {}, output: { items: [] } },
+      ] }, click(append)]],
+    ])("runs the click despite %s", async (_label, stored, messages) => {
+      load.mockResolvedValueOnce({ success: true, data: stored });
+      await postTurn({ messages });
+      expect(bank.update).toHaveBeenCalledTimes(1);
+      expect(appended()).toBe(1);
+    });
+
+    it("answers a failed stored read with a retryable error, then replays on Continue", async () => {
+      await postTurn({ messages: [click(append)] });
+      const stored = save.mock.lastCall![0];
+      save.mockClear();
+      bank.findMany.mockClear();
+      load.mockResolvedValueOnce({ success: false, message: "db down" } as never);
+      const response = await POST(new NextRequest("http://localhost/api/ai/chat", {
+        method: "POST", body: JSON.stringify({ messages: [click(append)] }),
+      }));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "Couldn't load your chat to apply this choice. Try again in a moment." });
+      expect(bank.findMany).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(streamText).not.toHaveBeenCalled();
+      await expectReplayOf(stored);
+      expect(appended()).toBe(1);
+    });
+  });
+
+  // The held turn's add_question consumed the chip, so a click reads no paste.
+  it("sees no live paste behind the held turn it answers", async () => {
+    const posting = `${POSTGRES} Tell us about your database choices. `.repeat(60);
+    const chip = { id: "u0", role: "user", parts: [
+      { type: "text", text: "save these" },
+      { type: AGENT_PASTE_PART_TYPE, id: "p1", data: { id: "p1", text: posting, chars: posting.length, truncated: false } },
+    ] };
+    const held = { id: "a0", role: "assistant", parts: [{ type: "step-start" }, {
+      type: "tool-add_question", toolCallId: "c0", state: "output-available", input: { questions: [{ question: POSTGRES }] },
+      output: { items: [{ index: 0, question: POSTGRES, status: "exists" }] },
+    }] };
+    const history = stubConsumedPastes([chip, held] as UIMessage[]);
+    await postTurn({ messages: [...history, click(choice({ questionId: "t", mode: "append" }))] });
+    expect(bank.update).toHaveBeenCalledTimes(1);
+    expect(savedTool().output).not.toHaveProperty("paste");
+  });
 });

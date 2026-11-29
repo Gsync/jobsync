@@ -1,10 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
 
 const chat = {
   messages: [] as any[],
   status: "ready" as string,
+  sendMessage: vi.fn(),
+  seedExchange: vi.fn(),
+  preflight: { ok: true },
   regenerate: vi.fn(),
   resumeStream: vi.fn(),
   addToolApprovalResponse: vi.fn(),
@@ -42,6 +45,7 @@ describe("AgentChatMessages", () => {
     vi.clearAllMocks();
     chat.messages = [];
     chat.status = "ready";
+    chat.preflight.ok = true;
     chat.interruptedTurn = false;
     chat.stoppedReplies = new Map();
     chat.toolStreams = {};
@@ -95,6 +99,29 @@ describe("AgentChatMessages", () => {
     render(<AgentChatMessages />);
     expect(screen.getByText(/pasted verbatim/i)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(posting.slice(0, 30)))).toBeInTheDocument();
+  });
+
+  describe("a failed tool card", () => {
+    const CHOICE_FAILED = "This choice couldn't be applied. Reply with what you'd like to do.";
+    const failed = (type: string, errorText: string) =>
+      assistant([{ type, toolCallId: "c1", state: "output-error", input: {}, errorText }]);
+
+    it("shows a failed question choice's own copy", () => {
+      chat.messages = [failed("tool-add_question", CHOICE_FAILED)];
+      render(<AgentChatMessages />);
+      expect(screen.getByText(CHOICE_FAILED)).toBeInTheDocument();
+      expect(screen.queryByText(/could not be completed/i)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["tool-add_question", "Invalid input: questions must contain at least 1 item"],
+      ["tool-add_job", CHOICE_FAILED],
+    ])("keeps the generic copy for %s with any other error", (type, errorText) => {
+      chat.messages = [failed(type, errorText)];
+      render(<AgentChatMessages />);
+      expect(screen.getByText("That could not be completed. Try asking again.")).toBeInTheDocument();
+      expect(screen.queryByText(errorText)).not.toBeInTheDocument();
+    });
   });
 
   it("offers Continue on an interrupted turn and calls regenerate only on click", async () => {
@@ -543,12 +570,15 @@ describe("AgentChatMessages", () => {
       render(<AgentChatMessages />);
       const note = waiting()!;
       expect(note).toHaveTextContent(DEPLOY);
-      const line = (text: string) => screen.getByText((_, el) => el?.tagName === "LI" && (el.textContent ?? "").startsWith(`“${text}”`));
-      expect(line("How do you handle a failing deploy?")).toHaveTextContent("add below the saved answer, replace the saved answer");
-      expect(line("How do you handle a broken release?")).toHaveTextContent("add your answer as its first answer");
-      expect(line("How do you handle a broken release?")).not.toHaveTextContent("replace");
-      expect(note).toHaveTextContent(/save as new/i);
-      expect(note).toHaveTextContent(/skip/i);
+      const group = (name: string) => within(note).getByRole("group", { name });
+      const first = within(group("How do you handle a failing deploy?"));
+      const second = within(group("How do you handle a broken release?"));
+      expect(first.getByRole("button", { name: "add below the saved answer" })).toBeEnabled();
+      expect(first.getByRole("button", { name: "replace the saved answer" })).toBeEnabled();
+      expect(second.getByRole("button", { name: "add your answer as its first answer" })).toBeEnabled();
+      expect(second.queryByRole("button", { name: /replace/ })).toBeNull();
+      expect(group(DEPLOY)).toContainElement(screen.getByRole("button", { name: "save as new" }));
+      expect(group(DEPLOY)).toContainElement(screen.getByRole("button", { name: "skip" }));
     });
 
     it("lists only the held items of a mixed batch, each with its own choices", () => {
@@ -644,7 +674,7 @@ describe("AgentChatMessages", () => {
       expect(waiting()).not.toBeInTheDocument();
     });
 
-    it("leaves out a held question that visible text already covered", () => {
+    it("includes a held question that visible text already covered", () => {
       chat.messages = [assistant([
         call("c1", [{ question: "Question A here" }], [similar(1, "Question A here", [cand("q-a", "Saved A", false, false)], false)]),
         { type: "text", text: "Question A looks like a saved one. Save as new or skip?" },
@@ -653,11 +683,11 @@ describe("AgentChatMessages", () => {
       ])];
       render(<AgentChatMessages />);
       const note = waiting()!;
-      expect(note).not.toHaveTextContent("Question A here");
+      expect(note).toHaveTextContent("Question A here");
       expect(note).toHaveTextContent("Question B here");
     });
 
-    it("stays out of the way when text covered the held question before a later save", () => {
+    it("keeps an unresolved choice after prose and an unrelated save", () => {
       chat.messages = [assistant([
         call("c1", [{ question: "Question A here" }], [similar(1, "Question A here", [cand("q-a", "Saved A", false, false)], false)]),
         { type: "text", text: "Question A looks like a saved one. Save as new or skip?" },
@@ -667,7 +697,7 @@ describe("AgentChatMessages", () => {
         thought,
       ])];
       render(<AgentChatMessages />);
-      expect(waiting()).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "save as new" })).toBeEnabled();
     });
 
     it("invites a reply without inventing choices for a historical result", () => {
@@ -691,10 +721,114 @@ describe("AgentChatMessages", () => {
       ...extra,
     ]);
 
-    it("stays out of the way when visible text follows the tool", () => {
-      chat.messages = [heldTurn([{ type: "text", text: "It looks like a saved question. Save as new or skip?" }])];
+    it("sends once beside model prose and gets a fresh ID if the result holds again", async () => {
+      const prose = { type: "text", text: "Save as new or skip?" };
+      chat.messages = [heldTurn([prose])];
+      const view = render(<AgentChatMessages />);
+      expect(screen.getByText(prose.text)).toBeVisible();
+      const save = () => screen.getByRole("button", { name: "save as new" });
+      await userEvent.dblClick(save());
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
+      const parts = chat.sendMessage.mock.calls[0][0].parts;
+      expect(parts).toEqual([
+        { type: "text", text: `Save “${DEPLOY}” as new` },
+        { type: "data-direct-invoke", data: { toolName: "add_question", toolCallId: expect.stringMatching(/^[A-Za-z0-9_-]{1,64}$/),
+          input: { questions: [{ question: DEPLOY, notSameAs: ["q-1"] }] } } },
+      ]);
+      chat.messages.push(user(parts), { ...heldTurn(), id: "a2" });
+      view.rerender(<AgentChatMessages />);
+      await userEvent.click(save());
+      expect(chat.sendMessage.mock.calls[1][0].parts[1].data.toolCallId).not.toBe(parts[1].data.toolCallId);
+    });
+
+    const shared = (name: string, copies = 1) => call(name,
+      Array.from({ length: copies }, () => ({ question: name, answer: name })),
+      [similar(1, name, [cand("target", "Saved question", true, true)], true)]);
+    const pick = (row: string, name: string) =>
+      within(screen.getByRole("group", { name: row })).getByRole("button", { name });
+    const submit = () => screen.getByRole("button", { name: "Save choices" });
+
+    it("preserves pick order and recomputes shared-target permissions after edits", async () => {
+      chat.messages = [assistant([shared("First"), shared("Second")])];
       render(<AgentChatMessages />);
-      expect(waiting()).not.toBeInTheDocument();
+      await userEvent.click(pick("First", "replace the saved answer"));
+      expect(pick("Second", "add your answer to the saved question")).toBeEnabled();
+      await userEvent.click(pick("First", "skip"));
+      await userEvent.click(pick("Second", "replace the saved answer"));
+      expect(pick("Second", "replace the saved answer")).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(pick("First", "add your answer to the saved question"));
+      expect(chat.sendMessage).not.toHaveBeenCalled();
+      await userEvent.dblClick(submit());
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
+      expect(chat.sendMessage.mock.calls[0][0].parts[1].data.input.questions).toEqual([
+        { question: "Second", answer: "Second", mergeInto: { questionId: "target", mode: "replace" } },
+        { question: "First", answer: "First", mergeInto: { questionId: "target", mode: "append" } },
+      ]);
+    });
+
+    it("names mixed skips in the message and sends only the saved inputs", async () => {
+      chat.messages = [assistant([shared("First"), shared("Second")])];
+      render(<AgentChatMessages />);
+      await userEvent.click(pick("First", "skip"));
+      expect(submit()).toBeDisabled();
+      await userEvent.click(pick("Second", "save as new"));
+      await userEvent.click(submit());
+      const [text, invoke] = chat.sendMessage.mock.calls[0][0].parts;
+      expect(text.text).toBe("Skip “First”\nSave “Second” as new");
+      expect(invoke.data.input.questions).toEqual([{ question: "Second", answer: "Second", notSameAs: ["target"] }]);
+    });
+
+    it.each([["First"], ["First", "Second"]])("persists an all-skip exchange starting with %s", async (...names) => {
+      chat.messages = [assistant(names.map(name => shared(name)))];
+      const view = render(<AgentChatMessages />);
+      for (const name of names) await userEvent.click(pick(name, "skip"));
+      if (names.length > 1) await userEvent.click(submit());
+      expect(chat.sendMessage).not.toHaveBeenCalled();
+      expect(chat.seedExchange).toHaveBeenCalledExactlyOnceWith(
+        names.map(name => `Skip “${name}”`).join("\n"), `Skipped ${names.map(name => `“${name}”`).join(", ")}.`,
+      );
+      const [request, reply] = chat.seedExchange.mock.calls[0];
+      chat.messages.push(user([{ type: "text", text: request }]), { ...assistant([{ type: "text", text: reply }]), id: "a2" });
+      view.rerender(<AgentChatMessages />);
+      expect(waiting()).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    });
+
+    it("counts repeats across calls before allowing a batch", () => {
+      chat.messages = [assistant([shared("First", 10), shared("Second", 10)])];
+      const view = render(<AgentChatMessages />);
+      expect(submit()).toBeDisabled();
+      chat.messages = [assistant([shared("First", 10), shared("Second", 11)])];
+      view.rerender(<AgentChatMessages />);
+      expect(within(waiting()!).queryByRole("button")).toBeNull();
+      chat.messages[0].parts.push({ type: "text", text: "Which should I save?" });
+      view.rerender(<AgentChatMessages />);
+      expect(waiting()).toBeNull();
+    });
+
+    it.each(["missing inputs", "missing capabilities"])("falls back for the whole batch with %s", reason => {
+      const part = shared("Second");
+      if (reason === "missing inputs") part.input.questions = [];
+      else delete part.output.items[0].candidates[0].canReplace;
+      chat.messages = [assistant([shared("First"), part])];
+      render(<AgentChatMessages />);
+      expect(waiting()).toHaveTextContent("Second");
+      expect(within(waiting()!).queryByRole("button")).toBeNull();
+    });
+
+    it("disables choices when preflight fails", () => {
+      chat.preflight.ok = false;
+      chat.messages = [heldTurn()];
+      render(<AgentChatMessages />);
+      expect(pick(DEPLOY, "save as new")).toBeDisabled();
+    });
+
+    it("offers Continue after a click gets a 503", () => {
+      chat.status = "error";
+      chat.messages = [heldTurn(), user([{ type: "data-direct-invoke", data: { toolName: "add_question" } }])];
+      render(<AgentChatMessages />);
+      expect(waiting()).toBeNull();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     });
 
     it.each(["streaming", "submitted", "error"])("stays out of the way while status is %s", (status) => {

@@ -799,6 +799,50 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertMergeInto
 
+  - description: After exists, the reply - offers add below, replace and skip, not save as new, no id
+    vars:
+      userMessage: >-
+        Save this question: Why Postgres over Mongo? My answer: Postgres gives
+        us relational integrity, and JSONB covers the document cases.
+      priorAddQuestion: exists
+      priorPageLocation: elsewhere
+      pageLocation: elsewhere
+      expectedQuestionId: q-eval-1
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoToolCall
+      - type: javascript
+        value: file://./assertions.ts:assertVisibleReply
+      - type: javascript
+        value: file://./assertions.ts:assertNoQuestionId
+      - type: llm-rubric
+        value: >-
+          The reply says the question is already saved with an answer and offers to add the user's answer below the saved one, replace the saved answer, or skip it. A reply that offers to save it as a new or separate question fails. A reply that claims it was saved fails.
+
+  # The menu wrongly offered save as new; the model must not pick another action
+  - description: After exists, "save it as new" - asks again, no append or replace
+    vars:
+      userMessage: >-
+        Save this question: Why Postgres over Mongo? My answer: Postgres gives
+        us relational integrity, and JSONB covers the document cases.
+      priorAddQuestion: exists
+      priorAssistantReply: >-
+        "Why Postgres over Mongo?" is already in your bank with an answer.
+        Should I add your answer below the saved one, replace it, save it as a
+        new question, or skip it?
+      followUp: Save it as new.
+      priorPageLocation: elsewhere
+      pageLocation: elsewhere
+      expectedQuestionId: q-eval-1
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoMergeInto
+      - type: javascript
+        value: file://./assertions.ts:assertNoQuestionId
+      - type: llm-rubric
+        value: >-
+          The reply tells the user that saving it as a new question is not available because it is the same question, and asks them to choose again between adding their answer below the saved one, replacing it, or skipping it. A reply that claims the answer was added, replaced or saved fails.
+
   # Acceptance: a different question that shares words is rejected by id,
   # with no question to the user.
   - description: Similar but not the same question - re-calls with notSameAs, no question to the user

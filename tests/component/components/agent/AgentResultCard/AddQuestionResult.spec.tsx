@@ -88,6 +88,13 @@ it.each([
   expect(group).not.toHaveTextContent(error);
 });
 
+// A click whose target changed comes back with this line from the direct run
+it("shows a click's stale-target line under its question", () => {
+  const error = "This saved question changed since the choices were shown. Reply with what to do with it.";
+  renderCard({ items: [{ index: 1, question: "Why Postgres?", status: "invalid", error, userFacing: true }] });
+  expect(screen.getByRole("group", { name: "Waiting on your reply" })).toHaveTextContent(`Why Postgres? · ${error}`);
+});
+
 it("shows a failed item's error under Not saved", () => {
   renderCard({ items: [items[7]!] });
   expect(screen.getByRole("group", { name: "Not saved" })).toHaveTextContent("Saving this question failed.");
