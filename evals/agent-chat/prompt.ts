@@ -1,4 +1,7 @@
-import { AGENT_CHAT_SYSTEM_PROMPT, historicalPageHint, buildPasteContextMessage } from '../../src/lib/agent/prompt';
+import {
+  AGENT_ADD_JOB_INTRO, AGENT_PASTE_ONLY_USER_MESSAGE, agentChatSystemPrompt, historicalPageHint,
+  buildPasteContextMessage,
+} from '../../src/lib/agent/prompt';
 import { APP_CONSTANTS } from '../../src/lib/constants';
 import { questionResultsForModel } from '../../src/models/agent.model';
 import type { SaveQuestionResult } from '../../src/models/question.model';
@@ -81,7 +84,8 @@ function resumeSelectionTurn(providerId: string): Message[] {
 }
 
 // The confirmed write ends with its result card in the transcript.
-function addJobTurn(providerId: string): Message[] {
+// From a paste turn the call has no jobDescription: that schema has none.
+function addJobTurn(providerId: string, fromPaste: boolean): Message[] {
   const output = {
     created: true,
     jobId: 'job-eval-created-1',
@@ -108,7 +112,9 @@ function addJobTurn(providerId: string): Message[] {
               {
                 company: 'Helio Systems',
                 jobTitle: 'Staff Data Engineer',
-                jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                ...(!fromPaste && {
+                  jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                }),
               },
               providerId,
             ),
@@ -117,6 +123,23 @@ function addJobTurn(providerId: string): Message[] {
       ],
     },
     { role: 'tool', tool_call_id: 'call_add_job_1', content: JSON.stringify(output) },
+  ];
+}
+
+// A reasoned Cancel on a pasted add_job; every provider sends the reason as the result
+function cancelTurn(providerId: string, reason: string): Message[] {
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: 'call_add_job_1', type: 'function',
+        function: {
+          name: 'add_job',
+          arguments: toolArguments({ company: 'Helio Systems', jobTitle: 'Staff Data Engineer' }, providerId),
+        },
+      }],
+    },
+    { role: 'tool', tool_call_id: 'call_add_job_1', content: reason },
   ];
 }
 
@@ -205,6 +228,18 @@ function noJobTurn(providerId: string): Message[] {
   ];
 }
 
+// seedExchange sets no pageLocation, so the route adds no hint after it
+const ADD_JOB_SEED: Message = { role: 'user', content: 'Add a job' };
+
+// The route seeds the "Add a job" exchange with no model call
+function afterAddJobChip(userMessage: string | undefined): Message[] {
+  return [
+    ADD_JOB_SEED,
+    { role: 'assistant', content: AGENT_ADD_JOB_INTRO },
+    { role: 'user', content: userMessage || AGENT_PASTE_ONLY_USER_MESSAGE },
+  ];
+}
+
 export default function prompt({
   vars,
   provider,
@@ -223,14 +258,18 @@ export default function prompt({
     : vars.userMessage;
 
   const messages: Message[] = [
-    { role: 'system', content: AGENT_CHAT_SYSTEM_PROMPT },
+    // As the route; the tools path switches add_job's schema on jobPosting
+    { role: 'system', content: agentChatSystemPrompt(vars.jobPosting) },
     ...(vars.longHistory
       ? longHistory(vars.longHistory, userMessage, Number(vars.historyTurns))
-      : [{ role: 'user', content: userMessage }]),
+      : vars.afterAddJobChip
+        ? afterAddJobChip(userMessage)
+        : [{ role: 'user', content: userMessage }]),
   ];
 
   if (vars.priorReview) messages.push(...reviewTurn(vars.priorReview, providerId));
-  if (vars.priorAddJob) messages.push(...addJobTurn(providerId));
+  if (vars.priorAddJob) messages.push(...addJobTurn(providerId, vars.priorAddJob === 'pasted'));
+  if (vars.priorCancel) messages.push(...cancelTurn(providerId, vars.priorCancel));
   if (vars.priorResumeSelection) messages.push(...resumeSelectionTurn(providerId));
   if (vars.priorNoJob) messages.push(...noJobTurn(providerId));
   if (vars.priorAddQuestion) {
@@ -241,18 +280,17 @@ export default function prompt({
   if (vars.priorRetry) messages.push(...addQuestionTurn(vars.priorRetry, providerId, undefined, 'call_add_question_2'));
 
   const withPages = messages.flatMap((message, index) => {
-    if (message.role !== 'user') return [message];
+    if (message.role !== 'user' || message === ADD_JOB_SEED) return [message];
     const location = index === messages.length - 1 ? vars.pageLocation : vars.priorPageLocation;
     return [message, { role: 'user', content: historicalPageHint(location) }];
   });
 
-  // Last, as in the route: a pasted posting outranks the page line.
-  if (vars.jobPosting) {
-    const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
-    const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
-    const chars = { shown: head.length, total: vars.jobPosting.length };
-    withPages.push({ role: 'user', content: buildPasteContextMessage(block, chars) });
-  }
-
-  return withPages;
+  if (!vars.jobPosting) return withPages;
+  const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
+  const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
+  const chars = { shown: head.length, total: vars.jobPosting.length };
+  const paste = { role: 'user', content: buildPasteContextMessage(block, chars) };
+  // As the route: last on the paste turn, beside that turn once resumed
+  const at = vars.priorCancel ? withPages.findIndex((m) => m.role === 'assistant') : withPages.length;
+  return [...withPages.slice(0, at), paste, ...withPages.slice(at)];
 }

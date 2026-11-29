@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AgentAddJobSchema,
   AgentAddJobParseSchema,
+  AgentAddJobPasteTurnSchema,
   AgentAddQuestionSchema,
   AgentChatRequestSchema,
   AgentCoverLetterSchema,
@@ -45,6 +46,11 @@ describe("AgentAddJobSchema", () => {
     expect(AgentAddJobSchema.shape.jobDescription.description).not.toBe(
       McpAddJobInputShape.jobDescription.description,
     );
+  });
+
+  it("offers every field but jobDescription on a turn with a paste", () => {
+    const expected = Object.keys(AgentAddJobSchema.shape).filter((k) => k !== "jobDescription");
+    expect(Object.keys(AgentAddJobPasteTurnSchema.shape).sort()).toEqual(expected.sort());
   });
 
   it("still emits status as an enum in the model-facing JSON schema", () => {

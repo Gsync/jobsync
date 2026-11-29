@@ -60,12 +60,16 @@ describe("buildModelMessages", () => {
     ]);
   });
 
-  it("keeps the historical page on approval without repeating the pasted posting", async () => {
-    const user = { ...message("user"), metadata: { pageLocation: "resume" } };
+  it("keeps the historical page on approval and the pasted posting after it, once", async () => {
+    const user: UIMessage = {
+      ...message("user"), metadata: { pageLocation: "resume" },
+      parts: [{ type: "text", text: "hello" }, { type: "data-paste", data: { text: "posting" } }],
+    };
     const result = await buildModelMessages({ messages: [user, message("assistant")], pastedText: "posting" });
     expect(result.ok && result.modelMessages).toEqual([
       expect.objectContaining({ role: "user" }),
       { role: "user", content: [{ type: "text", text: buildPageContextMessage({ resumeId: "resume" }) }] },
+      { role: "user", content: [{ type: "text", text: expect.stringContaining("\nposting\n") }] },
       expect.objectContaining({ role: "assistant" }),
     ]);
   });

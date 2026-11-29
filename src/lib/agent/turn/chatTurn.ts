@@ -11,7 +11,7 @@ import { startAiCall, usageOfSteps, type TokenUsage } from "@/lib/aiUsage/tracke
 import { genAiRequestAttrs, runInSpan, startSpan, SURFACES } from "@/lib/telemetry";
 import { AGENT_TURN_TIMEOUT_PART_TYPE, type PageContext } from "@/models/agent.model";
 import { mapAgentError } from "../errors";
-import { AGENT_CHAT_SYSTEM_PROMPT } from "../prompt";
+import { agentChatSystemPrompt } from "../prompt";
 import type { NestedGenerationGuard } from "../steps/nestedGeneration";
 import { buildAgentStopWhen, buildAgentToolApproval, buildAgentTools } from "../tools";
 import { persistTurn } from "./persistTurn";
@@ -31,6 +31,8 @@ export function runChatTurn(input: {
   requestSignal: AbortSignal;
 }): ReadableStream<UIMessageChunk> {
   const { userId, messages, modelMessages, historyDropped, pageContext, pastedText, requestSignal } = input;
+  // Switches with add_job's schema on the same pastedText (buildAddJobTool)
+  const system = agentChatSystemPrompt(pastedText);
   const { provider, modelName, model, numCtx } = input.ai;
   const errorContext = { provider, model: modelName };
 
@@ -64,7 +66,7 @@ export function runChatTurn(input: {
       temperature: TEMPERATURES.ANALYSIS,
       numCtx,
       surface: SURFACES.AGENT_CHAT,
-      system: AGENT_CHAT_SYSTEM_PROMPT,
+      system,
       prompt: modelMessages,
     }),
     "jobsync.user_id": userId,
@@ -115,13 +117,13 @@ export function runChatTurn(input: {
         turnUsageTracker = startAiCall({ userId, feature: "agent_chat", provider, model: modelName, numCtx });
         prefixMetrics = measureTurnPrefix({
           userId,
-          system: AGENT_CHAT_SYSTEM_PROMPT,
+          system,
           tools,
           modelMessages: routedMessages,
         });
         const result = streamText({
           model,
-          instructions: AGENT_CHAT_SYSTEM_PROMPT,
+          instructions: system,
           messages: routedMessages,
           tools,
           toolApproval,

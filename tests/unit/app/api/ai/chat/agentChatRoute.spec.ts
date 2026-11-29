@@ -65,11 +65,15 @@ import { getModel } from "@/lib/ai/providers";
 import { getChatConversation, saveChatConversation } from "@/actions/agentChat.actions";
 import { buildAgentTools } from "@/lib/agent/tools";
 import { statusOf } from "@/lib/aiUsage/tracker";
-import { buildPageContextMessage } from "@/lib/agent/prompt";
+import {
+  AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT,
+  AGENT_CHAT_SYSTEM_PROMPT,
+  AGENT_PASTE_ONLY_USER_MESSAGE,
+  buildPageContextMessage,
+} from "@/lib/agent/prompt";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_CHAT_TERMINAL_TOOLS } from "@/lib/agent/registry";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
-import { AGENT_PASTE_ONLY_USER_MESSAGE } from "@/lib/agent/prompt";
 
 // signal is not optional on a real Request — the route composes the turn's
 // abort signal from it so a client disconnect stops generation.
@@ -330,6 +334,20 @@ describe("POST /api/ai/chat", () => {
     expect(args.providerOptions.ollama.think).toBe(true);
   });
 
+  it("drops add_job's jobDescription rule and field together on a turn with a paste", async () => {
+    await POST(req({ messages: [pasteMessage("posting")] }));
+    const args = streamArgs();
+    expect(args.instructions).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
+    expect(args.tools.add_job.inputSchema.shape).not.toHaveProperty("jobDescription");
+  });
+
+  it("keeps add_job's jobDescription rule and field on a turn without a paste", async () => {
+    await POST(req({ messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }] }));
+    const args = streamArgs();
+    expect(args.instructions).toBe(AGENT_CHAT_SYSTEM_PROMPT);
+    expect(args.tools.add_job.inputSchema.shape).toHaveProperty("jobDescription");
+  });
+
   // v7 runs only onEnd when both are set, and that is where usage is recorded.
   it("passes only the current AI SDK option names", async () => {
     await POST(req({ messages: [pasteMessage("posting")] }));
@@ -527,7 +545,8 @@ describe("POST /api/ai/chat", () => {
     );
   });
 
-  it("does not re-inject the paste head when a reasoned Cancel resumes the model", async () => {
+  // The paste turn sends no jobDescription copy, so the retry reads it here
+  it("puts the paste head back beside its own turn when a reasoned Cancel resumes the model", async () => {
     const messages = [
       pasteMessage("HEAD_MARKER posting body"),
       {
@@ -538,8 +557,11 @@ describe("POST /api/ai/chat", () => {
     ];
     await POST(req({ messages }));
     expect(streamText).toHaveBeenCalledTimes(1);
-    const sent = JSON.stringify(streamArgs().messages);
-    expect(sent).not.toContain("<<<PASTED_");
+    const sent: { role: string }[] = streamArgs().messages;
+    const pasted = sent.flatMap((m, i) => JSON.stringify(m).includes("<<<PASTED_") ? [i] : []);
+    expect(pasted).toHaveLength(1);
+    expect(JSON.stringify(sent[pasted[0]!])).toContain("HEAD_MARKER");
+    expect(pasted[0]).toBeLessThan(sent.findIndex((m) => m.role === "assistant"));
   });
 
   it("ends a Cancel with no reason before loading AI settings, saving it as denied", async () => {

@@ -130,7 +130,7 @@ describe("model input for a chat turn", () => {
     if (name === "approval-denied") {
       const messages = JSON.stringify(turn.messages);
       expect(messages).not.toContain("<page-context>");
-      expect(messages).not.toContain("<<<PASTED_");
+      expect(messages.split("<<<PASTED_")).toHaveLength(2);
     }
     await expect(JSON.stringify(turn, null, 2)).toMatchFileSnapshot(`./fixtures/chat-turn.${name}.json`);
   });

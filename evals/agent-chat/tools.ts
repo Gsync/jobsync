@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AGENT_TOOL_META, AGENT_TOOL_NAMES, type AgentToolName } from '../../src/lib/agent/registry';
 import {
+  AgentAddJobPasteTurnSchema,
   AgentAddJobSchema,
   AgentAddQuestionSchema,
   AgentCoverLetterSchema,
@@ -18,15 +19,25 @@ const SCHEMAS: Record<AgentToolName, z.ZodType> = {
   add_question: AgentAddQuestionSchema,
 };
 
-export function getTools() {
-  return AGENT_TOOL_NAMES.map((name) => ({
+function toolEntry(name: AgentToolName, schema: z.ZodType) {
+  return {
     type: 'function',
     function: {
       name,
       description: AGENT_TOOL_META[name].description,
-      parameters: z.toJSONSchema(SCHEMAS[name], { io: 'input' }),
+      parameters: z.toJSONSchema(schema, { io: 'input' }),
     },
-  }));
+  };
+}
+
+export function getTools() {
+  return AGENT_TOOL_NAMES.map((name) => toolEntry(name, SCHEMAS[name]));
+}
+
+// What buildAddJobTool offers on a turn with a paste
+export function getPasteTurnTools() {
+  return AGENT_TOOL_NAMES.map((name) =>
+    toolEntry(name, name === 'add_job' ? AgentAddJobPasteTurnSchema : SCHEMAS[name]));
 }
 
 export default getTools;

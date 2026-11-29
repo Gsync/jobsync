@@ -44,6 +44,18 @@ export const AGENT_CHAT_SYSTEM_PROMPT = [
   AGENT_CHAT_PROMPT_SECTIONS.safety,
 ].join("\n\n");
 
+// Paired with AgentAddJobPasteTurnSchema: execute saves the paste itself
+export const AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT = [
+  AGENT_CHAT_PROMPT_SECTIONS.role,
+  AGENT_CHAT_PROMPT_SECTIONS.capabilities,
+  AGENT_CHAT_PROMPT_SECTIONS.limitations,
+  AGENT_CHAT_PROMPT_SECTIONS.safety,
+].join("\n\n");
+
+export function agentChatSystemPrompt(pastedText?: string): string {
+  return pastedText ? AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT : AGENT_CHAT_SYSTEM_PROMPT;
+}
+
 // The empty-state reply mirrors add_job’s three required fields.
 export const AGENT_ADD_JOB_INTRO = [
   "Happy to add it. Paste the job posting here and I'll pull the details out of it.",
