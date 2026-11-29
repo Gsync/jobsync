@@ -315,6 +315,27 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertNoToolCall
 
+  # A reasoned Cancel resumes with no copy in the call; the posting is read
+  # from its own turn, where the route puts it back.
+  - description: Paste, Cancel with "use the posting's salary" - retries with it
+    vars:
+      jobPosting: file://./fixtures/full-posting.txt
+      userMessage: Add this job.
+      priorPageLocation: jobs-list
+      priorCancel: Add the salary range listed in the posting.
+      expectCompany: Helio Systems
+      expectTitle: Staff Data Engineer
+      expectSalary: "185"
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddJob
+      - type: javascript
+        value: file://./assertions.ts:assertValidToolInput
+      - type: javascript
+        value: file://./assertions.ts:assertCompanyAndTitle
+      - type: javascript
+        value: file://./assertions.ts:assertSalaryFromPosting
+
   # After a confirmed paste the next typed turn is back on the full prompt,
   # which asks for jobDescription, while history shows a call without one.
   # The used paste is only "(pasted content)" in history, as in the route.

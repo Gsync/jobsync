@@ -545,7 +545,8 @@ describe("POST /api/ai/chat", () => {
     );
   });
 
-  it("does not re-inject the paste head when a reasoned Cancel resumes the model", async () => {
+  // The paste turn sends no jobDescription copy, so the retry reads it here
+  it("puts the paste head back beside its own turn when a reasoned Cancel resumes the model", async () => {
     const messages = [
       pasteMessage("HEAD_MARKER posting body"),
       {
@@ -556,8 +557,11 @@ describe("POST /api/ai/chat", () => {
     ];
     await POST(req({ messages }));
     expect(streamText).toHaveBeenCalledTimes(1);
-    const sent = JSON.stringify(streamArgs().messages);
-    expect(sent).not.toContain("<<<PASTED_");
+    const sent: { role: string }[] = streamArgs().messages;
+    const pasted = sent.flatMap((m, i) => JSON.stringify(m).includes("<<<PASTED_") ? [i] : []);
+    expect(pasted).toHaveLength(1);
+    expect(JSON.stringify(sent[pasted[0]!])).toContain("HEAD_MARKER");
+    expect(pasted[0]).toBeLessThan(sent.findIndex((m) => m.role === "assistant"));
   });
 
   it("ends a Cancel with no reason before loading AI settings, saving it as denied", async () => {

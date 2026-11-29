@@ -2,7 +2,7 @@ import "server-only";
 
 import { convertToModelMessages, type ModelMessage, type UIMessage } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
-import { omitHistoricalResumeText, type PageContext } from "@/models/agent.model";
+import { isAgentPastePart, omitHistoricalResumeText, type PageContext } from "@/models/agent.model";
 import {
   AGENT_PASTE_ONLY_USER_MESSAGE,
   buildPageContextMessage,
@@ -41,6 +41,27 @@ function trimResumeHistory(messages: UIMessage[]): UIMessage[] {
     : message);
 }
 
+function pasteContextMessage(pastedText: string): string {
+  const { block } = truncateForModel(pastedText);
+  const chars = {
+    shown: Math.min(pastedText.length, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS),
+    total: pastedText.length,
+  };
+  return buildPasteContextMessage(block, chars);
+}
+
+// A resumed approval has no copy of the posting, so it goes back at its turn
+function withPasteAtItsTurn(messages: UIMessage[], pastedText?: string): UIMessage[] {
+  if (!pastedText || messages.at(-1)?.role === "user") return messages;
+  const index = messages.findLastIndex((message) =>
+    (message.parts ?? []).some((part) => isAgentPastePart(part) && !part.data.consumed));
+  if (index < 0) return messages;
+  const paste: UIMessage = {
+    id: messages[index]!.id, role: "user", parts: [{ type: "text", text: pasteContextMessage(pastedText) }],
+  };
+  return [...messages.slice(0, index + 1), paste, ...messages.slice(index + 1)];
+}
+
 export async function buildModelMessages({ messages, pageContext, pastedText }: {
   messages: UIMessage[];
   pageContext?: PageContext;
@@ -54,7 +75,8 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
   let modelMessages;
   try {
     windowed = windowMessages(trimResumeHistory(messages));
-    modelMessages = await convertToModelMessages(withHistoricalPages(windowed, pageContext));
+    const withPaste = withPasteAtItsTurn(windowed, pastedText);
+    modelMessages = await convertToModelMessages(withHistoricalPages(withPaste, pageContext));
   } catch {
     return { ok: false };
   }
@@ -81,9 +103,9 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
     return [{ role: "user" as const, content: AGENT_PASTE_ONLY_USER_MESSAGE }];
   });
 
-  // Injected only on the turn that introduced the paste. On the approval POST
-  // the last message is the assistant's, so nothing is re-injected — and the
-  // full text never reaches the model on any turn.
+  // Appended last only on the turn that introduced the paste. On the approval
+  // POST withPasteAtItsTurn puts it back beside that turn instead, and only
+  // the head ever reaches the model.
   const last = windowed.at(-1);
   const lastIsUser = last?.role === "user";
   // Older clients still receive the live page hint on the current turn.
@@ -91,12 +113,7 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
     modelMessages.push({ role: "user", content: buildPageContextMessage(pageContext) });
   }
   if (pastedText && lastIsUser) {
-    const { block } = truncateForModel(pastedText);
-    const chars = {
-      shown: Math.min(pastedText.length, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS),
-      total: pastedText.length,
-    };
-    modelMessages.push({ role: "user", content: buildPasteContextMessage(block, chars) });
+    modelMessages.push({ role: "user", content: pasteContextMessage(pastedText) });
   }
 
   return { ok: true, modelMessages, historyDropped: messages.length - windowed.length };

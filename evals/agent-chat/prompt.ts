@@ -126,6 +126,23 @@ function addJobTurn(providerId: string, fromPaste: boolean): Message[] {
   ];
 }
 
+// A reasoned Cancel on a pasted add_job; every provider sends the reason as the result
+function cancelTurn(providerId: string, reason: string): Message[] {
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: 'call_add_job_1', type: 'function',
+        function: {
+          name: 'add_job',
+          arguments: toolArguments({ company: 'Helio Systems', jobTitle: 'Staff Data Engineer' }, providerId),
+        },
+      }],
+    },
+    { role: 'tool', tool_call_id: 'call_add_job_1', content: reason },
+  ];
+}
+
 // One prior add_question round as saveQuestions returns it; the tool's own
 // model view is applied below. Ids appear only in held results, as in the app.
 const PRIOR_ADD_QUESTION: Record<string, { input: unknown; output: { items: SaveQuestionResult[] } }> = {
@@ -211,10 +228,13 @@ function noJobTurn(providerId: string): Message[] {
   ];
 }
 
+// seedExchange sets no pageLocation, so the route adds no hint after it
+const ADD_JOB_SEED: Message = { role: 'user', content: 'Add a job' };
+
 // The route seeds the "Add a job" exchange with no model call
 function afterAddJobChip(userMessage: string | undefined): Message[] {
   return [
-    { role: 'user', content: 'Add a job' },
+    ADD_JOB_SEED,
     { role: 'assistant', content: AGENT_ADD_JOB_INTRO },
     { role: 'user', content: userMessage || AGENT_PASTE_ONLY_USER_MESSAGE },
   ];
@@ -249,6 +269,7 @@ export default function prompt({
 
   if (vars.priorReview) messages.push(...reviewTurn(vars.priorReview, providerId));
   if (vars.priorAddJob) messages.push(...addJobTurn(providerId, vars.priorAddJob === 'pasted'));
+  if (vars.priorCancel) messages.push(...cancelTurn(providerId, vars.priorCancel));
   if (vars.priorResumeSelection) messages.push(...resumeSelectionTurn(providerId));
   if (vars.priorNoJob) messages.push(...noJobTurn(providerId));
   if (vars.priorAddQuestion) {
@@ -259,18 +280,17 @@ export default function prompt({
   if (vars.priorRetry) messages.push(...addQuestionTurn(vars.priorRetry, providerId, undefined, 'call_add_question_2'));
 
   const withPages = messages.flatMap((message, index) => {
-    if (message.role !== 'user') return [message];
+    if (message.role !== 'user' || message === ADD_JOB_SEED) return [message];
     const location = index === messages.length - 1 ? vars.pageLocation : vars.priorPageLocation;
     return [message, { role: 'user', content: historicalPageHint(location) }];
   });
 
-  // Last, as in the route: a pasted posting outranks the page line.
-  if (vars.jobPosting) {
-    const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
-    const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
-    const chars = { shown: head.length, total: vars.jobPosting.length };
-    withPages.push({ role: 'user', content: buildPasteContextMessage(block, chars) });
-  }
-
-  return withPages;
+  if (!vars.jobPosting) return withPages;
+  const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
+  const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
+  const chars = { shown: head.length, total: vars.jobPosting.length };
+  const paste = { role: 'user', content: buildPasteContextMessage(block, chars) };
+  // As the route: last on the paste turn, beside that turn once resumed
+  const at = vars.priorCancel ? withPages.findIndex((m) => m.role === 'assistant') : withPages.length;
+  return [...withPages.slice(0, at), paste, ...withPages.slice(at)];
 }
