@@ -1,1 +1,0 @@
-Speed up local-model chat: adding a job from a pasted posting is about twice as fast, recent messages stay together so long conversations are reused, and Ollama keeps one context size to avoid reloading the model.
