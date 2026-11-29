@@ -1,1 +1,1 @@
-Save interview questions from AI chat or an MCP agent, with optional answers, skill tags and duplicate checks.
+Save interview questions from AI chat or an MCP agent, with optional answers, skill tags and duplicate checks, and choose to save, merge or skip matching questions in chat, one at a time or in a batch.

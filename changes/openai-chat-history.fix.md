@@ -1,1 +1,1 @@
-Fix OpenAI chat follow-ups depending on responses OpenAI may no longer have stored.
+Fix OpenAI and OpenRouter chat follow-ups failing, by no longer depending on stored responses and sending OpenRouter requests through Chat Completions.

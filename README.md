@@ -19,7 +19,7 @@
 
 Track every application, get AI resume reviews and job matches, and discover new openings automatically — **free, open source, and your data never leaves your server.**
 
-🔒 Self-hosted · 🤖 Local AI via Ollama or any cloud provider · 🔌 MCP server for Claude Desktop, Hermes, etc
+🔒 Self-hosted · 🤖 Local AI via Ollama, any OpenAI-compatible server or any cloud provider · 🔌 MCP server for Claude Desktop, Hermes, etc
 
 ![AI Job Match](./screenshots/jobsync-ai-jobmatch.gif)
 
@@ -32,7 +32,7 @@ Track every application, get AI resume reviews and job matches, and discover new
 - **One place for your whole search:** applications, resumes, contacts, interviews, tasks and AI help in a single source of truth, instead of scattered spreadsheets, notes and tabs.
 - **Free forever:** no subscription and no paywalled tiers.
 - **Private:** self-hosted, so your resumes and applications stay on your own server.
-- **Local AI, no API costs:** run models on your own machine with Ollama, or bring a cloud provider key.
+- **Local AI, no API costs:** run models on your own machine with Ollama or any OpenAI-compatible server such as oMLX, LM Studio or llama.cpp, or bring a cloud provider key.
 
 ## Key Features
 
@@ -53,6 +53,7 @@ Track every application, get AI resume reviews and job matches, and discover new
 - **AI Assistant:** A docked chat that reviews resumes, scores job matches, writes cover letters and adds jobs you paste in. [Details](#ai-assistant-in-app-chat)
 - **AI Usage:** See tokens, response times and failures for every AI call, by provider, model and feature. [Details](https://github.com/Gsync/jobsync/wiki/Getting-Started)
 - **AI Agent Integration (MCP):** Add jobs and questions from Claude Desktop and other agents. [Details](#mcp-server-ai-agent-integration)
+- **REST API:** Add jobs from your own scripts with an access token. [Details](https://github.com/Gsync/jobsync/wiki/Api)
 
 ## Quick Start
 
@@ -296,6 +297,18 @@ Access a wide range of AI models from multiple providers through a single API.
 
 </details>
 
+<details>
+<summary><strong>OpenAI-Compatible (Local)</strong></summary>
+
+Connect LM Studio, oMLX, llama.cpp, vLLM or any other server that speaks the OpenAI API.
+
+- Save the server's base URL under **Settings > API Keys > OpenAI-compatible** (from Docker, use `http://host.docker.internal:<port>`)
+- If the server requires a key, set `OPENAI_COMPATIBLE_API_KEY` alongside its matching base URL
+- Select **OpenAI-compatible** as the provider and choose a model; load it with at least 16k context for chat
+- Details: [Getting Started](https://github.com/Gsync/jobsync/wiki/Getting-Started)
+
+</details>
+
 ### Note
 
 - If you are updating from an old version and already logged in, please try logging out and login again.
@@ -305,4 +318,3 @@ Access a wide range of AI models from multiple providers through a single API.
 If JobSync has been helpful in your job search, consider giving it a star on GitHub! It helps others discover the project and motivates continued development.
 
 Every star means a lot — thank you for your support!
-

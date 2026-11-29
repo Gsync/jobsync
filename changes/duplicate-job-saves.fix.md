@@ -1,1 +1,1 @@
-Fix two identical job saves sent at once both being saved, a refused duplicate still adding entries to the Library, and lowercase "bearer" tokens being rejected.
+Tighten duplicate job detection: two identical saves sent at once are no longer both saved, MCP, agent chat and the browser extension now catch duplicates from the last 60 days, a re-added job keeps its status, and two Indeed links to the same posting count as one job.
