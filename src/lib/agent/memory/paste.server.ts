@@ -21,3 +21,15 @@ export function truncateForModel(
   const block = `<<<PASTED_${nonce}>>>\n${sanitized}\n<<<END_PASTED_${nonce}>>>`;
   return { block, nonce };
 }
+
+// Same sanitize-then-wrap order as truncateForModel (see above). No head cut:
+// a posting's closing date usually sits at the end, and the caller applies
+// the job description cap.
+export function wrapJobPostingForModel(
+  text: string,
+  nonce: string = generateNonce(),
+): { block: string; nonce: string } {
+  const sanitized = text.split(nonce).join("");
+  const block = `<<<JOB_POSTING_${nonce}>>>\n${sanitized}\n<<<END_JOB_POSTING_${nonce}>>>`;
+  return { block, nonce };
+}

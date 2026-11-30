@@ -173,6 +173,45 @@ export type AgentGetResumeResult =
   | { status: "no_resumes" }
   | { status: "unreadable"; title: string; reason: string };
 
+// Which candidate get_job_details read: the job page the user has open, or the
+// job an add_job in this chat resolved to.
+export type AgentJobSource = "open_page" | "added_in_chat";
+
+// Null and empty fields are left out so the result stays small. dueDate is
+// absent on purpose: every write path defaults it, so it is not the posting's
+// deadline. description is the only large field; the card must never render it.
+export type AgentJobDetails = {
+  status: "ok";
+  source: AgentJobSource;
+  title: string;
+  company: string;
+  location?: string;
+  workplaceType?: string;
+  jobType?: string;
+  salaryRange?: string;
+  jobUrl?: string;
+  applicationStatus: string;
+  applied: boolean;
+  appliedDate?: string;
+  createdAt: string;
+  description?: string;
+  chars?: number;
+  truncated?: boolean;
+  descriptionMissing?: true;
+};
+
+export type AgentJobChoice = {
+  source: AgentJobSource;
+  title: string;
+  company: string;
+};
+
+export type AgentGetJobDetailsResult =
+  | AgentJobDetails
+  | { status: "needs_selection"; jobs: AgentJobChoice[] }
+  | { status: "no_job"; source?: AgentJobSource }
+  | { status: "unreadable"; reason: string };
+
 export function omitHistoricalResumeText(part: UIMessage["parts"][number]): typeof part {
   if (part.type !== "tool-get_resume" || part.state !== "output-available") return part;
   const { output } = part;

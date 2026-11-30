@@ -215,6 +215,12 @@ export const APP_CONSTANTS = {
   // resume runs 3-6k chars; this is headroom, not a normal-case trim. It
   // rides in the model window on every later turn, so it is bounded.
   AGENT_CHAT_RESUME_MAX_CHARS,
+  // A chat-added job counts as "this job" only within this many trailing user
+  // messages, so an old add does not compete with every job page later.
+  AGENT_CHAT_ADDED_JOB_ACTIVE_USER_MESSAGES: 5,
+  // Ceiling on the posting text a get_job_details result carries. Closing
+  // dates usually sit at the end, so a lower cap risks cutting them off.
+  AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS: 12_000,
   // No fallback model constant, deliberately. An unset settings.ai.model is
   // a pre-stream 503 pointing at Settings, not a silently substituted model
   // the user never chose.
