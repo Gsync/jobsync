@@ -53,6 +53,19 @@ describe("agent tool metadata", () => {
     expect(meta.description).toContain(
       "Call this for any fact about the job (salary, deadline, location, URL), even if you saw it while adding or matching the job.",
     );
+    // qwen read a cut posting's missing deadline as "no deadline listed"
+    expect(meta.description).toContain(
+      "If truncated is true, you saw only the start of the posting, so never say it lacks something.",
+    );
+  });
+
+  // Job facts come from get_job_details now, not from the add result (D9)
+  it("stops add_job from answering follow-up questions from its own result", () => {
+    const { description } = AGENT_TOOL_META.add_job;
+    expect(description).toContain(
+      "When the result says the job was created, it is already saved. Never ask the user to confirm it again.",
+    );
+    expect(description).not.toContain("Answer follow-up questions");
   });
 
   it("returns the refresh targets for a tool", () => {

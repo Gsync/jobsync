@@ -232,6 +232,17 @@ describe("resolveJobTarget", () => {
     expect(result).toMatchObject({ status: "ok", source: "open_page" });
   });
 
+  // The add card links to the job, so "the one I just added" can arrive from its page
+  it("reads the added job when it is also the open page and source is added_in_chat", async () => {
+    const result = await resolveJobTarget("user-1", {
+      pageJobId: "job-1",
+      addedJobId: "job-1",
+      source: "added_in_chat",
+    });
+    expect(queriedIds()).toEqual(["job-1"]);
+    expect(result).toMatchObject({ status: "ok", source: "added_in_chat" });
+  });
+
   it("asks for a selection when two different jobs both resolve", async () => {
     const result = await resolveJobTarget("user-1", {
       pageJobId: "job-1",

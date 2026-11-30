@@ -69,16 +69,18 @@ export type JobTargetLookup =
 
 type Candidate = { source: AgentJobSource; id: string };
 
+// Filter by source before dropping a repeated id: the added job can also be
+// the open page, and source added_in_chat must still find it.
 function candidatesFor(
-  targets: { pageJobId?: string; addedJobId?: string },
+  targets: { pageJobId?: string; addedJobId?: string; source?: AgentJobSource },
 ): Candidate[] {
-  const { pageJobId, addedJobId } = targets;
+  const { pageJobId, addedJobId, source } = targets;
   const all: Candidate[] = [];
   if (pageJobId) all.push({ source: "open_page", id: pageJobId });
-  if (addedJobId && addedJobId !== pageJobId) {
-    all.push({ source: "added_in_chat", id: addedJobId });
-  }
-  return all;
+  if (addedJobId) all.push({ source: "added_in_chat", id: addedJobId });
+  return all
+    .filter((candidate) => !source || candidate.source === source)
+    .filter((candidate, i, list) => list.findIndex((c) => c.id === candidate.id) === i);
 }
 
 // Both ids are client-supplied (pageContext and the transcript), so each goes
@@ -89,9 +91,7 @@ export async function resolveJobTarget(
   targets: { pageJobId?: string; addedJobId?: string; source?: AgentJobSource },
 ): Promise<JobTargetLookup> {
   const { source } = targets;
-  const candidates = candidatesFor(targets).filter(
-    (candidate) => !source || candidate.source === source,
-  );
+  const candidates = candidatesFor(targets);
   if (candidates.length === 0) {
     return source ? { status: "no_job", source } : { status: "no_job" };
   }

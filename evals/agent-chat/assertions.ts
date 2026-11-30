@@ -213,6 +213,26 @@ export function assertCallsGetResume(output: unknown): AssertionResult {
   return { pass, score: pass ? 1 : 0, reason: pass ? 'called get_resume' : `expected one get_resume call, got: ${describe(calls)}` };
 }
 
+export function assertCallsGetJobDetails(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  const pass = calls.length === 1 && calls[0].name === 'get_job_details';
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'called get_job_details' : `expected one get_job_details call, got: ${describe(calls)}` };
+}
+
+export function assertJobDetailsSource(output: unknown, context: Context): AssertionResult {
+  const call = parseToolCalls(output).find((c) => c.name === 'get_job_details');
+  const want = context.vars.expectedSource;
+  const pass = call?.args.source === want;
+  return { pass, score: pass ? 1 : 0, reason: pass ? `source=${want}` : `expected get_job_details with source=${want}, got: ${call ? JSON.stringify(call.args) : describe(parseToolCalls(output))}` };
+}
+
+// Answering from the add result and reading the job both pass; re-adding fails
+export function assertNoAddJobCall(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  const pass = !calls.some((c) => c.name === 'add_job');
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no add_job call' : `expected no add_job call, got: ${describe(calls)}` };
+}
+
 export function assertCallsReviewResume(output: unknown): AssertionResult {
   const calls = parseToolCalls(output);
   const pass = calls.length === 1 && calls[0].name === 'review_resume';
