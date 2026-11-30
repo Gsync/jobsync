@@ -6,6 +6,7 @@ import { AddJobBody } from "./AgentApprovalCard/AddJobBody";
 import { CoverLetterStream, MatchJobStream, ReviewResumeStream } from "./AgentNestedStream";
 import { AddJobResult } from "./AgentResultCard/AddJobResult";
 import { GetResumeResult } from "./AgentResultCard/GetResumeResult";
+import { GetJobDetailsResult } from "./AgentResultCard/GetJobDetailsResult";
 import { ReviewResumeResult } from "./AgentResultCard/ReviewResumeResult";
 import { MatchJobResult } from "./AgentResultCard/MatchJobResult";
 import { CoverLetterResult } from "./AgentResultCard/CoverLetterResult";
@@ -14,6 +15,7 @@ import type {
   AgentAddJobResult,
   AgentAddQuestionResult,
   AgentCoverLetterResult,
+  AgentGetJobDetailsResult,
   AgentGetResumeResult,
   AgentMatchJobResult,
   AgentReviewResumeResult,
@@ -73,6 +75,9 @@ export const AGENT_TOOL_VIEWS: Record<AgentToolName, AgentToolView> = {
   },
   get_resume: {
     Result: ({ output }) => <GetResumeResult output={output as AgentGetResumeResult} />,
+  },
+  get_job_details: {
+    Result: ({ output }) => <GetJobDetailsResult output={output as AgentGetJobDetailsResult} />,
   },
   review_resume: {
     Result: ({ output }) => <ReviewResumeResult output={output as AgentReviewResumeResult} />,

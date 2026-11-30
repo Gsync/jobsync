@@ -5,6 +5,7 @@ import {
   AgentAddJobSchema,
   AgentAddQuestionSchema,
   AgentCoverLetterSchema,
+  AgentGetJobDetailsSchema,
   AgentGetResumeSchema,
   AgentMatchJobSchema,
   AgentReviewResumeSchema,
@@ -13,6 +14,7 @@ import {
 const SCHEMAS: Record<AgentToolName, z.ZodType> = {
   add_job: AgentAddJobSchema,
   get_resume: AgentGetResumeSchema,
+  get_job_details: AgentGetJobDetailsSchema,
   review_resume: AgentReviewResumeSchema,
   match_job: AgentMatchJobSchema,
   generate_cover_letter: AgentCoverLetterSchema,

@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.2.2](https://github.com/Gsync/jobsync/compare/v1.2.1...v1.2.2) (2026-11-29)
+
+
+### Features
+
+* Save interview questions from AI chat or an MCP agent, with optional answers, skill tags and duplicate checks, and choose to save, merge or skip matching questions in chat, one at a time or in a batch.
+* Picking a resume in chat starts the requested review, job match or cover letter immediately.
+* AI chat now shows each step as it adds a job, reviews a resume, matches a job or writes a cover letter, with the selected tool, the resume used (linked), elapsed time, and links to the job and resume in results, and keeps those steps in the conversation.
+* Add a code block button with a language picker to the question answer editor, and highlight code syntax in question answers, notes and AI chat replies.
+* Let MCP agents look up saved jobs by company and title with find_job, list saved jobs with the new list_jobs tool, and get duplicate results they can read programmatically.
+* Connect LM Studio, oMLX, llama.cpp, vLLM or any other OpenAI-compatible server as an AI provider.
+* Add a REST API for adding jobs from your own scripts with an access token.
+* Show an Asked badge on question cards with the number of interview rounds where the question came up.
+
+### Bug Fixes
+
+* Fix the AI chat losing a finished result, such as a saved job, answer, review, match or cover letter, after you press Stop, type a new message or cancel an approval card.
+* A job's AI Match and Generate Cover Letter buttons, and the AI chat's Review resume, Match a job and Generate cover letter suggestions, now start straight away instead of waiting on the model to think first.
+* Fix the assistant giving the wrong message when the saved model is missing after switching OpenAI-compatible servers, or when your AI settings could not be loaded.
+* Fix the assistant starting a resume review when you pick a resume to answer a question about it.
+* Tighten duplicate job detection: two identical saves sent at once are no longer both saved, MCP, agent chat and the browser extension now catch duplicates from the last 60 days, a re-added job keeps its status, and two Indeed links to the same posting count as one job.
+* Fix OpenAI and OpenRouter chat follow-ups failing, by no longer depending on stored responses and sending OpenRouter requests through Chat Completions.
+* Fix resume import reporting a timed-out request as the AI service not running.
+* Fix job descriptions, notes and question answers showing no space between paragraphs, headings and lists.
+
+### Other Changes
+
+* After Analyze on a discovered job, its AI match replaces the automation's relevance score instead of sitting beside it.
+* Speed up local-model chat: adding a job from a pasted posting is about twice as fast, recent messages stay together so long conversations are reused, and Ollama keeps one context size to avoid reloading the model.
+
+
 ## [1.2.1](https://github.com/Gsync/jobsync/compare/v1.2.0...v1.2.1) (2026-11-14)
 
 

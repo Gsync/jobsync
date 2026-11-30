@@ -2,7 +2,7 @@ import "server-only";
 
 import { convertToModelMessages, type ModelMessage, type UIMessage } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
-import { isAgentPastePart, omitHistoricalResumeText, type PageContext } from "@/models/agent.model";
+import { isAgentPastePart, omitHistoricalJobDescription, omitHistoricalResumeText, type PageContext } from "@/models/agent.model";
 import {
   AGENT_PASTE_ONLY_USER_MESSAGE,
   buildPageContextMessage,
@@ -37,7 +37,7 @@ function trimResumeHistory(messages: UIMessage[]): UIMessage[] {
   if (previousUser < 0) return messages;
 
   return messages.map((message, index) => index < previousUser && message.role === "assistant"
-    ? { ...message, parts: message.parts.map(omitHistoricalResumeText) }
+    ? { ...message, parts: message.parts.map(part => omitHistoricalJobDescription(omitHistoricalResumeText(part))) }
     : message);
 }
 

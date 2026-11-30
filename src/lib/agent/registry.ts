@@ -1,11 +1,11 @@
-import { AGENT_CHAT_RESUME_MAX_CHARS, type AgentInvalidation, type AgentToolMeta } from "@/models/agent.model";
+import { AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS, AGENT_CHAT_RESUME_MAX_CHARS, type AgentInvalidation, type AgentToolMeta } from "@/models/agent.model";
 
 export const AGENT_DATA_AREAS = ["saved jobs", "tasks", "notes", "activities", "settings"] as const;
 
 export const AGENT_TOOL_META = {
   add_job: {
     kind: "write",
-    description: "Save a job application when the user asks to add, save or track a job. Call as soon as you have the company, job title and either a pasted posting or a description of what the role involves. If any are missing, ask for all three together as required. One sentence about the role is enough. Never ask the user for optional fields. The app resolves or creates the company, job title, location and source by name and detects duplicates. When the result says the job was created, it is already saved. Answer follow-up questions from that result without asking the user to confirm again.",
+    description: "Save a job application when the user asks to add, save or track a job. Call as soon as you have the company, job title and either a pasted posting or a description of what the role involves. If any are missing, ask for all three together as required. One sentence about the role is enough. Never ask the user for optional fields. The app resolves or creates the company, job title, location and source by name and detects duplicates. When the result says the job was created, it is already saved. Never ask the user to confirm it again.",
     runningLabel: "Preparing to add a job…",
     steps: [
       { id: "resolve", label: "Resolving job details…" },
@@ -25,6 +25,16 @@ export const AGENT_TOOL_META = {
     reads: [],
     invalidates: [],
     maxResultChars: AGENT_CHAT_RESUME_MAX_CHARS,
+  },
+  get_job_details: {
+    kind: "read",
+    description: "Read the saved details of the job the user is viewing, or the job they just added in this chat: title, company, location, workplace type, job type, salary, URL, application status and the posting text. Call this for any fact about the job (salary, deadline, location, URL), even if you saw it while adding or matching the job. For how well they fit or whether to apply, use match_job; for a letter, use generate_cover_letter. If it returns two jobs, ask which one they mean, then call again with that job's source. If truncated is true, you saw only the start of the posting, so never say it lacks something.",
+    runningLabel: "Reading the job…",
+    steps: [],
+    terminal: false,
+    reads: [],
+    invalidates: [],
+    maxResultChars: AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS,
   },
   review_resume: {
     kind: "workflow",

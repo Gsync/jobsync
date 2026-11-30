@@ -5,6 +5,7 @@ import { addJobSettled, type PageContext } from "@/models/agent.model";
 import type { NestedGenerationGuard } from "@/lib/agent/steps/nestedGeneration";
 import { addJobNeedsApproval, buildAddJobTool } from "./addJob";
 import { buildGetResumeTool } from "./getResume";
+import { buildGetJobDetailsTool } from "./getJobDetails";
 import { buildReviewResumeTool } from "./reviewResume";
 import { buildMatchJobTool } from "./matchJob";
 import { buildGenerateCoverLetterTool } from "./generateCoverLetter";
@@ -14,6 +15,7 @@ export type AgentToolContext = {
   userId: string;
   pastedText?: string;
   pageContext?: PageContext;
+  addedJobId?: string;
   model: LanguageModel;
   provider: string;
   modelName: string;
@@ -39,6 +41,13 @@ const AGENT_TOOL_SERVER: Record<AgentToolName, AgentToolServerEntry> = {
   },
   get_resume: {
     build: (ctx) => buildGetResumeTool(ctx.userId, ctx.pageContext?.resumeId),
+  },
+  get_job_details: {
+    build: (ctx) => buildGetJobDetailsTool({
+      userId: ctx.userId,
+      pageJobId: ctx.pageContext?.jobId,
+      addedJobId: ctx.addedJobId,
+    }),
   },
   review_resume: {
     build: (ctx) => buildReviewResumeTool({
@@ -99,6 +108,7 @@ export function buildAgentToolApproval(pastedText?: string) {
 export {
   buildAddJobTool,
   buildGetResumeTool,
+  buildGetJobDetailsTool,
   buildReviewResumeTool,
   buildMatchJobTool,
   buildGenerateCoverLetterTool,

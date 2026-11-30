@@ -12,6 +12,7 @@ import { genAiRequestAttrs, runInSpan, startSpan, SURFACES } from "@/lib/telemet
 import { AGENT_TURN_TIMEOUT_PART_TYPE, type PageContext } from "@/models/agent.model";
 import { mapAgentError } from "../errors";
 import { agentChatSystemPrompt } from "../prompt";
+import { findChatAddedJobId } from "../steps/jobLookup";
 import type { NestedGenerationGuard } from "../steps/nestedGeneration";
 import { buildAgentStopWhen, buildAgentToolApproval, buildAgentTools } from "../tools";
 import { persistTurn } from "./persistTurn";
@@ -100,6 +101,7 @@ export function runChatTurn(input: {
           userId,
           pastedText,
           pageContext,
+          addedJobId: findChatAddedJobId(messages),
           model,
           provider,
           modelName,
