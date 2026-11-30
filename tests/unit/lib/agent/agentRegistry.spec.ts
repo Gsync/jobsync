@@ -10,11 +10,12 @@ import {
   buildAgentTools,
   type AgentToolContext,
 } from "@/lib/agent/tools";
+import { APP_CONSTANTS } from "@/lib/constants";
 
 describe("agent tool metadata", () => {
   it("preserves the model's tool order", () => {
     expect(AGENT_TOOL_NAMES).toEqual([
-      "add_job", "get_resume", "review_resume", "match_job", "generate_cover_letter", "add_question",
+      "add_job", "get_resume", "get_job_details", "review_resume", "match_job", "generate_cover_letter", "add_question",
     ]);
   });
 
@@ -41,6 +42,17 @@ describe("agent tool metadata", () => {
 
   it("gives get_resume no steps", () => {
     expect(AGENT_TOOL_META.get_resume.steps).toEqual([]);
+  });
+
+  it("declares get_job_details as a bounded read with no steps", () => {
+    const meta = AGENT_TOOL_META.get_job_details;
+    expect(meta).toMatchObject({
+      kind: "read", steps: [], terminal: false, reads: [], invalidates: [],
+      maxResultChars: APP_CONSTANTS.AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS,
+    });
+    expect(meta.description).toContain(
+      "Call this for any fact about the job (salary, deadline, location, URL), even if you saw it while adding or matching the job.",
+    );
   });
 
   it("returns the refresh targets for a tool", () => {

@@ -1,4 +1,4 @@
-import { AGENT_CHAT_RESUME_MAX_CHARS } from "@/models/agent.model";
+import { AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS, AGENT_CHAT_RESUME_MAX_CHARS } from "@/models/agent.model";
 import {
   LayoutDashboard,
   SquareCheckBig,
@@ -220,7 +220,7 @@ export const APP_CONSTANTS = {
   AGENT_CHAT_ADDED_JOB_ACTIVE_USER_MESSAGES: 5,
   // Ceiling on the posting text a get_job_details result carries. Closing
   // dates usually sit at the end, so a lower cap risks cutting them off.
-  AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS: 12_000,
+  AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS,
   // No fallback model constant, deliberately. An unset settings.ai.model is
   // a pre-stream 503 pointing at Settings, not a silently substituted model
   // the user never chose.

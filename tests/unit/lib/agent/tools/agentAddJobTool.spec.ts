@@ -244,6 +244,7 @@ describe("add_job agent tool", () => {
     expect(Object.keys(buildAgentTools(toolCtx))).toEqual([
       "add_job",
       "get_resume",
+      "get_job_details",
       "review_resume",
       "match_job",
       "generate_cover_letter",

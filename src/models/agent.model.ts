@@ -221,6 +221,15 @@ export function omitHistoricalResumeText(part: UIMessage["parts"][number]): type
   return { ...part, output: { ...output, resumeText: "Earlier replies may already contain the answer. Re-read this resume by title if you need another detail." } };
 }
 
+export function omitHistoricalJobDescription(part: UIMessage["parts"][number]): typeof part {
+  if (part.type !== "tool-get_job_details" || part.state !== "output-available") return part;
+  const { output } = part;
+  if (!output || typeof output !== "object" || !("status" in output) || output.status !== "ok" ||
+      !("description" in output) || typeof output.description !== "string") return part;
+
+  return { ...part, output: { ...output, description: "Earlier replies may already contain the answer. Call get_job_details again if you need another detail from the posting." } };
+}
+
 // Transient stream part carrying a nested generation's tokens. It is never
 // persisted: the finished artifact lands in the tool result, and keeping both
 // would duplicate it in storage and in model context. Shared by review_resume
@@ -313,6 +322,7 @@ export type AgentCoverLetterResult =
   | { status: "generation_failed"; jobTitle: string; reason: string; timedOut?: true; busy?: true };
 
 export const AGENT_CHAT_RESUME_MAX_CHARS = 12_000;
+export const AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS = 12_000;
 
 type AgentToolKind = "read" | "write" | "workflow";
 export type AgentInvalidation = "page" | "jobsList" | "questionsList";

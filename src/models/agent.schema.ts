@@ -56,6 +56,14 @@ export const AgentGetResumeSchema = z.object({
 
 export type AgentGetResumeInput = z.infer<typeof AgentGetResumeSchema>;
 
+// A two-value choice, never an id: the server resolves both candidate jobs
+// itself, ownership-scoped.
+export const AgentGetJobDetailsSchema = z.object({
+  source: z.enum(["open_page", "added_in_chat"]).optional().describe("Only after a get_job_details result listed two jobs: the source of the one the user picked. Otherwise omit it."),
+});
+
+export type AgentGetJobDetailsInput = z.infer<typeof AgentGetJobDetailsSchema>;
+
 // Same one-optional-field shape as AgentGetResumeSchema, and never an id: the
 // model names a resume the way the user did, and the server resolves it
 // ownership-scoped.

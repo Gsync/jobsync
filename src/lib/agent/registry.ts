@@ -1,4 +1,4 @@
-import { AGENT_CHAT_RESUME_MAX_CHARS, type AgentInvalidation, type AgentToolMeta } from "@/models/agent.model";
+import { AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS, AGENT_CHAT_RESUME_MAX_CHARS, type AgentInvalidation, type AgentToolMeta } from "@/models/agent.model";
 
 export const AGENT_DATA_AREAS = ["saved jobs", "tasks", "notes", "activities", "settings"] as const;
 
@@ -25,6 +25,16 @@ export const AGENT_TOOL_META = {
     reads: [],
     invalidates: [],
     maxResultChars: AGENT_CHAT_RESUME_MAX_CHARS,
+  },
+  get_job_details: {
+    kind: "read",
+    description: "Read the saved details of the job the user is viewing, or the job they just added in this chat: title, company, location, workplace type, job type, salary, URL, application status and the posting text. Call this for any fact about the job (salary, deadline, location, URL), even if you saw it while adding or matching the job. For how well they fit or whether to apply, use match_job; for a letter, use generate_cover_letter. If it returns two jobs, ask which one they mean, then call again with that job's source.",
+    runningLabel: "Reading the job…",
+    steps: [],
+    terminal: false,
+    reads: [],
+    invalidates: [],
+    maxResultChars: AGENT_CHAT_JOB_DESCRIPTION_MAX_CHARS,
   },
   review_resume: {
     kind: "workflow",

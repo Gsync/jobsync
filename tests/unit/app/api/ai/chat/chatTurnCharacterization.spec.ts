@@ -15,7 +15,10 @@ const { save, update, load, startUsage, createJob, resolveResume, resolveJob, ba
 }));
 vi.mock("@/lib/db", () => ({ default: { question: bank } }));
 vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: createJob }));
-vi.mock("@/lib/agent/steps/jobLookup", () => ({ resolveJobForAgent: resolveJob }));
+vi.mock("@/lib/agent/steps/jobLookup", () => ({
+  resolveJobForAgent: resolveJob,
+  findChatAddedJobId: () => undefined,
+}));
 vi.mock("@/lib/agent/steps/resumeLookup", () => ({
   resolveResumeForAgent: resolveResume,
 }));

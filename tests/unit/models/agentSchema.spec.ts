@@ -6,6 +6,7 @@ import {
   AgentAddQuestionSchema,
   AgentChatRequestSchema,
   AgentCoverLetterSchema,
+  AgentGetJobDetailsSchema,
 } from "@/models/agent.schema";
 import {
   AGENT_CHAT_TERMINAL_TOOLS,
@@ -131,6 +132,21 @@ describe("AgentCoverLetterSchema", () => {
 
   it("tells the model to omit the title unless the user named one", () => {
     expect(AgentCoverLetterSchema.shape.resumeTitle.description).toMatch(/omit/i);
+  });
+});
+
+describe("AgentGetJobDetailsSchema", () => {
+  // The server picks the job, so any id or user the model sends is dropped.
+  it("keeps only source and drops ids the model invents", () => {
+    expect(AgentGetJobDetailsSchema.parse({ source: "added_in_chat", jobId: "job-2", userId: "u2" }))
+      .toEqual({ source: "added_in_chat" });
+    expect(AgentGetJobDetailsSchema.safeParse({}).success).toBe(true);
+    expect(AgentGetJobDetailsSchema.safeParse({ source: "other" }).success).toBe(false);
+  });
+
+  it("offers the model exactly one property", () => {
+    const { properties } = z.toJSONSchema(AgentGetJobDetailsSchema, { io: "input" }) as { properties: object };
+    expect(Object.keys(properties)).toEqual(["source"]);
   });
 });
 

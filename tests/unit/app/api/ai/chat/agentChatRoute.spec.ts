@@ -314,6 +314,7 @@ describe("POST /api/ai/chat", () => {
     expect(Object.keys(streamArgs().tools)).toEqual([
       "add_job",
       "get_resume",
+      "get_job_details",
       "review_resume",
       "match_job",
       "generate_cover_letter",
@@ -604,6 +605,32 @@ describe("POST /api/ai/chat", () => {
     );
     // The whole point of the fixed table: no client-supplied value travels.
     expect(JSON.stringify(sent)).not.toContain("job-9");
+  });
+
+  it("hands the chat-added job id to the tools, not to the model", async () => {
+    await POST(
+      req({
+        messages: [
+          { id: "m1", role: "user", parts: [{ type: "text", text: "add this job" }] },
+          {
+            id: "m2",
+            role: "assistant",
+            parts: [{
+              type: "tool-add_job",
+              toolCallId: "c1",
+              state: "output-available",
+              input: {},
+              output: { created: true, jobId: "job-7", resolutions: [] },
+            }],
+          },
+          { id: "m3", role: "user", parts: [{ type: "text", text: "what's the salary?" }] },
+        ],
+      }),
+    );
+    expect(buildAgentTools).toHaveBeenCalledWith(
+      expect.objectContaining({ addedJobId: "job-7" }),
+    );
+    expect(String(streamArgs().instructions ?? streamArgs().system)).not.toContain("job-7");
   });
 
   it("keeps the pasted posting after the page line", async () => {

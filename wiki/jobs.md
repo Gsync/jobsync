@@ -54,6 +54,8 @@ The tabs are **Description**, **[Timeline](./timeline.md)**, **AI Match**, **Cov
 
 After a job match or cover letter finishes in chat, click the job title in the result card’s footer to open the job details, or click the resume title to open the resume used.
 
+In **Chat AI** you can ask about the job you're viewing, or one you just added in the chat: its salary, location, status, link, or what the posting says. The assistant reads the job as it is saved in your tracker. Your due date is not the posting's deadline, so an application deadline comes only from the posting text. If you're viewing one job and just added a different one, it asks which you mean.
+
 ## How do I edit, annotate or delete a job?
 
 **Edit** and **Delete** are buttons in the header row of the job details page, and both are also in the **⋮** menu next to them. **Edit** reopens the same dialog you added the job with, pre-filled. **Delete** asks for confirmation and then removes the job permanently — there is no undo and no trash, so use *Archived* status instead if you only want it out of the list.
