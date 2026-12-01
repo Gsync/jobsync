@@ -42,4 +42,11 @@ export function getPasteTurnTools() {
     toolEntry(name, name === 'add_job' ? AgentAddJobPasteTurnSchema : SCHEMAS[name]));
 }
 
+// Candidate for paste turns: only the tools a paste can be for
+const PASTE_TOOLS: AgentToolName[] = ['add_job', 'add_question'];
+
+export function getPasteTurnNarrowTools() {
+  return getPasteTurnTools().filter((tool) => PASTE_TOOLS.includes(tool.function.name));
+}
+
 export default getTools;

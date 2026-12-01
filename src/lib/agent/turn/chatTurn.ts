@@ -14,7 +14,7 @@ import { mapAgentError } from "../errors";
 import { agentChatSystemPrompt } from "../prompt";
 import { findChatAddedJobId } from "../steps/jobLookup";
 import type { NestedGenerationGuard } from "../steps/nestedGeneration";
-import { buildAgentStopWhen, buildAgentToolApproval, buildAgentTools } from "../tools";
+import { buildAgentActiveTools, buildAgentStopWhen, buildAgentToolApproval, buildAgentTools } from "../tools";
 import { persistTurn } from "./persistTurn";
 import { repairStringifiedInput } from "./repairToolInput";
 import { directCallFor, recordToolProgress, runToolDirect, type DirectRun } from "./runToolDirect";
@@ -109,6 +109,8 @@ export function runChatTurn(input: {
           nestedGuard,
         });
         const toolApproval = buildAgentToolApproval(pastedText);
+        // Every tool stays built, so history, direct runs and approvals keep them
+        const activeTools = buildAgentActiveTools(messages.at(-1));
         const call = directCallFor(messages.at(-1));
         direct = call ? runToolDirect({
           call, tools, toolApproval, writer, lastProgress: progress.lastProgress,
@@ -120,7 +122,7 @@ export function runChatTurn(input: {
         prefixMetrics = measureTurnPrefix({
           userId,
           system,
-          tools,
+          tools: activeTools ? Object.fromEntries(activeTools.map((name) => [name, tools[name]])) : tools,
           modelMessages: routedMessages,
         });
         const result = streamText({
@@ -128,6 +130,7 @@ export function runChatTurn(input: {
           instructions: system,
           messages: routedMessages,
           tools,
+          activeTools,
           toolApproval,
           // Fixes it in place: a retry costs a whole thinking step
           repairToolCall: repairStringifiedInput,

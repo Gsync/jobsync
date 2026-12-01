@@ -1,7 +1,7 @@
-import { hasToolCall, type StopCondition } from "ai";
-import type { InferToolInput, LanguageModel, ToolApprovalStatus, ToolSet, UIMessageStreamWriter } from "ai";
+import type { StopCondition } from "ai";
+import type { InferToolInput, LanguageModel, ToolApprovalStatus, ToolSet, UIMessage, UIMessageStreamWriter } from "ai";
 import { AGENT_CHAT_TERMINAL_TOOLS, AGENT_TOOL_NAMES, type AgentToolName } from "@/lib/agent/registry";
-import { addJobSettled, type PageContext } from "@/models/agent.model";
+import { addJobSettled, isAgentPastePart, type PageContext } from "@/models/agent.model";
 import type { NestedGenerationGuard } from "@/lib/agent/steps/nestedGeneration";
 import { addJobNeedsApproval, buildAddJobTool } from "./addJob";
 import { buildGetResumeTool } from "./getResume";
@@ -86,10 +86,26 @@ export function buildAgentTools(ctx: AgentToolContext): ToolSet {
   );
 }
 
+// The tools a paste can be for; see src/lib/agent/CLAUDE.md before widening
+const AGENT_PASTE_TOOLS: AgentToolName[] = ["add_job", "add_question"];
+
+// Narrowed only on the message carrying the paste, never on a resumed Cancel
+export function buildAgentActiveTools(lastMessage?: UIMessage): AgentToolName[] | undefined {
+  if (lastMessage?.role !== "user") return undefined;
+  const bringsPaste = lastMessage.parts.some((part) => isAgentPastePart(part) && !part.data.consumed);
+  return bringsPaste ? AGENT_PASTE_TOOLS : undefined;
+}
+
+// An invalid call (bad input, or a tool not offered this turn) never ran, so
+// the model gets a step to read the error and answer, as add_job's does
+function validToolCall(name: AgentToolName): StopCondition<ToolSet> {
+  return ({ steps }) => steps.at(-1)?.toolCalls.some((call) => call.toolName === name && !call.invalid) ?? false;
+}
+
 export function buildAgentStopWhen(): StopCondition<ToolSet>[] {
   return AGENT_CHAT_TERMINAL_TOOLS.map((name) => {
     const { settled } = AGENT_TOOL_SERVER[name];
-    if (!settled) return hasToolCall(name);
+    if (!settled) return validToolCall(name);
     return ({ steps }) => settled(steps);
   });
 }

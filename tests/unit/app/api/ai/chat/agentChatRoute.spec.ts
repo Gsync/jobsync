@@ -325,7 +325,7 @@ describe("POST /api/ai/chat", () => {
   it("configures the loop bounds the design specifies", async () => {
     await POST(req({ messages: [pasteMessage("posting")] }));
     const args = streamArgs();
-    // isStepCount plus one hasToolCall per terminal tool.
+    // isStepCount plus one stop condition per terminal tool.
     expect(args.stopWhen).toHaveLength(AGENT_CHAT_TERMINAL_TOOLS.length + 1);
     expect(args.temperature).toBe(0.1);
     expect(args.abortSignal).toBeDefined();
@@ -340,6 +340,38 @@ describe("POST /api/ai/chat", () => {
     const args = streamArgs();
     expect(args.instructions).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
     expect(args.tools.add_job.inputSchema.shape).not.toHaveProperty("jobDescription");
+  });
+
+  // qwen3.5 saves a pasted question list instead of asking what to do with it
+  it("offers only the paste tools on the message that brings the paste", async () => {
+    await POST(req({ messages: [pasteMessage("posting")] }));
+    expect(streamArgs().activeTools).toEqual(["add_job", "add_question"]);
+  });
+
+  // Narrowed, qwen3.5 answered a reasoned Cancel by claiming the job was saved
+  it("offers every tool when a reasoned Cancel resumes the paste turn", async () => {
+    const messages = [
+      pasteMessage("posting"),
+      {
+        id: "m2",
+        role: "assistant",
+        parts: [{ type: "tool-add_job", toolCallId: "c1", state: "approval-responded", input: { company: "Acme", jobTitle: "Eng" }, approval: { id: "a1", approved: false, reason: "Use the posting's salary" } }],
+      },
+    ];
+    await POST(req({ messages }));
+    expect(streamArgs().activeTools).toBeUndefined();
+  });
+
+  it("offers every tool on a later message while the paste is still live", async () => {
+    const messages = [
+      pasteMessage("posting"),
+      { id: "m2", role: "assistant", parts: [{ type: "text", text: "Save these?" }] },
+      { id: "m3", role: "user", parts: [{ type: "text", text: "Review my resume instead" }] },
+    ];
+    await POST(req({ messages }));
+    const args = streamArgs();
+    expect(args.instructions).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
+    expect(args.activeTools).toBeUndefined();
   });
 
   it("keeps add_job's jobDescription rule and field on a turn without a paste", async () => {
