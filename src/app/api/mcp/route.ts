@@ -35,6 +35,12 @@ import { handleSaveResumeReview } from "@/lib/mcp/tools/saveResumeReview";
 import { handleFindJob } from "@/lib/mcp/tools/findJob";
 import { handleListJobs } from "@/lib/mcp/tools/listJobs";
 import { handleUpdateJob } from "@/lib/mcp/tools/updateJob";
+import {
+  handleSetJobStatus,
+  McpSetJobStatusInputShape,
+  McpSetJobStatusSchema,
+  SET_JOB_STATUS_DESCRIPTION,
+} from "@/lib/mcp/tools/setJobStatus";
 import { handleAddJobsBatch } from "@/lib/mcp/tools/addJobsBatch";
 import { handleSaveMatchResultsBatch } from "@/lib/mcp/tools/saveMatchResultsBatch";
 
@@ -153,6 +159,29 @@ async function handler(req: Request): Promise<Response> {
         };
       }
       return handleUpdateJob(parsed.data, userId);
+    },
+  );
+
+  // Fork addition: status-only change for any owned job (see setJobStatus.ts)
+  server.registerTool(
+    "set_job_status",
+    { description: SET_JOB_STATUS_DESCRIPTION, inputSchema: McpSetJobStatusInputShape },
+    async (rawInput) => {
+      if (!auth.scopes.includes("jobs:write")) {
+        return {
+          content: [
+            { type: "text" as const, text: "Insufficient scope. Required: jobs:write" },
+          ],
+        };
+      }
+      const parsed = McpSetJobStatusSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((i) => i.message).join("; ");
+        return {
+          content: [{ type: "text" as const, text: `Validation error: ${issues}` }],
+        };
+      }
+      return handleSetJobStatus(parsed.data, userId);
     },
   );
 
