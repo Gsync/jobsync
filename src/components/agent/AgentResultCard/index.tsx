@@ -1,18 +1,14 @@
 "use client";
 
 import { getToolName, type ToolUIPart } from "ai";
-import { AddJobResult } from "./AddJobResult";
-import { GetResumeResult } from "./GetResumeResult";
-import { ReviewResumeResult } from "./ReviewResumeResult";
-import { MatchJobResult } from "./MatchJobResult";
-import { CoverLetterResult } from "./CoverLetterResult";
-import type {
-  AgentAddJobResult,
-  AgentCoverLetterResult,
-  AgentGetResumeResult,
-  AgentMatchJobResult,
-  AgentReviewResumeResult,
-} from "@/models/agent.model";
+import { isAgentToolName } from "@/lib/agent/registry";
+import { AGENT_TOOL_VIEWS } from "@/components/agent/AgentToolViews";
+import { HELD_CHOICE_FAILED_TEXT } from "@/models/agent.model";
+
+// The one tool error written for the user; others may carry provider detail
+function knownError(part: ToolUIPart & { state: "output-error" }): string | undefined {
+  if (part.type === "tool-add_question" && part.errorText === HELD_CHOICE_FAILED_TEXT) return part.errorText;
+}
 
 export function AgentResultCard({ part }: { part: ToolUIPart }) {
   if (part.state === "output-denied") {
@@ -26,7 +22,7 @@ export function AgentResultCard({ part }: { part: ToolUIPart }) {
   if (part.state === "output-error") {
     return (
       <div className="rounded-sm border p-3 text-sm">
-        That could not be completed. Try asking again.
+        {knownError(part) ?? "That could not be completed. Try asking again."}
       </div>
     );
   }
@@ -34,21 +30,12 @@ export function AgentResultCard({ part }: { part: ToolUIPart }) {
   if (part.state !== "output-available") return null;
 
   const toolName = getToolName(part);
-  const body =
-    toolName === "add_job" ? (
-      <AddJobResult
-        output={part.output as AgentAddJobResult}
-        input={(part.input ?? {}) as Record<string, unknown>}
-      />
-    ) : toolName === "get_resume" ? (
-      <GetResumeResult output={part.output as AgentGetResumeResult} />
-    ) : toolName === "review_resume" ? (
-      <ReviewResumeResult output={part.output as AgentReviewResumeResult} />
-    ) : toolName === "match_job" ? (
-      <MatchJobResult output={part.output as AgentMatchJobResult} />
-    ) : toolName === "generate_cover_letter" ? (
-      <CoverLetterResult output={part.output as AgentCoverLetterResult} />
-    ) : null;
+  const Result = isAgentToolName(toolName) ? AGENT_TOOL_VIEWS[toolName].Result : undefined;
+  const input = (part.input ?? {}) as Record<string, unknown>;
 
-  return <div className="rounded-sm border p-3">{body}</div>;
+  return (
+    <div className="rounded-sm border p-3">
+      {Result && <Result output={part.output} input={input} />}
+    </div>
+  );
 }

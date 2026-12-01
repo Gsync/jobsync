@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { XIcon } from "lucide-react";
 import type { TextUIPart, UIMessage } from "ai";
 import {
@@ -127,11 +127,14 @@ export function AgentChatInput() {
 
   // Clearing the conversation clears the composer with it. The textarea empties
   // by remounting on the same nonce below — nothing else resets it.
-  useEffect(() => {
-    if (!composerNonce) return;
-    setText("");
-    setChip(undefined);
-  }, [composerNonce]);
+  const [prevNonce, setPrevNonce] = useState(composerNonce);
+  if (composerNonce !== prevNonce) {
+    setPrevNonce(composerNonce);
+    if (composerNonce) {
+      setText("");
+      setChip(undefined);
+    }
+  }
 
   const onStop = useCallback(() => {
     void stop();
@@ -216,6 +219,7 @@ export function AgentChatInput() {
         {/* Uncontrolled: PromptInput reads the textarea through FormData and
             resets it on submit. `text` mirrors it only to enable send. */}
         <PromptInputTextarea
+          className="min-h-9"
           key={composerNonce}
           onChange={(event) => setText(event.currentTarget.value)}
           onPaste={onPaste}
@@ -228,7 +232,9 @@ export function AgentChatInput() {
           <PromptInputSubmit
             aria-label={isGenerating ? "Stop response" : "Send"}
             disabled={!isGenerating && !canSend}
+            className="[&_svg]:size-3.5"
             onStop={onStop}
+            size="icon-xs"
             status={status}
           />
         </PromptInputFooter>

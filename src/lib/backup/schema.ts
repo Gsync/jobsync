@@ -20,8 +20,27 @@ const dt = z.coerce.date();
 const optDt = z.coerce.date().nullable();
 const int = z.number().int();
 const optInt = z.number().int().nullable();
+const bool = z.boolean();
 
-const Company = z.object({ id, label: str, value: str, logoUrl: optStr });
+// The watchlist columns are optional, not just nullable: a backup taken before
+// they existed has no such key, and undefined leaves Prisma on the default.
+const Company = z.object({
+  id,
+  label: str,
+  value: str,
+  logoUrl: optStr,
+  watched: z.boolean().optional(),
+  watchedAt: optDt.optional(),
+  atsProvider: optStr.optional(),
+  atsToken: optStr.optional(),
+  atsHost: optStr.optional(),
+  websiteUrl: optStr.optional(),
+  careersUrl: optStr.optional(),
+  industry: optStr.optional(),
+  linkedinUrl: optStr.optional(),
+  size: optStr.optional(),
+  notes: optStr.optional(),
+});
 const JobTitle = z.object({ id, label: str, value: str });
 const Location = z.object({
   id,
@@ -208,14 +227,78 @@ const Note = z.object({
   updatedAt: dt,
 });
 
-const Interview = z.object({ id, createdAt: dt, jobId: id });
-
+// Everything past `createdAt` is `.optional()` as well as nullable: a backup
+// taken before the contacts feature has no such key, and undefined leaves
+// Prisma on the column default.
 const Contact = z.object({
   id,
   name: str,
-  email: str,
+  email: optStr,
   createdAt: dt,
-  interviewId: optId,
+  title: optStr.optional(),
+  phone: optStr.optional(),
+  linkedinUrl: optStr.optional(),
+  companyId: optId.optional(),
+  locationId: optId.optional(),
+  relationship: optStr.optional(),
+  workedAtCompanyId: optId.optional(),
+  workedFrom: optDt.optional(),
+  workedTo: optDt.optional(),
+  roleId: optId.optional(),
+  notes: optStr.optional(),
+  lastContactedAt: optDt.optional(),
+  updatedAt: dt.optional(),
+});
+
+const ContactRole = z.object({ id, label: str, value: str });
+
+const JobContact = z.object({
+  id,
+  jobId: id,
+  contactId: id,
+  roleId: id,
+  createdAt: dt,
+});
+
+// statusValue, not statusId: JobStatus is global, never a BackupModel, and its
+// ids differ between installs. Mirrors how Job crosses (D3).
+const JobStageType = z.object({
+  id,
+  label: str,
+  value: str,
+  statusValue: str,
+  sortOrder: int,
+});
+
+const JobStage = z.object({
+  id,
+  jobId: id,
+  stageTypeId: id,
+  occurredAt: optDt,
+  isCurrent: bool,
+  outcome: optStr,
+  notes: optStr,
+  durationMins: optInt,
+  format: optStr,
+  location: optStr,
+  createdAt: dt,
+  updatedAt: dt,
+});
+
+const JobStageInterviewer = z.object({
+  id,
+  stageId: id,
+  contactId: id,
+  createdAt: dt,
+});
+
+const JobStagePrepQuestion = z.object({
+  id,
+  stageId: id,
+  questionId: id,
+  asked: bool,
+  askedAt: optDt,
+  createdAt: dt,
 });
 
 const Task = z.object({
@@ -279,7 +362,7 @@ const UserSettings = z.object({
   updatedAt: dt,
 });
 
-const group = <T extends z.ZodTypeAny>(schema: T) =>
+const group = <T extends z.ZodType>(schema: T) =>
   z.array(schema).default([]);
 
 export const BackupDataSchema = z.object({
@@ -289,6 +372,7 @@ export const BackupDataSchema = z.object({
   JobSource: group(JobSource),
   Tag: group(Tag),
   ActivityType: group(ActivityType),
+  ContactRole: group(ContactRole),
   Profile: group(Profile),
   File: group(File),
   Resume: group(Resume),
@@ -304,8 +388,12 @@ export const BackupDataSchema = z.object({
   Automation: group(Automation),
   Job: group(Job),
   Note: group(Note),
-  Interview: group(Interview),
   Contact: group(Contact),
+  JobContact: group(JobContact),
+  JobStageType: group(JobStageType),
+  JobStage: group(JobStage),
+  JobStageInterviewer: group(JobStageInterviewer),
+  JobStagePrepQuestion: group(JobStagePrepQuestion),
   Task: group(Task),
   Activity: group(Activity),
   Question: group(Question),

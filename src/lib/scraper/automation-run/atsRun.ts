@@ -1,3 +1,4 @@
+import { buildPrerankMatchData, buildLlmMatchData } from "@/lib/ai/jobMatch/matchResult";
 import type {
   Automation,
   FunnelStage,
@@ -9,14 +10,12 @@ import { dedupeJobs } from "../utils";
 import { getExistingJobDedupeMap } from "@/lib/jobs/jobDedupe";
 import { automationLogger } from "@/lib/automation-logger";
 import { log } from "@/lib/telemetry";
-import type { RunnerResult, ResumeWithSections } from "./types";
-import {
-  getAutomationMatchLimit,
-  getDefaultModelForProvider,
-  getUserAiSettings,
-} from "./aiSettings";
+import type { BoardFailure, RunnerResult, ResumeWithSections } from "./types";
+import { getAutomationMatchLimit } from "./aiSettings";
+import { resolveAiConfig } from "@/lib/ai/aiConfig";
 import { parseAtsConfig } from "./config";
 import { extractResumeSkills } from "./resumeText";
+import { buildSkillTerms } from "./skillTags";
 import { persistDiscoveredJob, scalePrerank } from "./persist";
 import { matchJobToResume } from "./match";
 import { finalizeRun } from "./finalize";
@@ -66,6 +65,41 @@ export async function runAtsRun(
       );
     }
 
+    const nameByToken = new Map(config.companies.map((c) => [c.token, c.name]));
+    const boardErrors: BoardFailure[] = errors.map((e) => ({
+      token: e.token,
+      name: nameByToken.get(e.token) ?? e.token,
+      reason: e.reason,
+    }));
+    const total = config.companies.length;
+
+    if (errors.length > 0 && errors.length === total) {
+      const message = `All ${total} boards unreachable`;
+      automationLogger.log(automation.id, "error", `${label} ${message}`);
+      automationLogger.endRun(automation.id);
+      return await finalizeRun(runId, {
+        status: "failed",
+        errorMessage: message,
+        boardErrors,
+        jobsSearched: 0,
+        jobsDeduplicated: 0,
+        jobsProcessed: 0,
+        jobsMatched: 0,
+        jobsSaved: 0,
+      });
+    }
+
+    const boardNote =
+      errors.length > 0 ? `${errors.length} of ${total} boards unreachable` : null;
+    // One place decides the terminal status for every completed path below.
+    const outcome = (aiError: string | null) => ({
+      status: aiError || boardNote ? ("completed_with_errors" as const) : ("completed" as const),
+      // Joined only for Run History; notifications read aiError directly.
+      errorMessage: [aiError, boardNote].filter(Boolean).join("; ") || undefined,
+      aiError: aiError ?? undefined,
+      boardErrors,
+    });
+
     const jobsSearched = jobs.length;
     automationLogger.log(
       automation.id,
@@ -94,7 +128,7 @@ export async function runAtsRun(
       );
       automationLogger.endRun(automation.id);
       return await finalizeRun(runId, {
-        status: "completed",
+        ...outcome(null),
         jobsSearched,
         jobsDeduplicated: 0,
         jobsProcessed: 0,
@@ -104,6 +138,7 @@ export async function runAtsRun(
     }
 
     const resumeSkills = extractResumeSkills(resume);
+    const skillTerms = buildSkillTerms(resume);
 
     // The distinct pool scoreJob actually ranks against. Surfacing it makes a
     // thin search visible instead of showing up only as an unexplained zero.
@@ -140,6 +175,13 @@ export async function runAtsRun(
       "info",
       `${label} ${pipeline.funnel.floorSurvivors} jobs cleared the relevance floor${capped}`,
     );
+    if (pipeline.funnel.scoreCut > 0) {
+      automationLogger.log(
+        automation.id,
+        "info",
+        `${label} ${pipeline.funnel.scoreCut} of them too weakly related to analyze — skipped`,
+      );
+    }
 
     const buildFunnel = (analyzed: number, highlighted: number): string => {
       const stages: FunnelStage[] = [
@@ -191,7 +233,7 @@ export async function runAtsRun(
       );
       automationLogger.endRun(automation.id);
       return await finalizeRun(runId, {
-        status: "completed",
+        ...outcome(null),
         funnelStats: buildFunnel(0, 0),
         jobsSearched,
         jobsDeduplicated,
@@ -201,14 +243,14 @@ export async function runAtsRun(
       });
     }
 
-    const aiSettings = await getUserAiSettings(automation.userId);
-    const modelName =
-      aiSettings.model || getDefaultModelForProvider(aiSettings.provider);
-    const limit = getAutomationMatchLimit(aiSettings.provider);
+    const { config: ai } = await resolveAiConfig(automation.userId, "automation_match");
+    const limit = getAutomationMatchLimit(ai.provider);
 
     let jobsSaved = 0;
+    let jobsTagged = 0;
     let analyzed = 0;
     let highlighted = 0;
+    let belowThreshold = 0;
     let aiError: string | null = null;
 
     // Save the un-analyzed tier (floor survivors beyond the top-K).
@@ -223,17 +265,20 @@ export async function runAtsRun(
       for (const scored of pipeline.toSaveUnanalyzed) {
         if (signal?.aborted) break;
         try {
-          const saved = await persistDiscoveredJob(
+          const { saved, tagsApplied } = await persistDiscoveredJob(
             automation,
             scored.job,
             scalePrerank(scored.score),
-            {
+            buildPrerankMatchData({
               prerankScore: scored.score,
               prerankComponents: scored.components,
-              analyzed: false,
-            },
+            }),
+            skillTerms,
           );
-          if (saved) jobsSaved++;
+          if (saved) {
+            jobsSaved++;
+            if (tagsApplied > 0) jobsTagged++;
+          }
         } catch (err) {
           log.error("[ATS] Failed to save listing", {
             "automation.id": automation.id,
@@ -259,17 +304,20 @@ export async function runAtsRun(
 
       const saveUnanalyzed = async () => {
         try {
-          const saved = await persistDiscoveredJob(
+          const { saved, tagsApplied } = await persistDiscoveredJob(
             automation,
             scored.job,
             scalePrerank(scored.score),
-            {
+            buildPrerankMatchData({
               prerankScore: scored.score,
               prerankComponents: scored.components,
-              analyzed: false,
-            },
+            }),
+            skillTerms,
           );
-          if (saved) jobsSaved++;
+          if (saved) {
+            jobsSaved++;
+            if (tagsApplied > 0) jobsTagged++;
+          }
         } catch (err) {
           log.error("[ATS] Failed to save listing", {
             "automation.id": automation.id,
@@ -294,7 +342,7 @@ export async function runAtsRun(
         scored.job,
         resume,
         automation.jobBoard,
-        aiSettings,
+        ai,
         automation.userId,
         signal,
       );
@@ -309,7 +357,7 @@ export async function runAtsRun(
         if (matchResult.error === "ai_unavailable") {
           // Only the first concurrent task to fail logs; siblings stay quiet.
           if (!aiError) {
-            aiError = `AI provider (${aiSettings.provider}) is not available.`;
+            aiError = `AI provider (${ai.provider}) is not available.`;
             automationLogger.log(automation.id, "error", aiError);
           }
         } else {
@@ -326,32 +374,37 @@ export async function runAtsRun(
       analyzed++;
       const isStrong = matchResult.score >= automation.matchThreshold;
       if (isStrong) highlighted++;
+      else belowThreshold++;
 
       automationLogger.log(
         automation.id,
         isStrong ? "success" : "info",
-        `${label} Analyzed ${analyzed}/${totalToAnalyze}: ${scored.job.title} — ${matchResult.score}%`,
+        `${label} Analyzed ${analyzed}/${totalToAnalyze}: ${scored.job.title} — ${matchResult.score}%${isStrong ? "" : ` (below ${automation.matchThreshold}% threshold — not saved)`}`,
         { score: matchResult.score, threshold: automation.matchThreshold },
       );
 
+      if (!isStrong) return;
+
       try {
-        const saved = await persistDiscoveredJob(
+        const { saved, tagsApplied } = await persistDiscoveredJob(
           automation,
           scored.job,
           matchResult.score,
-          {
-            ...matchResult.data,
-            resumeId: resume.id,
-            resumeTitle: resume.title,
-            matchedAt: new Date().toISOString(),
-            provider: aiSettings.provider,
-            model: modelName,
-            prerankScore: scored.score,
-            prerankComponents: scored.components,
-            analyzed: true,
-          },
+          buildLlmMatchData({
+            scores: matchResult.data,
+            body: matchResult.data.body,
+            resume,
+            matchedAt: new Date(),
+            provider: ai.provider,
+            model: ai.modelName,
+            prerank: { prerankScore: scored.score, prerankComponents: scored.components },
+          }),
+          skillTerms,
         );
-        if (saved) jobsSaved++;
+        if (saved) {
+          jobsSaved++;
+          if (tagsApplied > 0) jobsTagged++;
+        }
       } catch (err) {
         log.error("[ATS] Failed to save analyzed job", {
           "automation.id": automation.id,
@@ -379,11 +432,26 @@ export async function runAtsRun(
       `${label} LLM analysis complete (${analyzed}/${pipeline.toAnalyze.length} succeeded)`,
     );
 
+    if (belowThreshold > 0) {
+      automationLogger.log(
+        automation.id,
+        "info",
+        `${label} ${belowThreshold} analyzed job(s) scored below your ${automation.matchThreshold}% threshold and were not saved`,
+      );
+    }
+
+    if (jobsSaved > 0) {
+      automationLogger.log(
+        automation.id,
+        "info",
+        `${label} Tagged ${jobsTagged} of ${jobsSaved} saved job(s) with skills from your resume`,
+      );
+    }
+
     automationLogger.endRun(automation.id);
 
     return await finalizeRun(runId, {
-      status: signal?.aborted ? "cancelled" : aiError ? "completed_with_errors" : "completed",
-      errorMessage: aiError || undefined,
+      ...(signal?.aborted ? { status: "cancelled" as const } : outcome(aiError)),
       funnelStats: buildFunnel(analyzed, highlighted),
       jobsSearched,
       jobsDeduplicated,

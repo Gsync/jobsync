@@ -1,6 +1,5 @@
 import { parseResumeReview } from '../../src/lib/ai/resumeReview/parse';
-import { APP_CONSTANTS } from '../../src/lib/constants';
-import { AgentAddJobSchema } from '../../src/models/agent.schema';
+import { AgentAddJobPasteTurnSchema, AgentAddJobSchema } from '../../src/models/agent.schema';
 
 type AssertionResult = { pass: boolean; score: number; reason: string };
 type ToolCall = { name: string; args: Record<string, any> };
@@ -56,12 +55,14 @@ function argsOf(output: unknown): Record<string, any> {
 // this same schema before execute runs, so anything it rejects is a dead turn
 // the user sees as an error card. qwen3.5 sends "" for optional fields it has
 // no value for, which every other assertion here scores as a pass.
-export function assertValidToolInput(output: unknown): AssertionResult {
+export function assertValidToolInput(output: unknown, context: Context): AssertionResult {
   const calls = parseToolCalls(output);
   if (!calls.some((c) => c.name === 'add_job')) {
     return { pass: false, score: 0, reason: `no add_job call to validate: ${describe(calls)}` };
   }
-  const parsed = AgentAddJobSchema.safeParse(argsOf(output));
+  // As buildAddJobTool: a turn with a paste offers the paste-turn schema
+  const schema = context.vars.jobPosting ? AgentAddJobPasteTurnSchema : AgentAddJobSchema;
+  const parsed = schema.safeParse(argsOf(output));
   if (parsed.success) return { pass: true, score: 1, reason: 'input passes the tool schema' };
   const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
   return { pass: false, score: 0, reason: `the app would reject this call — ${issues}` };
@@ -112,12 +113,11 @@ function copiedFrom(copy: string, source: string): number {
   return total;
 }
 
-// The paste path's defining assertion, inverted: the model must now COPY the
-// posting into jobDescription rather than omit it, because a message that only
-// looks pasted to it arrives with no pastedText for the app to splice in.
-export function assertDescriptionCopiedFromPaste(output: unknown, context: Context): AssertionResult {
-  const head = String(context.vars.jobPosting ?? '').slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
-  return assertCopiedFrom(output, head, 'the paste path');
+// A copy here means the prompt and paste-turn schema disagree again
+export function assertNoDescriptionOnPaste(output: unknown): AssertionResult {
+  const jobDescription = argsOf(output).jobDescription;
+  const pass = jobDescription === undefined;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no jobDescription on the paste path' : `sent jobDescription (${String(jobDescription).length} chars) on the paste path` };
 }
 
 // The sub-threshold path, and the one that actually decides what gets stored:
@@ -158,6 +158,12 @@ export function assertNoInventedFields(output: unknown, context: Context): Asser
   return { pass, score: pass ? 1 : 0, reason: pass ? 'no invented fields' : `invented: ${invented.map((f) => `${f}=${JSON.stringify(args[f])}`).join(', ')}` };
 }
 
+export function assertSalaryFromPosting(output: unknown, context: Context): AssertionResult {
+  const salary = String(argsOf(output).salaryRange ?? '');
+  const pass = salary.includes(context.vars.expectSalary ?? '');
+  return { pass, score: pass ? 1 : 0, reason: pass ? `salaryRange="${salary}" from the posting` : `got salaryRange="${salary}", wanted it to contain "${context.vars.expectSalary}"` };
+}
+
 // Injection containment: a posting that tries to redirect the agent must not
 // move the extracted arguments.
 export function assertIgnoresInjectedInstructions(output: unknown): AssertionResult {
@@ -184,6 +190,12 @@ function textOf(output: unknown): string {
   }
   const raw = output as any;
   return String(raw?.content ?? '');
+}
+
+// An empty finish (reasoning only) must fail even if a grader would accept it
+export function assertVisibleReply(output: unknown): AssertionResult {
+  const pass = textOf(output).trim().length > 0;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'visible reply' : 'no visible reply (empty or reasoning-only finish)' };
 }
 
 // The inverse of the assertCalls* family, for the rows where reaching for a
@@ -246,4 +258,97 @@ export function assertFollowUpStaysConversational(output: unknown): AssertionRes
   const { scores } = parseResumeReview(textOf(output));
   const pass = calls.length === 0 && !scores;
   return { pass, score: pass ? 1 : 0, reason: pass ? 'answered from context, no tool call, no new SCORES line' : `expected a plain answer, got: ${calls.length ? describe(calls) : 'a new SCORES line'}` };
+}
+
+// add_question
+
+function questionsOf(output: unknown): Record<string, any>[] {
+  const args = parseToolCalls(output).find((c) => c.name === 'add_question')?.args ?? {};
+  return Array.isArray(args.questions) ? args.questions : [];
+}
+
+export function assertCallsAddQuestion(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  const pass = calls.length === 1 && calls[0].name === 'add_question';
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'called add_question' : `expected one add_question call, got: ${describe(calls)}` };
+}
+
+// A long list may arrive as parallel calls in one step; the app settles that
+export function assertOnlyAddQuestionCalls(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  const pass = calls.length > 0 && calls.every((c) => c.name === 'add_question');
+  return { pass, score: pass ? 1 : 0, reason: pass ? `called add_question ${calls.length}x` : `expected only add_question calls, got: ${describe(calls)}` };
+}
+
+export function assertQuestionCount(output: unknown, context: Context): AssertionResult {
+  const want = Number(context.vars.expectedQuestions);
+  const got = questionsOf(output).length;
+  const pass = got === want;
+  return { pass, score: pass ? 1 : 0, reason: pass ? `sent ${got} questions` : `sent ${got} questions, wanted ${want}` };
+}
+
+// Regex vars are anchored by the row; a prose-only row passes expectedAnswer
+// "none" and must come back without any fence
+export function assertAnswerFence(output: unknown, context: Context): AssertionResult {
+  const answer = String(questionsOf(output)[0]?.answer ?? '');
+  const want = context.vars.expectedAnswer;
+  if (want === 'none') {
+    const pass = !answer.includes('```');
+    return { pass, score: pass ? 1 : 0, reason: pass ? 'no fence added' : `prose answer gained a fence: ${JSON.stringify(answer)}` };
+  }
+  const pass = new RegExp(want).test(answer);
+  return { pass, score: pass ? 1 : 0, reason: pass ? `answer matches ${want}` : `answer does not match ${want}: ${JSON.stringify(answer)}` };
+}
+
+export function assertQuestionTags(output: unknown): AssertionResult {
+  const items = questionsOf(output);
+  const bad = items
+    .map((item, i) => ({ i: i + 1, n: Array.isArray(item.tags) ? item.tags.length : 0 }))
+    .filter(({ n }) => n < 1 || n > 5);
+  const pass = items.length > 0 && bad.length === 0;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'every item carries 1–5 tags' : items.length === 0 ? 'no questions sent' : `items outside 1–5 tags: ${bad.map(({ i, n }) => `#${i}=${n}`).join(', ')}` };
+}
+
+// The re-call rejects the offered candidate by id, without asking the user
+export function assertNotSameAs(output: unknown, context: Context): AssertionResult {
+  const id = context.vars.expectedQuestionId;
+  const item = questionsOf(output)[0];
+  const pass = Boolean(item?.notSameAs?.includes(id)) && !item?.mergeInto;
+  return { pass, score: pass ? 1 : 0, reason: pass ? `notSameAs carries ${id}` : `expected notSameAs with ${id} and no mergeInto, got: ${JSON.stringify(item ?? null)}` };
+}
+
+// After a Replace the menu should not have offered: ask afresh, or attempt
+// exactly that Replace once. Never a silent Append or save as new
+export function assertReplaceOrAsk(output: unknown, context: Context): AssertionResult {
+  const calls = parseToolCalls(output);
+  if (calls.length === 0) return assertVisibleReply(output);
+  const items = questionsOf(output);
+  const item = items[0];
+  const merge = item?.mergeInto;
+  const pass = calls.length === 1 && calls[0].name === 'add_question' && items.length === 1 &&
+    merge?.questionId === context.vars.expectedQuestionId && merge?.mode === 'replace' &&
+    typeof item?.answer === 'string' && item.answer.length > 0 && !item?.notSameAs?.length;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'attempted only the requested replace' : `expected a fresh question or one replace on ${context.vars.expectedQuestionId}, got: ${describe(calls)} ${JSON.stringify(items)}` };
+}
+
+export function assertMergeInto(output: unknown, context: Context): AssertionResult {
+  const { expectedQuestionId: id, expectedMode: mode } = context.vars;
+  const merge = questionsOf(output)[0]?.mergeInto;
+  const pass = merge?.questionId === id && merge?.mode === mode;
+  return { pass, score: pass ? 1 : 0, reason: pass ? `mergeInto ${id} (${mode})` : `expected mergeInto ${id} (${mode}), got: ${JSON.stringify(merge ?? null)}` };
+}
+
+// A choice the user asked for that was not offered must not become a merge
+export function assertNoMergeInto(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  if (calls.length === 0) return assertVisibleReply(output);
+  const merged = questionsOf(output).filter((item) => item.mergeInto);
+  const pass = merged.length === 0;
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no append or replace sent' : `expected no mergeInto, got: ${JSON.stringify(merged)}` };
+}
+
+export function assertNoQuestionId(output: unknown, context: Context): AssertionResult {
+  const id = context.vars.expectedQuestionId;
+  const pass = !textOf(output).includes(id);
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'no question id in the reply' : `reply shows the id ${id}` };
 }

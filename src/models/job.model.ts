@@ -1,4 +1,10 @@
+import type { JobBoard, LeverHost } from "@/models/automation.model";
 import { CoverLetter, Resume } from "./profile.model";
+import type { JobContactLink } from "./contact.model";
+// Type-only: jobStage.model.ts imports Tag from here and has a runtime export,
+// so a value import back would make a real module cycle.
+import type { JobStage } from "./jobStage.model";
+import type { SortDir } from "./sort.model";
 
 export interface JobForm {
   id?: string;
@@ -54,6 +60,8 @@ export interface JobResponse {
   matchScore?: number | null;
   matchData?: string | null;
   tags?: Tag[];
+  contactLinks?: JobContactLink[];
+  stages?: JobStage[];
   createdVia?: string | null;
   discoveryStatus?: string | null;
   descriptionCompleteness?: DescriptionCompleteness | null;
@@ -61,6 +69,19 @@ export interface JobResponse {
 }
 
 export type JobsViewMode = "table" | "cards";
+
+// First-click direction per sortable column. The keys are also the server's
+// sort whitelist in getJobsList.
+export const JOB_SORT_FIELDS = {
+  appliedDate: "desc",
+  title: "asc",
+  company: "asc",
+  location: "asc",
+  matchScore: "desc",
+  source: "asc",
+} as const satisfies Record<string, SortDir>;
+
+export type JobSortField = keyof typeof JOB_SORT_FIELDS;
 
 export interface JobTitle {
   id: string;
@@ -79,10 +100,22 @@ export interface Company {
   value: string;
   createdBy: string;
   logoUrl?: string;
+  watched?: boolean;
+  watchedAt?: Date | null;
+  atsProvider?: JobBoard | null;
+  atsToken?: string | null;
+  atsHost?: LeverHost | null;
+  websiteUrl?: string | null;
+  careersUrl?: string | null;
+  industry?: string | null;
+  linkedinUrl?: string | null;
+  size?: string | null;
+  notes?: string | null;
   _count?: {
     jobsApplied: number;
     jobsRejected?: number;
     jobsTotal?: number;
+    contacts?: number;
   };
 }
 
@@ -134,6 +167,32 @@ export enum WORKPLACE_TYPES {
   ONSITE = "Onsite",
 }
 
+// Jobs-page popover filters. Values are stored codes (FT, REMOTE) and status
+// values; OR within a field, AND across fields.
+export type JobFacets = {
+  statuses: string[];
+  acceptedDiscovered: boolean;
+  jobTypes: string[];
+  workplaces: string[];
+  includeDismissed: boolean;
+};
+
+// Deep-link filters from the Library tables, kept separate from the popover.
+export type JobListScope = {
+  companyValue?: string;
+  appliedOnly?: boolean;
+  titleValue?: string;
+  locationValue?: string;
+  sourceValue?: string;
+};
+
+export type JobFilterCounts = {
+  total: number;
+  // Keyed by JobStatus.id.
+  statusCounts: Record<string, number>;
+  acceptedDiscovered: number;
+};
+
 // Matches free-text input against a fixed enum, ignoring case and separators,
 // and returns its [key, label] pair. These are closed sets, so — unlike
 // canonicalizeEntityValue, which keeps punctuation on purpose so "C++" and
@@ -158,6 +217,14 @@ export function getWorkplaceTypeLabel(
 ): string {
   if (!code) return fallback;
   return (WORKPLACE_TYPES as Record<string, string>)[code] ?? fallback;
+}
+
+export function getJobTypeLabel(
+  code?: string | null,
+  fallback: string = "Not specified",
+): string {
+  if (!code) return fallback;
+  return (JOB_TYPES as Record<string, string>)[code] ?? fallback;
 }
 
 export type DescriptionCompleteness = "title-only" | "partial" | "full";

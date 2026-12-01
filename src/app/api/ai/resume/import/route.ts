@@ -7,13 +7,13 @@ import path from "path";
 import fs from "fs";
 import { getModel } from "@/lib/ai/providers";
 import { checkRateLimit } from "@/lib/ai/rate-limiter";
-import { TEMPERATURES } from "@/lib/ai/config";
 import { preprocessText } from "@/lib/ai";
 import { extractText } from "@/lib/ai/import/extract-text";
 import { ResumeImportSchema } from "@/models/resumeImport.schema";
 import { AiModel } from "@/models/ai.model";
 import prisma from "@/lib/db";
-import { APP_CONSTANTS } from "@/lib/constants";
+import { APP_CONSTANTS, TEMPERATURES } from "@/lib/constants";
+import { isResumeFilePath } from "@/lib/resumeFiles";
 import {
   RESUME_IMPORT_SYSTEM_PROMPT,
   buildResumeImportPrompt,
@@ -27,6 +27,7 @@ import {
   startSpan,
   SURFACES,
 } from "@/lib/telemetry";
+import { startAiCall } from "@/lib/aiUsage/tracker";
 
 export const POST = async (req: NextRequest) => {
   const session = await auth();
@@ -77,15 +78,11 @@ export const POST = async (req: NextRequest) => {
     );
   }
 
-  // Assert path stays inside the uploads dir (no traversal)
-  const resolvedPath = path.resolve(resume.File.filePath);
-  const uploadsDir = path.resolve(APP_CONSTANTS.UPLOADS_DIR);
-  if (
-    !resolvedPath.startsWith(uploadsDir + path.sep) &&
-    resolvedPath !== uploadsDir
-  ) {
+  // UPLOADS_DIR also holds the database and backup snapshots
+  if (!isResumeFilePath(resume.File.filePath)) {
     return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
   }
+  const resolvedPath = path.resolve(resume.File.filePath);
 
   if (!fs.existsSync(resolvedPath)) {
     return NextResponse.json(
@@ -125,8 +122,9 @@ export const POST = async (req: NextRequest) => {
     );
 
     const controller = new AbortController();
+    // A named reason is what tells "timed out" from "client went away".
     const timer = setTimeout(
-      () => controller.abort(),
+      () => controller.abort(new DOMException("Resume import timed out", "TimeoutError")),
       APP_CONSTANTS.AI_RESUME_IMPORT_TIMEOUT_MS,
     );
 
@@ -159,33 +157,54 @@ export const POST = async (req: NextRequest) => {
       "jobsync.resume_id": resumeId,
     });
 
+    const importUsage = startAiCall({
+      userId,
+      feature: "resume_import",
+      provider: selectedModel.provider,
+      model: selectedModel.model,
+      numCtx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX,
+    });
+
     const result = runInSpan(importSpan, () =>
       streamText({
         model,
         output: Output.object({ schema: ResumeImportSchema }),
-        system: RESUME_IMPORT_SYSTEM_PROMPT,
+        instructions: RESUME_IMPORT_SYSTEM_PROMPT,
         prompt: buildResumeImportPrompt(preprocessResult.data.normalizedText),
         temperature: TEMPERATURES.ANALYSIS,
         abortSignal: controller.signal,
         providerOptions: {
           ollama: { options: { num_ctx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX } },
-          // OpenAI (and OpenRouter, same factory) default to strict
+          // OpenAI, OpenRouter and OpenAI-compatible default to strict
           // json_schema, which rejects any object whose `required` omits a key
           // — this schema is optional-by-design throughout. Non-strict passes
           // it as guidance.
           openai: { strictJsonSchema: false },
+          openaiCompatible: { strictJsonSchema: false, chat_template_kwargs: { enable_thinking: false } },
         },
-        onFinish: ({ totalUsage, finishReason }) => {
+        onEnd: ({ usage, finishReason }) => {
           clearTimeout(timer);
+          void importUsage.finish({ usage, finishReason });
           importSpan.end(
-            genAiResponseAttrs({ usage: totalUsage, finishReason }),
+            genAiResponseAttrs({ usage, finishReason }),
           );
         },
         onError: ({ error }) => {
           clearTimeout(timer);
+          void importUsage.finish({ error, abortedBy: controller.signal });
           log.error("Resume import stream error", { error: String(error) });
           streamErrorMessage = error instanceof Error ? error.message : undefined;
           importSpan.setError(error);
+          importSpan.end();
+        },
+        onAbort: () => {
+          clearTimeout(timer);
+          void importUsage.finish({ abortedBy: controller.signal });
+          // An abort ends the stream without an error, so name the deadline.
+          if (controller.signal.reason?.name === "TimeoutError") {
+            streamErrorMessage = `AI request timed out after ${APP_CONSTANTS.AI_RESUME_IMPORT_TIMEOUT_MS / 1000} seconds. Please try again.`;
+            importSpan.setError(controller.signal.reason);
+          }
           importSpan.end();
         },
       }),
@@ -201,6 +220,7 @@ export const POST = async (req: NextRequest) => {
       async start(controller) {
         try {
           for await (const partial of result.partialOutputStream) {
+            importUsage.markFirstToken();
             controller.enqueue(encoder.encode(JSON.stringify(partial) + "\n"));
           }
         } catch (err) {
@@ -237,15 +257,6 @@ export const POST = async (req: NextRequest) => {
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      return NextResponse.json(
-        {
-          error: `AI request timed out after ${APP_CONSTANTS.AI_RESUME_IMPORT_TIMEOUT_MS / 1000} seconds. Please try again.`,
-        },
-        { status: 504 },
-      );
-    }
-
     const message =
       error instanceof Error ? error.message : "AI request failed";
 

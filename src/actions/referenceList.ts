@@ -13,6 +13,14 @@ export type ReferenceExtraCount = {
   where: Record<string, any>;
 };
 
+// Merged into the inline _count.select, unlike extraCounts — which is a
+// per-entry prisma.job.groupBy and can therefore only ever count jobs.
+export type ReferenceRelationCount = {
+  key: string;
+  relation: string;
+  where?: Record<string, any>;
+};
+
 export type ReferenceListParams = {
   model: ReferenceListDelegate;
   userId: string;
@@ -20,6 +28,10 @@ export type ReferenceListParams = {
   appliedRelation: string;
   extraSelect?: Record<string, true>;
   extraCounts?: ReferenceExtraCount[];
+  relationCounts?: ReferenceRelationCount[];
+  extraWhere?: Record<string, any>;
+  searchFields?: string[];
+  orderBy?: any;
   page: number;
   limit: number;
   countBy?: string;
@@ -33,6 +45,10 @@ export const getReferenceEntityList = async ({
   appliedRelation,
   extraSelect,
   extraCounts,
+  relationCounts,
+  extraWhere,
+  searchFields,
+  orderBy,
   page,
   limit,
   countBy,
@@ -42,10 +58,14 @@ export const getReferenceEntityList = async ({
 
   const whereClause: any = {
     createdBy: userId,
+    ...extraWhere,
   };
 
   if (search) {
-    whereClause.label = { contains: search };
+    const fields = searchFields ?? ["label"];
+    whereClause.OR = fields.map((field) => ({
+      [field]: { contains: search, mode: "insensitive" },
+    }));
   }
 
   // Prisma can only count the applied relation inline, so every other tally
@@ -79,16 +99,27 @@ export const getReferenceEntityList = async ({
                       applied: true,
                     },
                   },
+                  ...Object.fromEntries(
+                    (relationCounts ?? []).map((rc) => [
+                      rc.relation,
+                      rc.where ? { where: rc.where } : true,
+                    ])
+                  ),
                 },
               },
             },
           }
         : {}),
-      orderBy: {
-        [appliedRelation]: {
-          _count: "desc",
-        },
-      },
+      // Two keys, not one: the applied-count sort alone has no tiebreak, so
+      // equal-count rows page unstably under infinite scroll. The trailing id
+      // makes the order total, which Postgres needs across OFFSET pages.
+      orderBy: [
+        ...(orderBy ?? [
+          { [appliedRelation]: { _count: "desc" } },
+          { label: "asc" },
+        ]),
+        { id: "desc" },
+      ],
     }),
     model.count({
       where: whereClause,
@@ -114,15 +145,23 @@ export const getReferenceEntityList = async ({
     ),
   }));
 
-  const dataWithCounts = (data as any[]).map((entity) => ({
-    ...entity,
-    _count: {
-      ...(entity._count ?? {}),
-      ...Object.fromEntries(
-        maps.map(({ key, counts }) => [key, counts.get(entity.id) ?? 0])
-      ),
-    },
-  }));
+  const dataWithCounts = (data as any[]).map((entity) => {
+    const counts = { ...(entity._count ?? {}) };
+    for (const rc of relationCounts ?? []) {
+      if (rc.key === rc.relation) continue;
+      counts[rc.key] = counts[rc.relation] ?? 0;
+      delete counts[rc.relation];
+    }
+    return {
+      ...entity,
+      _count: {
+        ...counts,
+        ...Object.fromEntries(
+          maps.map(({ key, counts: m }) => [key, m.get(entity.id) ?? 0])
+        ),
+      },
+    };
+  });
 
   return { data: dataWithCounts, total };
 };

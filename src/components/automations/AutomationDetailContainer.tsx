@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import { Badge } from "@/components/ui/badge";
 import { isRetiredBoard } from "@/models/automation.model";
 import { DiscoveredJobsList } from "@/components/automations/DiscoveredJobsList";
@@ -20,6 +21,8 @@ import { AutomationDetailDialogs } from "./automation-detail-container/Automatio
 import { useAutomationWizardData } from "./automation-detail-container/useAutomationWizardData";
 import { useDiscoveredJobDetail } from "./automation-detail-container/useDiscoveredJobDetail";
 
+const AUTOMATION_DETAIL_TABS = ["logs", "jobs", "history"] as const;
+
 interface AutomationDetailContainerProps {
   automationId: string;
 }
@@ -27,13 +30,10 @@ interface AutomationDetailContainerProps {
 export function AutomationDetailContainer({
   automationId,
 }: AutomationDetailContainerProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const activeTab = searchParams.get("tab") ?? "logs";
-
-  const handleTabChange = (tab: string) => {
-    router.replace(`?tab=${tab}`, { scroll: false });
-  };
+  const [activeTab, handleTabChange] = useTabQueryParam(
+    AUTOMATION_DETAIL_TABS,
+    "logs",
+  );
 
   const {
     automation,
@@ -91,6 +91,23 @@ export function AutomationDetailContainer({
 
   const [jobsBusy, setJobsBusy] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Deep link from a board-unreachable notification; a fresh ?edit=1 while
+  // already on the page reopens it.
+  const editLinked = searchParams.get("edit") === "1" && !!automation;
+  const [prevEditLinked, setPrevEditLinked] = useState(false);
+  if (editLinked !== prevEditLinked) {
+    setPrevEditLinked(editLinked);
+    if (editLinked) setWizardOpen(true);
+  }
+  useEffect(() => {
+    if (!editLinked) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("edit");
+    router.replace(params.size ? `${pathname}?${params}` : pathname);
+  }, [editLinked, searchParams, router, pathname]);
 
   if (loading) {
     return (

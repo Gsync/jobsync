@@ -3,8 +3,10 @@ import { MCP_TOOL_DESCRIPTIONS } from '../../src/lib/mcp/toolDescriptions';
 import {
   McpAddJobInputShape,
   McpFindJobInputShape,
+  McpListJobsInputShape,
   McpUpdateJobInputShape,
   McpAddQuestionInputShape,
+  McpAddQuestionsBatchInputShape,
   McpSaveMatchResultInputShape,
   McpAddJobsBatchInputShape,
   McpSaveMatchResultsBatchInputShape,
@@ -18,8 +20,10 @@ import {
 const SHAPES: Record<string, z.ZodRawShape> = {
   add_job: McpAddJobInputShape,
   find_job: McpFindJobInputShape,
+  list_jobs: McpListJobsInputShape,
   update_job: McpUpdateJobInputShape,
   add_question: McpAddQuestionInputShape,
+  add_questions_batch: McpAddQuestionsBatchInputShape,
   save_match_result: McpSaveMatchResultInputShape,
   add_jobs_batch: McpAddJobsBatchInputShape,
   save_match_results_batch: McpSaveMatchResultsBatchInputShape,

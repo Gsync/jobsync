@@ -1,10 +1,12 @@
 "use client";
 
+import { isLocalProvider, PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -17,10 +19,11 @@ import {
   getToolName,
   isToolUIPart,
   lastAssistantMessageIsCompleteWithApprovalResponses,
+  type ToolUIPart,
   type UIMessage,
 } from "ai";
-import { hasPendingApproval, stubConsumedPastes } from "@/lib/agent/paste";
-import { pageContextFor } from "@/lib/agent/pageContext";
+import { consumesPaste, hasPendingApproval, stubConsumedPastes } from "@/lib/agent/memory/paste";
+import { pageContextFor, pageLocationOf } from "@/lib/agent/pageContext";
 import { useRightRail } from "@/context/RightRailContext";
 import { useSidebar } from "@/context/SidebarContext";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
@@ -31,15 +34,16 @@ import {
   saveChatConversation,
 } from "@/actions/agentChat.actions";
 import { getUserSettings } from "@/actions/userSettings.actions";
-import { checkOllamaConnection } from "@/utils/ai.utils";
+import { checkLocalProviderConnection } from "@/utils/ai.utils";
 import { AiProvider } from "@/models/ai.model";
 import {
   AGENT_NESTED_STREAM_PART_TYPE,
-  isNestedTool,
+  AGENT_TURN_TIMEOUT_PART_TYPE,
+  type AgentReplyStop,
   type AgentAddJobResult,
   type AgentNestedStreamData,
-  type PageContext,
 } from "@/models/agent.model";
+import { toolInvalidates } from "@/lib/agent/registry";
 
 export const AGENT_CHAT_PANEL_ID = "chat";
 
@@ -56,6 +60,18 @@ type Preflight = {
 type QueuedMessage = { parts: UIMessage["parts"] };
 
 type AgentChatValue = ReturnType<typeof useAgentChatValue>;
+
+// The server's deadline part is the only signal that tells a timeout from the
+// user's own Stop: the SDK reports both as an abort with no reason.
+function replyStop(
+  timedOut: boolean,
+  end: { isAbort?: boolean; isDisconnect?: boolean; finishReason?: string },
+): AgentReplyStop | undefined {
+  if (timedOut) return "timedOut";
+  if (end.isAbort || end.isDisconnect || end.finishReason === "interrupted") {
+    return "interrupted";
+  }
+}
 
 const AgentChatContext = createContext<AgentChatValue | null>(null);
 
@@ -75,10 +91,19 @@ function createdJobToolCallIds(messages: UIMessage[]): string[] {
   return ids;
 }
 
+// Finished calls of tools that change the question bank, by tool call id
+function questionWriteToolCallIds(messages: UIMessage[]): string[] {
+  return messages.flatMap((message) => (message.parts ?? []).flatMap((part) =>
+    isToolUIPart(part) && part.state === "output-available"
+      && toolInvalidates(getToolName(part)).includes("questionsList")
+      ? [part.toolCallId]
+      : []));
+}
+
 function useAgentChatValue(initialMessages: UIMessage[]) {
   const router = useRouter();
   const pathname = usePathname();
-  const { holder, requestOpen, close: releaseRail } = useRightRail();
+  const { requestOpen, close: releaseRail } = useRightRail();
   const { expanded: sidebarExpanded, collapse: collapseSidebar } = useSidebar();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -104,25 +129,31 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     if (isPanelExpanded && (sidebarExpanded || navigated)) togglePanelExpand();
   }, [sidebarExpanded, isPanelExpanded, pathname, togglePanelExpand]);
 
+  // Collapse first, or the effect above sees an open sidebar and undoes it.
+  const toggleExpand = useCallback(() => {
+    if (!isPanelExpanded) collapseSidebar();
+    togglePanelExpand();
+  }, [isPanelExpanded, collapseSidebar, togglePanelExpand]);
+
+  const [stoppedReplies, setStoppedReplies] = useState<ReadonlyMap<string, AgentReplyStop>>(new Map());
+  // Set by the server's deadline part, read once by the reply that ends.
+  const turnTimedOutRef = useRef(false);
   const [interruptedTurn, setInterruptedTurn] = useState(false);
   const [preflight, setPreflight] = useState<Preflight>({
     checked: false,
     ok: true,
   });
 
-  const pageContextRef = useRef<PageContext>(pageContextFor(pathname));
-  useEffect(() => {
-    pageContextRef.current = pageContextFor(pathname);
-  }, [pathname]);
-
   // Transient data parts never land in message.parts — the SDK hands them to
   // onData and drops them — so a nested tool's streaming text lives here,
   // keyed by toolCallId so two nested calls cannot collide.
   const [toolStreams, setToolStreams] = useState<Record<string, string>>({});
 
-  // The jobs list is client state loaded by a server action, so router.refresh
-  // cannot reach it — pages that hold their own rows subscribe to this counter.
+  // Job rows changed server-side. The jobs list is client state loaded by a
+  // server action, so router.refresh cannot reach it — pages that hold their
+  // own rows subscribe to this counter.
   const [jobWrites, setJobWrites] = useState(0);
+  const [questionWrites, setQuestionWrites] = useState(0);
 
   // Which writes have already been announced. Seeded from the persisted
   // transcript so a yesterday's add_job in initialMessages is not mistaken for
@@ -132,38 +163,42 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   if (announcedJobWritesRef.current === null) {
     announcedJobWritesRef.current = new Set(createdJobToolCallIds(initialMessages));
   }
+  const announcedQuestionWritesRef = useRef<Set<string> | null>(null);
+  if (announcedQuestionWritesRef.current === null) {
+    announcedQuestionWritesRef.current = new Set(questionWriteToolCallIds(initialMessages));
+  }
 
   const chat = useChat({
     messages: initialMessages,
     transport: new DefaultChatTransport({
       api: "/api/ai/chat",
+      // Read at send time: no basePath is configured, so this is the
+      // pathname usePathname would report.
       prepareSendMessagesRequest: ({ messages }) => ({
-        body: { messages, pageContext: pageContextRef.current },
+        body: {
+          messages,
+          pageContext: pageContextFor(window.location.pathname),
+        },
       }),
     }),
     // Without this the approval is resolved client-side and nothing ever
     // POSTs back to execute the tool. It is the mechanism, not a nicety.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
+      if (part.type === AGENT_TURN_TIMEOUT_PART_TYPE) {
+        turnTimedOutRef.current = true;
+        return;
+      }
       if (part.type !== AGENT_NESTED_STREAM_PART_TYPE || !part.id) return;
       const id = part.id;
       const { delta } = part.data as AgentNestedStreamData;
       setToolStreams((prev) => ({ ...prev, [id]: (prev[id] ?? "") + delta }));
     },
-    onFinish: ({ message, isAbort, isError }) => {
-      // onFinish runs from a finally block, so it fires on abort too.
-      if (isAbort || isError) return;
-
-      const finishedParts = message?.parts ?? [];
-      const wrote = createdJobToolCallIds(message ? [message] : []).length > 0;
-      // Any nested tool that saves server-side leaves the page behind the
-      // panel stale — the saved review card, the job's match score, or the
-      // job's cover-letter button flipping to "Regenerate Letter".
-      const generated = finishedParts.some((part) => {
-        if (!isToolUIPart(part) || part.state !== "output-available") return false;
-        return isNestedTool(getToolName(part));
-      });
-
+    onFinish: ({ message, isAbort, isDisconnect, isError, finishReason }) => {
+      const timedOut = turnTimedOutRef.current;
+      turnTimedOutRef.current = false;
+      const stop = replyStop(timedOut, { isAbort, isDisconnect, finishReason });
+      if (stop) setStoppedReplies((prev) => new Map(prev).set(message.id, stop));
       // The route stubs the paste on its way into the DB, but that copy is
       // not the one the client POSTs next turn — so without this the browser
       // keeps a consumed posting marked unconsumed, resolvePastedText finds
@@ -172,22 +207,29 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
       // reload, when the stubbed row re-seeded the transcript.
       // Stays here rather than in the effect below: its deadline is the next
       // POST, and writing to useChat's store mid-stream risks being clobbered.
-      if (wrote) chat.setMessages((prev) => stubConsumedPastes(prev));
+      // Before the abort return: a Stop after a save must still stub it.
+      if (message && consumesPaste([message])) chat.setMessages((prev) => stubConsumedPastes(prev));
+
+      // onFinish runs from a finally block, so it fires on abort too.
+      if (isAbort || isError) return;
+
+      const finishedParts = message?.parts ?? [];
+      const finishedTools = finishedParts
+        .filter((part) => isToolUIPart(part) && part.state === "output-available")
+        .map((part) => getToolName(part as ToolUIPart));
+      const refreshPage = finishedTools.some((name) => toolInvalidates(name).includes("page"));
+      const refreshJobsList = finishedTools.some((name) => toolInvalidates(name).includes("jobsList"));
 
       // Only the nested tools. A job write refreshes the moment add_job
       // returns — see the effect below. An RSC refresh on an irrelevant page
       // is a wasted request, not a bug; a stale saved review or match score
       // right after watching one land reads as one.
-      if (generated) router.refresh();
+      if (refreshPage) router.refresh();
+      if (refreshJobsList) setJobWrites((n) => n + 1);
     },
   });
 
-  // add_job is approval-gated, so the model calls it on one POST and the SDK
-  // executes it on the next — where stopWhen never matches (addJobSettled
-  // wants a tool CALL in the step and that step has only a result), and the
-  // model runs a whole extra generation narrating the write.
-  // Announcing in onFinish left the jobs list stale for the length of that
-  // generation; the output part is on the client the moment the tool returns.
+  // A committed write refreshes the list even if the stream disconnects.
   useEffect(() => {
     const announced = announcedJobWritesRef.current!;
     const landed = createdJobToolCallIds(chat.messages).filter(
@@ -199,9 +241,23 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     router.refresh();
   }, [chat.messages, router]);
 
-  const streamingRef = useRef(false);
-  streamingRef.current =
-    chat.status === "streaming" || chat.status === "submitted";
+  // Same for questions: a held item keeps the turn going after the save, and
+  // a Stop or disconnect then skips onFinish
+  useEffect(() => {
+    const announced = announcedQuestionWritesRef.current!;
+    const landed = questionWriteToolCallIds(chat.messages).filter((id) => !announced.has(id));
+    if (landed.length === 0) return;
+    landed.forEach((id) => announced.add(id));
+    setQuestionWrites((n) => n + 1);
+  }, [chat.messages]);
+
+  const streaming = chat.status === "streaming" || chat.status === "submitted";
+  // For the callbacks below, which must see the latest status without being
+  // recreated on every token.
+  const streamingRef = useRef(streaming);
+  useLayoutEffect(() => {
+    streamingRef.current = streaming;
+  });
 
   // Every close path funnels through here — the X button, Escape, rail
   // eviction, and the Header trigger toggling it shut. That is what
@@ -237,34 +293,30 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
       return;
     }
 
-    if (provider !== AiProvider.OLLAMA) {
+    if (!isLocalProvider(provider)) {
       setPreflight({ checked: true, ok: true, provider, model: ai.model });
       return;
     }
-    const result = await checkOllamaConnection(provider);
+    const result = await checkLocalProviderConnection(provider, ai.model);
     setPreflight({
       checked: true,
       ok: result.isConnected,
       error: result.isConnected
         ? undefined
-        : (result.error ?? "Ollama is not reachable."),
+        : (result.error ?? `${PROVIDER_REGISTRY[provider].displayName} is not reachable.`),
       provider,
       model: ai.model,
     });
   }, []);
 
-  // Collapsing the rail buys the docked panel ~140px of page width.
+  // Collapsing the rail buys the docked panel ~140px of page width. Losing
+  // the rail to another panel is a close, with the same abort.
   const open = useCallback(() => {
     collapseSidebar();
-    requestOpen(AGENT_CHAT_PANEL_ID);
+    requestOpen(AGENT_CHAT_PANEL_ID, close);
     setIsOpen(true);
     void runPreflight();
-  }, [collapseSidebar, requestOpen, runPreflight]);
-
-  // Losing the rail to another panel is a close, with the same abort.
-  useEffect(() => {
-    if (isOpen && holder !== AGENT_CHAT_PANEL_ID) close();
-  }, [holder, isOpen, close]);
+  }, [collapseSidebar, requestOpen, close, runPreflight]);
 
   // A signal, not a value: the composer's textarea is uncontrolled, so
   // remounting it on the nonce is the only thing that empties it.
@@ -274,7 +326,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   // replaces it, which is what the composer did before this moved up.
   const [queued, setQueued] = useState<QueuedMessage | undefined>();
 
-  // stop() before the delete is load-bearing: the route skips its onFinish
+  // stop() before the delete is load-bearing: the route skips its onEnd
   // write when the turn was aborted, and that is what stops a late save from
   // restoring the conversation this just deleted.
   const clear = useCallback(async () => {
@@ -286,6 +338,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     setInterruptedTurn(false);
     setComposerNonce((n) => n + 1);
     setToolStreams({});
+    setStoppedReplies(new Map());
     setQueued(undefined);
     // Clearing an idle conversation aborted nothing worth reporting.
     if (wasStreaming) toastInfo("Conversation cleared and generation stopped.");
@@ -303,7 +356,10 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   const dispatch = useCallback(
     (message: QueuedMessage) => {
       setInterruptedTurn(false);
-      return chat.sendMessage(message);
+      return chat.sendMessage({
+        ...message,
+        metadata: { pageLocation: pageLocationOf(pageContextFor(window.location.pathname)) },
+      });
     },
     [chat],
   );
@@ -354,11 +410,25 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   // instant sendAutomaticallyWhen fires the POST that executes the approved
   // tool, so releasing on that alone would race it and cut the tool off
   // mid-execution; status is what proves the connection is actually free.
-  useEffect(() => {
-    if (!queued || approvalPending || chat.status !== "ready") return;
+  // Status is still "ready" while the SDK awaits before that POST, so the
+  // auto-send predicate holds the release until the response POST goes out.
+  // Released in render; the send itself is the effect below. Wrapped so each
+  // release is a new object even if the same message is queued twice.
+  const [released, setReleased] = useState<{ message: QueuedMessage }>();
+  const awaitingAutoSend = lastAssistantMessageIsCompleteWithApprovalResponses({ messages: chat.messages });
+  if (queued && !approvalPending && !awaitingAutoSend && chat.status === "ready") {
+    setReleased({ message: queued });
     setQueued(undefined);
-    void dispatch(queued);
-  }, [queued, approvalPending, chat.status, dispatch]);
+    setInterruptedTurn(false);
+  }
+  // `chat` is a new object every render; the ref keeps a re-run from
+  // sending the same release twice.
+  const sentRef = useRef<{ message: QueuedMessage }>(undefined);
+  useEffect(() => {
+    if (!released || sentRef.current === released) return;
+    sentRef.current = released;
+    void dispatch(released.message);
+  }, [released, dispatch]);
 
   const regenerate = useCallback(() => {
     if (streamingRef.current) return;
@@ -370,13 +440,20 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
 
   const dismissInterrupted = useCallback(() => setInterruptedTurn(false), []);
 
+  // A turn in flight, or one parked on an approval. Read by every surface
+  // that starts a chat from outside the panel, so a second one cannot clear
+  // the conversation the first is still streaming into.
+  const busy = streaming || approvalPending;
+
   return {
     isOpen,
     open,
     close,
+    busy,
     messages: chat.messages,
     toolStreams,
     jobWrites,
+    questionWrites,
     status: chat.status,
     error: chat.error,
     clearError: chat.clearError,
@@ -389,6 +466,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     queued,
     clearQueued,
     interruptedTurn,
+    stoppedReplies,
     dismissInterrupted,
     clear,
     preflight,
@@ -398,7 +476,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     startResize,
     isResizing,
     isPanelExpanded,
-    togglePanelExpand,
+    togglePanelExpand: toggleExpand,
   };
 }
 

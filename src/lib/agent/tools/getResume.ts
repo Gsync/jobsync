@@ -2,7 +2,7 @@ import { tool } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_TOOL_DESCRIPTIONS } from "@/lib/agent/prompt";
 import { AgentGetResumeSchema } from "@/models/agent.schema";
-import { resolveResumeForAgent } from "@/lib/agent/resumeLookup";
+import { resolveResumeForAgent } from "@/lib/agent/steps/resumeLookup";
 import { preprocessResume } from "@/lib/ai/tools/preprocessing";
 import { log } from "@/lib/telemetry";
 import type { AgentGetResumeResult } from "@/models/agent.model";
@@ -17,7 +17,7 @@ export function buildGetResumeTool(userId: string, pageResumeId?: string) {
   return tool({
     description: AGENT_TOOL_DESCRIPTIONS.get_resume,
     inputSchema: AgentGetResumeSchema,
-    // No needsApproval: this reads the caller's own data and shows it only
+    // Not in toolApproval: this reads the caller's own data and shows it only
     // to them. The gate exists to stop writes the user has not seen.
     execute: async (raw): Promise<AgentGetResumeResult> => {
       try {

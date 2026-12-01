@@ -80,10 +80,10 @@ export default function RecentCardToggle({
   const { requestStart, confirmDialog } = useActivitySwitchConfirm();
 
   return (
-    <Card className="mb-2 @3xl/main:absolute @3xl/main:inset-0 @3xl/main:mb-0 @3xl/main:flex @3xl/main:flex-col">
+    <Card className="mb-2 @3xl/main:mb-0">
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-lg text-green-600 min-w-0 truncate">
+          <CardTitle className="text-lg text-green-700 dark:text-green-600 min-w-0 truncate">
             Recent {tabs[activeIndex]}
           </CardTitle>
           <div
@@ -109,9 +109,16 @@ export default function RecentCardToggle({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="grid auto-rows-max gap-6 px-4 @3xl/main:min-h-0 @3xl/main:flex-1 @3xl/main:overflow-y-auto">
-        {activeIndex === 0
-          ? groupJobsByDate(jobs).map(([date, dateJobs]) => (
+      <CardContent className="px-4">
+        {/* One shared grid cell keeps the card height equal on both tabs */}
+        <div className="grid">
+          <div
+            className={cn(
+              "col-start-1 row-start-1 grid auto-rows-max content-start gap-6",
+              activeIndex !== 0 && "invisible",
+            )}
+          >
+            {groupJobsByDate(jobs).map(([date, dateJobs]) => (
               <div key={date} className="grid gap-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {date}
@@ -146,8 +153,15 @@ export default function RecentCardToggle({
                   </div>
                 ))}
               </div>
-            ))
-          : groupActivitiesByDate(activities).map(([date, dateActivities]) => (
+            ))}
+          </div>
+          <div
+            className={cn(
+              "col-start-1 row-start-1 grid auto-rows-max content-start gap-6",
+              activeIndex !== 1 && "invisible",
+            )}
+          >
+            {groupActivitiesByDate(activities).map(([date, dateActivities]) => (
               <div key={date} className="grid gap-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {date}
@@ -157,7 +171,7 @@ export default function RecentCardToggle({
                     <div
                       key={activity.id}
                       data-testid="recent-activity-row"
-                      className="group relative flex items-center gap-2"
+                      className="relative flex items-center gap-2"
                     >
                       <Button
                         title="Start Activity"
@@ -165,7 +179,7 @@ export default function RecentCardToggle({
                         size="icon"
                         variant="ghost"
                         onClick={() => requestStart(() => startActivity(activity.id))}
-                        className="h-9 w-9 shrink-0 opacity-0 group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-300"
+                        className="h-9 w-9 shrink-0"
                       >
                         <span>
                           <CirclePlay className="text-green-600 h-6 w-6" />
@@ -189,6 +203,8 @@ export default function RecentCardToggle({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
       </CardContent>
       {confirmDialog}
     </Card>

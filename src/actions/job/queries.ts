@@ -1,16 +1,29 @@
 "use server";
+import { UNANALYZED_MATCH_FILTER } from "@/lib/ai/jobMatch/matchResult";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
-import { JOB_TYPES } from "@/models/job.model";
+import {
+  JOB_TYPES,
+  JobFacets,
+  JobListScope,
+  JobSortField,
+} from "@/models/job.model";
+import { normalizeJobFacets } from "@/lib/jobs/jobFacets";
+import type { SortState } from "@/models/sort.model";
+import { findManySorted, planListSort, SortFieldSpec } from "@/lib/listSort";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { requireUser } from "../shared";
+import { hideUnanalyzedScore } from "./shared";
+import { STAGE_DETAIL_INCLUDE } from "../jobStage/shared";
 
 const JOB_LIST_SELECT = {
   id: true,
+  createdAt: true,
   JobSource: true,
   JobTitle: true,
   jobType: true,
   workplaceType: true,
+  salaryRange: true,
   Company: true,
   Status: true,
   Location: true,
@@ -20,6 +33,7 @@ const JOB_LIST_SELECT = {
   Resume: true,
   CoverLetter: true,
   matchScore: true,
+  matchData: true,
   discoveryStatus: true,
   _count: { select: { Notes: true } },
 };
@@ -51,24 +65,37 @@ const JOB_DETAILS_INCLUDE = {
     },
   },
   CoverLetter: true,
-  tags: true,
+  tags: {
+    orderBy: [{ label: "asc" as const }, { id: "asc" as const }],
+  },
+  contactLinks: {
+    include: {
+      Role: true,
+      Contact: {
+        select: {
+          id: true,
+          name: true,
+          title: true,
+          email: true,
+          phone: true,
+          linkedinUrl: true,
+          lastContactedAt: true,
+          Company: { select: { id: true, label: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" as const },
+  },
+  stages: { include: STAGE_DETAIL_INCLUDE },
 };
 
-type JobsListFilters = {
-  filter?: string;
+type JobsListFilters = JobListScope & {
+  facets?: JobFacets;
   search?: string;
-  companyValue?: string;
-  appliedOnly?: boolean;
-  titleValue?: string;
-  locationValue?: string;
-  sourceValue?: string;
 };
-
-const DISCOVERY_STATUS_FILTERS = ["new", "accepted", "dismissed"] as const;
 
 const buildJobsWhereClause = (userId: string, filters: JobsListFilters) => {
   const {
-    filter,
     search,
     companyValue,
     appliedOnly,
@@ -76,37 +103,35 @@ const buildJobsWhereClause = (userId: string, filters: JobsListFilters) => {
     locationValue,
     sourceValue,
   } = filters;
-
-  const filterBy = filter
-    ? filter === Object.keys(JOB_TYPES)[1]
-      ? {
-          jobType: filter,
-        }
-      : DISCOVERY_STATUS_FILTERS.includes(filter as (typeof DISCOVERY_STATUS_FILTERS)[number])
-        ? {
-            discoveryStatus: filter,
-          }
-        : {
-            Status: {
-              value: filter,
-            },
-          }
-    : {};
-
-  const whereClause: any = {
-    userId,
-    ...filterBy,
-  };
+  const facets = normalizeJobFacets(filters.facets);
+  const and: Record<string, any>[] = [];
 
   // Dismissed discovered jobs are kept only for dedup and shouldn't
-  // clutter the tracked jobs list unless explicitly filtered for.
-  if (filter !== "dismissed") {
-    whereClause.AND = [
-      {
-        OR: [{ discoveryStatus: null }, { discoveryStatus: { not: "dismissed" } }],
-      },
-    ];
+  // clutter the tracked jobs list unless explicitly included.
+  if (!facets.includeDismissed) {
+    and.push({
+      OR: [{ discoveryStatus: null }, { discoveryStatus: { not: "dismissed" } }],
+    });
   }
+
+  // Accepted (discovered) sits in the Status list, so it ORs with statuses.
+  const statusOr: Record<string, any>[] = [];
+  if (facets.statuses.length) {
+    statusOr.push({ Status: { value: { in: facets.statuses } } });
+  }
+  if (facets.acceptedDiscovered) {
+    statusOr.push({ discoveryStatus: "accepted" });
+  }
+  if (statusOr.length) and.push({ OR: statusOr });
+
+  if (facets.jobTypes.length) {
+    and.push({ jobType: { in: facets.jobTypes } });
+  }
+  if (facets.workplaces.length) {
+    and.push({ workplaceType: { in: facets.workplaces } });
+  }
+
+  const whereClause: any = { userId, AND: and };
 
   if (companyValue) {
     whereClause.Company = { value: companyValue };
@@ -133,19 +158,19 @@ const buildJobsWhereClause = (userId: string, filters: JobsListFilters) => {
   if (search) {
     const searchConditions: Record<string, any>[] = [];
     if (!titleValue) {
-      searchConditions.push({ JobTitle: { label: { contains: search } } });
+      searchConditions.push({ JobTitle: { label: { contains: search, mode: "insensitive" } } });
     }
     if (!companyValue) {
-      searchConditions.push({ Company: { label: { contains: search } } });
+      searchConditions.push({ Company: { label: { contains: search, mode: "insensitive" } } });
     }
     if (!locationValue) {
-      searchConditions.push({ Location: { label: { contains: search } } });
+      searchConditions.push({ Location: { label: { contains: search, mode: "insensitive" } } });
     }
     if (!sourceValue) {
-      searchConditions.push({ JobSource: { label: { contains: search } } });
+      searchConditions.push({ JobSource: { label: { contains: search, mode: "insensitive" } } });
     }
     searchConditions.push(
-      { description: { contains: search } },
+      { description: { contains: search, mode: "insensitive" } },
     );
     whereClause.OR = searchConditions;
   }
@@ -153,23 +178,71 @@ const buildJobsWhereClause = (userId: string, filters: JobsListFilters) => {
   return whereClause;
 };
 
+// Text sorts use the canonical lowercase `value`, so order ignores case.
+const JOB_SORT_SPECS: Record<JobSortField, SortFieldSpec> = {
+  appliedDate: {
+    orderBy: (dir) => ({ appliedDate: dir }),
+    blanks: {
+      hasValue: { appliedDate: { not: null } },
+      noValue: { appliedDate: null },
+    },
+  },
+  title: { orderBy: (dir) => ({ JobTitle: { value: dir } }) },
+  company: { orderBy: (dir) => ({ Company: { value: dir } }) },
+  location: {
+    orderBy: (dir) => ({ Location: { value: dir } }),
+    blanks: {
+      hasValue: { locationId: { not: null } },
+      noValue: { locationId: null },
+    },
+  },
+  source: {
+    orderBy: (dir) => ({ JobSource: { value: dir } }),
+    blanks: {
+      hasValue: { jobSourceId: { not: null } },
+      noValue: { jobSourceId: null },
+    },
+  },
+  // A hidden pre-rank is not a score, so those jobs sort with the unmatched.
+  // The matchData: null branch keeps a scored row with no matchData visible.
+  matchScore: {
+    orderBy: (dir) => ({ matchScore: dir }),
+    blanks: {
+      hasValue: {
+        matchScore: { not: null },
+        OR: [
+          { matchData: null },
+          { NOT: UNANALYZED_MATCH_FILTER },
+        ],
+      },
+      noValue: {
+        OR: [
+          { matchScore: null },
+          UNANALYZED_MATCH_FILTER,
+        ],
+      },
+    },
+  },
+};
+
 export const getJobsList = async (
   page: number = 1,
   limit: number = APP_CONSTANTS.RECORDS_PER_PAGE,
-  filter?: string,
+  facets?: JobFacets,
   search?: string,
   companyValue?: string,
   appliedOnly?: boolean,
   titleValue?: string,
   locationValue?: string,
   sourceValue?: string,
+  sort?: SortState,
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
     const skip = (page - 1) * limit;
 
     const whereClause = buildJobsWhereClause(user.id, {
-      filter,
+      facets,
       search,
       companyValue,
       appliedOnly,
@@ -178,27 +251,58 @@ export const getJobsList = async (
       sourceValue,
     });
 
-    const [data, total] = await Promise.all([
-      prisma.job.findMany({
-        where: whereClause,
-        skip,
-        take: limit,
-        select: JOB_LIST_SELECT,
-        orderBy: {
-          createdAt: "desc",
-          // appliedDate: "desc",
-        },
-      }),
-      prisma.job.count({
-        where: whereClause,
-      }),
-    ]);
-    return { success: true, data, total };
+    const { data, total } = await findManySorted(
+      prisma.job,
+      { where: whereClause, skip, take: limit, select: JOB_LIST_SELECT },
+      planListSort(sort, JOB_SORT_SPECS, [{ createdAt: "desc" }]),
+    );
+    return { success: true, data: data.map(hideUnanalyzedScore), total };
   } catch (error) {
     const msg = "Failed to fetch jobs list. ";
     return handleError(error, msg);
   }
 };
+
+export const getJobFilterCounts = async (
+  facets: JobFacets,
+  search?: string,
+  scope: JobListScope = {},
+): Promise<any | undefined> => {
+  try {
+    const user = await requireUser();
+    const applied = normalizeJobFacets(facets);
+    // Status counts ignore the Status section itself, so ticking one status
+    // never zeroes the others.
+    const statusFree = { ...applied, statuses: [], acceptedDiscovered: false };
+    const where = buildJobsWhereClause(user.id, { ...scope, search, facets: applied });
+    const statusFreeWhere = buildJobsWhereClause(user.id, {
+      ...scope,
+      search,
+      facets: statusFree,
+    });
+
+    const [total, grouped, acceptedDiscovered] = await Promise.all([
+      prisma.job.count({ where }),
+      prisma.job.groupBy({
+        by: ["statusId"],
+        where: statusFreeWhere,
+        _count: { _all: true },
+      }),
+      prisma.job.count({
+        where: { AND: [statusFreeWhere, { discoveryStatus: "accepted" }] },
+      }),
+    ]);
+
+    const statusCounts = Object.fromEntries(
+      grouped.map((row) => [row.statusId, row._count._all]),
+    );
+    return { success: true, data: { total, statusCounts, acceptedDiscovered } };
+  } catch (error) {
+    const msg = "Failed to count jobs. ";
+    return handleError(error, msg);
+  }
+};
+
 
 export async function* getJobsIterator(filter?: string, pageSize = 200) {
   const user = await requireUser();
@@ -221,7 +325,7 @@ export async function* getJobsIterator(filter?: string, pageSize = 200) {
       select: JOB_EXPORT_SELECT,
       skip,
       take: pageSize,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
 
     if (!chunk.length) {

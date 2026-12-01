@@ -1,3 +1,4 @@
+import { AGENT_CHAT_RESUME_MAX_CHARS } from "@/models/agent.model";
 import {
   LayoutDashboard,
   SquareCheckBig,
@@ -8,19 +9,30 @@ import {
   Wrench,
   Zap,
   BookOpen,
+  CalendarCheck,
 } from "lucide-react";
 
 export const APP_CONSTANTS = {
   RECORDS_PER_PAGE: 25,
+  // Page size for the ATS board directory (browse + typeahead). Kept here so
+  // the pager and searchAtsCompanies can never disagree.
+  ATS_COMPANY_PAGE_SIZE: 50,
   MAX_AUTOMATIONS_PER_USER: 10,
   MAX_JOB_TAGS: 10,
+  // Due date given to a new job when none is supplied, on every creation path
+  DEFAULT_JOB_DUE_DAYS: 3,
   MIN_QUESTION_LENGTH: 5,
   MAX_QUESTION_LENGTH: 500,
   MIN_QUESTION_ANSWER_LENGTH: 10,
   MAX_QUESTION_ANSWER_LENGTH: 5000,
+  // Trigram Jaccard floor; a real rewording measured 0.28
+  QUESTION_SIMILARITY_FLOOR: 0.25,
+  QUESTION_CANDIDATE_LIMIT: 3,
+  MAX_QUESTIONS_PER_CALL: 20,
   MAX_SKILL_CATEGORIES: 8,
   MAX_SKILLS_PER_CATEGORY: 20,
   MIN_RESUME_SECTIONS_FOR_SELECTION: 2,
+  RESUME_PICKER_LIMIT: 100,
   ACTIVITY_MAX_DURATION_MINUTES: 8 * 60, // 8 Hours
   ACTIVITY_MAX_DURATION_MS: 8 * 60 * 60 * 1000, // 8 hours in milliseconds
   ACTIVITY_MIN_DURATION_MINUTES: 2, // activities shorter than this are discarded
@@ -51,8 +63,12 @@ export const APP_CONSTANTS = {
   // Paired so the rail width and its matching content offset can't drift.
   SIDEBAR_WIDTH: {
     expanded: { rail: "w-56", contentOffset: "sm:pl-56" },
-    collapsed: { rail: "w-14", contentOffset: "sm:pl-14" },
+    collapsed: { rail: "w-14", contentOffset: "sm:pl-14", px: 56 },
   },
+
+  // Cloud API-key verification timeout. Without it a black-holed TLS
+  // handshake (VPN MTU mismatch) leaves the Verify button spinning forever.
+  AI_VERIFY_TIMEOUT_MS: 10_000,
 
   // Ollama API timeouts
   AI_OLLAMA_LIST_TIMEOUT_MS: 5_000,
@@ -72,7 +88,7 @@ export const APP_CONSTANTS = {
   // Resume review generation timeout. The review is a full markdown analysis
   // (scores line plus several sections), so a local model can take minutes;
   // too low cuts the stream mid-review.
-  AI_RESUME_REVIEW_TIMEOUT_MS: 180_000,
+  AI_RESUME_REVIEW_TIMEOUT_MS: 240_000,
 
   // Job match generation timeout. Like the review, the match is a markdown
   // analysis (scores line plus several sections) over a resume and a JD, so a
@@ -108,6 +124,9 @@ export const APP_CONSTANTS = {
   ATS_LISTING_CAP: 50, // safety ceiling applied after the relevance floor
   ATS_FLOOR_MIN_TITLE_HITS: 1,
   ATS_FLOOR_MIN_KEYWORD_HITS: 1,
+  // Minimum weighted prerank score to spend an LLM call on. Measured against
+  // real runs: nothing scoring below this ever exceeded a 6% AI match.
+  ATS_MIN_PRERANK_SCORE: 0.1,
   ATS_TITLE_WEIGHT: 0.6,
   ATS_SKILL_WEIGHT: 0.4,
 
@@ -135,11 +154,14 @@ export const APP_CONSTANTS = {
   ASHBY_FETCH_CONCURRENCY: 5,
 
   // MCP server settings
-  MCP_DUPLICATE_WINDOW_DAYS: 30,
+  MCP_DUPLICATE_WINDOW_DAYS: 60,
+  MCP_FIND_JOB_MAX_MATCHES: 20,
+  MCP_LIST_JOBS_DEFAULT_LIMIT: 50,
+  MCP_LIST_JOBS_MAX_LIMIT: 100,
   MCP_TOKEN_EXPIRY_PRESETS: [30, 90, 365] as const,
   MCP_TOKEN_EXPIRY_DEFAULT_DAYS: 90,
   MCP_TOKEN_MAX_PER_USER: 10,
-  MCP_RATE_LIMIT_MAX: 60,
+  MCP_RATE_LIMIT_MAX: 100,
   MCP_RATE_LIMIT_WINDOW_MS: 60 * 60 * 1000,
   MCP_DEFAULT_JOB_TYPE: "Full-time",
   MCP_DEFAULT_STATUS: "draft",
@@ -175,12 +197,9 @@ export const APP_CONSTANTS = {
   // precisely wrong rather than approximately right.
   AGENT_CHAT_CHARS_PER_TOKEN: 4,
   // Must clear one nested generation plus the thinking steps around it: two
-  // 15-30s think steps plus a 180s review is ~242s, which the old 240s cut off
-  // after the user had watched the whole review stream in.
-  AGENT_CHAT_TIMEOUT_MS: 300_000,
-  // Deliberately not AI_OLLAMA_NUM_CTX: a chat turn carries a system prompt,
-  // tool schemas, a paste head and history. Raising the shared value would
-  // change review/match latency.
+  // 15-30s think steps plus a 240s review is ~300s, so 360s leaves a margin.
+  AGENT_CHAT_TIMEOUT_MS: 360_000,
+  // The chat loop and its nested tools share a context size to avoid reloads.
   AGENT_CHAT_NUM_CTX: 16384,
   // Below this a paste stays inline text and no chip is made, so add_job
   // never receives it as pastedText. 1500 sat above a real Indeed posting
@@ -200,7 +219,7 @@ export const APP_CONSTANTS = {
   // Ceiling on the resume text a get_resume result carries. A preprocessed
   // resume runs 3-6k chars; this is headroom, not a normal-case trim. It
   // rides in the model window on every later turn, so it is bounded.
-  AGENT_CHAT_RESUME_MAX_CHARS: 12_000,
+  AGENT_CHAT_RESUME_MAX_CHARS,
   // No fallback model constant, deliberately. An unset settings.ai.model is
   // a pre-stream 503 pointing at Settings, not a silently substituted model
   // the user never chose.
@@ -236,8 +255,8 @@ export const APP_CONSTANTS = {
   BACKUP_MAX_UNCOMPRESSED_BYTES: 100 * 1024 * 1024,
   BACKUP_MAX_ENTRIES: 5000,
   // Pre-import snapshots retained per user. The count alone does not bound
-  // disk — nothing caps one snapshot's size — and these live on the same
-  // volume as the SQLite database, so prune on total bytes as well.
+  // disk — nothing caps one snapshot's size — and these live on the /data
+  // bind mount, alongside uploaded resumes, so prune on total bytes as well.
   BACKUP_SNAPSHOT_KEEP: 5,
   BACKUP_SNAPSHOT_MAX_TOTAL_BYTES: 250 * 1024 * 1024,
 
@@ -263,6 +282,7 @@ export const APP_CONSTANTS = {
 export const SCHEDULER_CONSTANTS = {
   ENABLED: true,
   CRON_EXPRESSION: "0 * * * *", // Every hour at minute 0
+  PRUNE_CRON_EXPRESSION: "0 3 * * *", // Daily at 03:00; reads filter anyway
   STALE_RUN_TIMEOUT_MS: 15 * 60 * 1000, // 15 min; reaper cutoff for stuck runs
 } as const;
 
@@ -278,6 +298,28 @@ export const JOB_SOURCES = [
   { label: "Other", value: "other" },
 ] as const;
 
+// Seeded per user at signup and backfilled by the contacts migration. `value`
+// must equal canonicalizeEntityValue(label) or the creatable role picker will
+// mint a duplicate instead of matching the seeded row.
+export const CONTACT_ROLES = [
+  { label: "Recruiter", value: "recruiter" },
+  { label: "Hiring Manager", value: "hiring manager" },
+  { label: "Interviewer", value: "interviewer" },
+  { label: "Referrer", value: "referrer" },
+  { label: "Reference", value: "reference" },
+] as const;
+
+export const COMPANY_SIZES = [
+  "1-10",
+  "11-50",
+  "51-200",
+  "201-1000",
+  "1001-5000",
+  "5000+",
+] as const;
+
+export const COMPANY_NOTES_MAX_LENGTH = 5000;
+
 export const JOB_STATUSES = [
   { label: "New", value: "new" },
   { label: "Draft", value: "draft" },
@@ -289,7 +331,54 @@ export const JOB_STATUSES = [
   { label: "Rejected", value: "rejected" },
   { label: "Expired", value: "expired" },
   { label: "Archived", value: "archived" },
+  { label: "Withdrawn", value: "withdrawn" },
 ] as const;
+
+// Seeded per user at signup and backfilled by the stages migration. `value`
+// must equal canonicalizeEntityValue(label): the status -> stage-type reverse
+// lookup keys on the status LABEL's canonical form, not on status.value, so
+// "Offer Accepted" cannot mint a second type beside "offer-accepted".
+export const JOB_STAGES = [
+  { label: "New", value: "new", status: "new", sortOrder: 0 },
+  { label: "Draft", value: "draft", status: "draft", sortOrder: 1 },
+  { label: "Applied", value: "applied", status: "applied", sortOrder: 2 },
+  { label: "Interview", value: "interview", status: "interview", sortOrder: 3 },
+  { label: "1st Screening Interview", value: "1st screening interview", status: "interview", sortOrder: 4 },
+  { label: "2nd Technical Interview", value: "2nd technical interview", status: "interview", sortOrder: 5 },
+  { label: "Final / Onsite Interview", value: "final / onsite interview", status: "interview", sortOrder: 6 },
+  { label: "Offer", value: "offer", status: "offer", sortOrder: 7 },
+  { label: "Offer Accepted", value: "offer accepted", status: "offer-accepted", sortOrder: 8 },
+  { label: "Offer Declined", value: "offer declined", status: "offer-declined", sortOrder: 9 },
+  { label: "Rejected", value: "rejected", status: "rejected", sortOrder: 10 },
+  { label: "Expired", value: "expired", status: "expired", sortOrder: 11 },
+  { label: "Archived", value: "archived", status: "archived", sortOrder: 12 },
+  { label: "Withdrawn", value: "withdrawn", status: "withdrawn", sortOrder: 13 },
+] as const;
+
+// Statuses whose stage types render greyed at the foot of the Stage History
+// list when the job has not reached them (D6). Offer alone: it reads as what a
+// job is working toward, and rejected/withdrawn are alternative endings, not
+// next steps. Both stay one click away in Add Stage.
+export const TERMINAL_STAGE_STATUSES = ["offer"] as const;
+
+// The fixed outcome set a stage may carry (spec's JobStage.outcome).
+export const STAGE_OUTCOMES = [
+  { label: "Scheduled", value: "scheduled" },
+  { label: "Completed", value: "completed" },
+  { label: "Passed", value: "passed" },
+  { label: "Failed", value: "failed" },
+  { label: "No-show", value: "no-show" },
+  { label: "Cancelled", value: "cancelled" },
+] as const;
+
+// Statuses you can only reach by applying: setting one marks the job applied.
+export const APPLIED_STATUS_VALUES: readonly string[] = [
+  "applied",
+  "interview",
+  "offer",
+  "offer-accepted",
+  "offer-declined",
+];
 
 // Zod's z.enum needs a non-empty tuple; JOB_STATUSES is the source of truth.
 export const JOB_STATUS_VALUES = JOB_STATUSES.map((s) => s.value) as unknown as [
@@ -313,6 +402,11 @@ export const SIDEBAR_LINKS = [
     icon: BriefcaseBusiness,
     route: "/dashboard/myjobs",
     label: "Jobs",
+  },
+  {
+    icon: CalendarCheck,
+    route: "/dashboard/interviews",
+    label: "Interviews",
   },
   {
     icon: Zap,
@@ -351,3 +445,52 @@ export const SIDEBAR_LINKS = [
     devOnly: true,
   },
 ];
+
+export const NOTIFICATION_CONSTANTS = {
+  RETENTION_DAYS: 30,
+  POPOVER_LIMIT: 20,
+  PAGE_SIZE: 50,
+  PASSIVE_REFRESH_THROTTLE_MS: 5000,
+} as const;
+
+export const AI_USAGE_CONSTANTS = {
+  RETENTION_DAYS: 90,
+  RECENT_LIMIT: 50,
+  // Ollama drops the oldest context silently on overflow, so "near" is the
+  // only warning available.
+  CONTEXT_WARN_RATIO: 0.9,
+} as const;
+
+// Hard-coded until goals become a user setting
+export const DAILY_GOALS = {
+  JOBS_TARGET: 5,
+  HOURS_TARGET: 4,
+  JOBS_MIN: 1,
+  JOBS_MAX: 50,
+  HOURS_MIN: 1,
+  HOURS_MAX: 24,
+  // Months browsable before the current one
+  MONTHS_BACK: 11,
+} as const;
+
+// AI rate limiting
+export const RATE_LIMITS = {
+  /** Time window for rate limiting in milliseconds */
+  WINDOW_MS: 60 * 1000, // 1 minute
+  /** Maximum requests per user per window */
+  MAX_REQUESTS: 5,
+  /** Maximum chat requests per user per window. A conversational surface
+   *  spends several requests per exchange (each approval response is its own
+   *  POST), so it cannot share the 5/min analysis budget. */
+  CHAT_MAX_REQUESTS: 30,
+  /** Maximum entries in rate limit store before cleanup */
+  STORE_CLEANUP_THRESHOLD: 1000,
+} as const;
+
+// AI temperatures
+export const TEMPERATURES = {
+  /** Temperature for analysis agents (low for consistency) */
+  ANALYSIS: 0.1,
+  /** Temperature for feedback agents (slightly higher for creativity) */
+  FEEDBACK: 0.3,
+} as const;

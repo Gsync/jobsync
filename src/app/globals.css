@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "react-goal-calendar/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -17,6 +18,7 @@
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
+  --color-destructive-bg: hsl(var(--destructive-bg));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
@@ -66,10 +68,11 @@
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215.4 16.3% 44%;
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
+    --destructive-bg: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
@@ -80,6 +83,13 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    --code-keyword: 354 66% 48%;
+    --code-string: 212 94% 20%;
+    --code-comment: 210 7% 42%;
+    --code-number: 212 100% 39%;
+    --code-title: 261 51% 51%;
+    --code-type: 25 98% 35%;
+    --code-tag: 137 59% 30%;
   }
 
   .dark {
@@ -97,7 +107,10 @@
     --muted-foreground: 215 20.2% 65.1%;
     --accent: 217.2 32.6% 17.5%;
     --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 40.6%;
+    /* destructive text needs lightening on a near-black card (2.5:1 before) */
+    /* the fill keeps the darker red so white button text stays readable */
+    --destructive: 0 84.2% 60.2%;
+    --destructive-bg: 0 62.8% 40.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 23.5%;
     --input: 217.2 32.6% 21.5%;
@@ -107,6 +120,13 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    --code-keyword: 3 100% 72%;
+    --code-string: 208 100% 82%;
+    --code-comment: 212 9% 58%;
+    --code-number: 205 100% 74%;
+    --code-title: 267 100% 83%;
+    --code-type: 30 100% 67%;
+    --code-tag: 129 67% 74%;
   }
 }
 
@@ -128,6 +148,44 @@
   input::placeholder,
   textarea::placeholder {
     color: var(--color-gray-400);
+  }
+
+  /* Preflight zeroes block margins and Tiptap ships no content styles */
+  .tiptap > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr) {
+    @apply my-2 first:mt-0 last:mb-0;
+  }
+  .tiptap li + li {
+    @apply mt-1;
+  }
+  .tiptap pre {
+    @apply rounded-md bg-muted px-3 py-2 font-mono text-sm overflow-x-auto;
+  }
+  .tiptap pre code {
+    white-space: pre;
+  }
+
+  /* Token colours for CodeBlockLowlight; each ≥4.5:1 on bg-muted */
+  .tiptap :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta-keyword, .hljs-doctag, .hljs-deletion) {
+    color: hsl(var(--code-keyword));
+  }
+  .tiptap :is(.hljs-string, .hljs-regexp, .hljs-meta-string) {
+    color: hsl(var(--code-string));
+  }
+  .tiptap :is(.hljs-comment, .hljs-quote) {
+    color: hsl(var(--code-comment));
+    font-style: italic;
+  }
+  .tiptap :is(.hljs-number, .hljs-literal, .hljs-variable, .hljs-attr, .hljs-attribute, .hljs-symbol) {
+    color: hsl(var(--code-number));
+  }
+  .tiptap :is(.hljs-title, .hljs-section) {
+    color: hsl(var(--code-title));
+  }
+  .tiptap :is(.hljs-built_in, .hljs-type, .hljs-params) {
+    color: hsl(var(--code-type));
+  }
+  .tiptap :is(.hljs-name, .hljs-tag, .hljs-selector-class, .hljs-selector-id, .hljs-addition) {
+    color: hsl(var(--code-tag));
   }
 }
 
@@ -219,4 +277,23 @@
 }
 .rdp-dropdown_year > div {
   @apply hidden;
+}
+
+@layer components {
+  .daily-goals-calendar {
+    --gc-fg: hsl(var(--card-foreground));
+    --gc-card: hsl(var(--card));
+    --gc-muted: hsl(var(--muted));
+    --gc-muted-fg: hsl(var(--muted-foreground));
+    --gc-border: hsl(var(--border));
+    --gc-primary: hsl(var(--primary));
+    --gc-danger: hsl(var(--destructive));
+    /* Donut hues from jobsActivityChart.ts SERIES_COLORS */
+    --gc-ring-1: #2a9d90;
+    --gc-ring-2: #c97e22;
+  }
+  .dark .daily-goals-calendar {
+    --gc-ring-1: #16a89a;
+    --gc-ring-2: #c08438;
+  }
 }

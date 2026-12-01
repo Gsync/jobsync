@@ -10,18 +10,27 @@ providers:
       temperature: 0
       max_tokens: 8192
 
-  # Local Ollama via its OpenAI-compatible endpoint. reasoning_effort goes in
-  # passthrough to clear promptfoo's reasoning-model name check; disabling
-  # thinking matches the app, where ollama-ai-provider-v2 sets think:false.
-  - id: openai:chat:qwen3.5:9b
+  - id: ollama:chat:qwen3.5:9b
     label: ollama-qwen3.5-9b
     config:
-      apiBaseUrl: http://localhost:11434/v1
-      apiKey: ollama
+      temperature: 0
+      think: false
+      num_ctx: 16384
+      num_predict: 8192
+
+  # Any OpenAI-compatible local server (oMLX, LM Studio, ...). Run with
+  # --openai-compatible to use it in place of Ollama.
+  - id: openai:chat:{{ env.EVAL_OPENAI_COMPATIBLE_MODEL | default('Qwen3.5-9B-MLX-4bit') }}
+    label: openai-compatible
+    config:
+      apiBaseUrl: "{{ env.EVAL_OPENAI_COMPATIBLE_BASE_URL | default('http://localhost:8000/v1') }}"
+      apiKey: none
+      # Same as the app's openaiCompatible providerOptions for this surface
+      passthrough:
+        chat_template_kwargs:
+          enable_thinking: false
       temperature: 0
       max_tokens: 8192
-      passthrough:
-        reasoning_effort: "none"
 
 prompts:
   - file://./prompt.ts

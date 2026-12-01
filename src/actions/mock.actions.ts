@@ -1,7 +1,9 @@
 "use server";
+import { buildLlmMatchData } from "@/lib/ai/jobMatch/matchResult";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { requireUser } from "./shared";
+import { initialTimelineForNewJob } from "@/lib/jobs/timeline";
 import { generateMockActivities } from "@/lib/mock.utils";
 import {
   mockActivityTypes,
@@ -19,9 +21,14 @@ import { getRandomInt } from "@/lib/mock.utils";
 import {
   mockJobDescriptions,
   mockJobTypes,
+  mockMatchTiers,
   STATUS_WEIGHTS,
 } from "@/lib/data/mockJobsData";
 import { SALARY_RANGES } from "@/lib/data/salaryRangeData";
+import { wipe, type Tx } from "@/lib/backup/import";
+import { MODEL_SPECS } from "@/lib/backup/ordering";
+import { removeResumeFile } from "@/lib/resumeFiles";
+import { CONTACT_ROLES, JOB_SOURCES, JOB_STAGES } from "@/lib/constants";
 
 export const generateMockActivitiesAction = async (): Promise<any> => {
   try {
@@ -40,6 +47,7 @@ export const generateMockActivitiesAction = async (): Promise<any> => {
         value: {
           in: mockActivityTypes.map((t) => t.value),
         },
+        createdBy: user.id,
       },
     });
 
@@ -66,6 +74,7 @@ export const generateMockActivitiesAction = async (): Promise<any> => {
         value: {
           in: mockActivityTypes.map((t) => t.value),
         },
+        createdBy: user.id,
       },
     });
 
@@ -554,6 +563,21 @@ export const generateMockJobsAction = async (): Promise<any> => {
           ? resumes[getRandomInt(0, resumes.length - 1)]
           : null;
 
+      // ~70% of jobs carry an AI match
+      const tier =
+        Math.random() < 0.7
+          ? mockMatchTiers[getRandomInt(0, mockMatchTiers.length - 1)]
+          : null;
+      const matchScore = tier ? getRandomInt(tier.min, tier.max) : null;
+      const matchData = tier
+        ? buildLlmMatchData({
+            scores: { matchScore: matchScore!, recommendation: tier.recommendation },
+            body: tier.body,
+            matchedAt: createdAt,
+            resume: resume ?? undefined,
+          })
+        : null;
+
       return {
         userId: user.id,
         companyId: company.id,
@@ -570,14 +594,27 @@ export const generateMockJobsAction = async (): Promise<any> => {
         dueDate,
         jobSourceId: jobSource.id,
         resumeId: resume?.id ?? null,
+        matchScore,
+        matchData,
       };
     });
 
-    const created = await prisma.job.createMany({ data: jobsData });
+    // A loop rather than createMany: createMany cannot nest the first stage.
+    // Dev-only, tens of rows. The mock keeps its own applied fields.
+    let count = 0;
+    for (const data of jobsData) {
+      const { stages } = await initialTimelineForNewJob({
+        statusId: data.statusId,
+        userId: user.id,
+        occurredAt: data.createdAt,
+      });
+      await prisma.job.create({ data: { ...data, stages } });
+      count += 1;
+    }
 
     return {
       success: true,
-      message: `Generated ${created.count} mock jobs across the last 30 days.`,
+      message: `Generated ${count} mock jobs across the last 30 days.`,
     };
   } catch (error) {
     return handleError(error, "Failed to generate mock jobs");
@@ -611,7 +648,6 @@ export const clearMockJobsAction = async (): Promise<any> => {
 
     // Delete related records first (FK constraints)
     await prisma.note.deleteMany({ where: { jobId: { in: jobIds } } });
-    await prisma.interview.deleteMany({ where: { jobId: { in: jobIds } } });
 
     // Disconnect tags (M2M)
     await Promise.all(
@@ -633,5 +669,63 @@ export const clearMockJobsAction = async (): Promise<any> => {
     };
   } catch (error) {
     return handleError(error, "Failed to clear mock jobs");
+  }
+};
+
+export const clearAllDataAction = async (): Promise<any> => {
+  try {
+    const user = await requireUser();
+
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error("Clearing all data is only available in development mode");
+    }
+
+    const files = await prisma.file.findMany({
+      where: MODEL_SPECS.File.scope(user.id),
+      select: { filePath: true },
+    });
+
+    await prisma.$transaction(
+      async (tx) => {
+        await wipe(tx as unknown as Tx, user.id, ["UserSettings"]);
+
+        // The wipe removes the seeded lookups; Add Contact, Add Stage and the
+        // job source picker have nothing to resolve without them
+        await tx.jobSource.createMany({
+          data: JOB_SOURCES.map((s) => ({
+            label: s.label,
+            value: s.value,
+            createdBy: user.id,
+          })),
+        });
+        await tx.contactRole.createMany({
+          data: CONTACT_ROLES.map((r) => ({
+            label: r.label,
+            value: r.value,
+            createdBy: user.id,
+          })),
+        });
+        const statuses = await tx.jobStatus.findMany({
+          select: { id: true, value: true },
+        });
+        const statusIds = new Map(statuses.map((s) => [s.value, s.id]));
+        await tx.jobStageType.createMany({
+          data: JOB_STAGES.map((st) => ({
+            label: st.label,
+            value: st.value,
+            statusId: statusIds.get(st.status)!,
+            sortOrder: st.sortOrder,
+            createdBy: user.id,
+          })),
+        });
+      },
+      { timeout: 60_000, maxWait: 15_000 },
+    );
+
+    await Promise.all(files.map((f) => removeResumeFile(f.filePath)));
+
+    return { success: true, message: "All data cleared." };
+  } catch (error) {
+    return handleError(error, "Failed to clear all data");
   }
 };

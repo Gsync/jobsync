@@ -15,6 +15,7 @@ import {
   resolveTags,
   type ResolvedEntity,
 } from "./resolve";
+import { changeJobStatus, JobNotFoundError } from "./timeline";
 
 // Same renderer config as createJobFromNames — html:false escapes raw HTML.
 const md = new MarkdownIt({ html: false, linkify: false, breaks: true });
@@ -63,7 +64,7 @@ export async function updateJobFromNames(
   // caller learns "not found" before any entity is created as a side effect.
   const existing = await prisma.job.findFirst({
     where: { id: jobId, userId, createdVia: { not: null } },
-    select: { id: true, descriptionCompleteness: true },
+    select: { id: true, descriptionCompleteness: true, appliedDate: true },
   });
   if (!existing) {
     return {
@@ -123,8 +124,17 @@ export async function updateJobFromNames(
   if (input.dueDate !== undefined) data.dueDate = input.dueDate;
   if (input.jobUrl !== undefined) data.jobUrl = normalizeJobUrl(input.jobUrl);
   if (input.applied !== undefined) data.applied = input.applied;
-  if (input.appliedDate !== undefined) data.appliedDate = input.appliedDate;
-  if (input.applied === true && input.appliedDate === undefined) {
+  if (input.appliedDate !== undefined) {
+    data.appliedDate = input.appliedDate;
+    data.applied = true;
+  }
+  // D5: an appliedDate already on the job is never overwritten, the same rule
+  // updateJobStatus and every stage write path now follow.
+  if (
+    input.applied === true &&
+    input.appliedDate === undefined &&
+    !existing.appliedDate
+  ) {
     data.appliedDate = new Date();
   }
   if (resolvedTagsResult) {
@@ -152,12 +162,23 @@ export async function updateJobFromNames(
   }
 
   try {
-    await prisma.job.update({
-      where: { id: jobId, userId, createdVia: { not: null } },
-      data,
-    });
+    // D9: the sixth write path to Job.statusId goes through the timeline
+    if (statusId) {
+      await changeJobStatus({
+        jobId,
+        userId,
+        statusId,
+        jobFields: data,
+        requireCreatedVia: true,
+      });
+    } else {
+      await prisma.job.update({
+        where: { id: jobId, userId, createdVia: { not: null } },
+        data,
+      });
+    }
   } catch (error: any) {
-    if (error?.code === "P2025") {
+    if (error?.code === "P2025" || error instanceof JobNotFoundError) {
       return {
         updated: false,
         jobId,

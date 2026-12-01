@@ -1,27 +1,26 @@
 import fs from "fs/promises";
-import path from "path";
 import type JSZip from "jszip";
 import db from "@/lib/db";
-import { APP_CONSTANTS } from "@/lib/constants";
-import { IdMap, buildCreateData } from "./idmap";
+import { IdMap } from "./idmap";
 import { BackupError, openBackupZip, readManifest } from "./manifest";
-import {
-  checkImportedFile,
-  importedFilePath,
-  normalizeAutomation,
-  normalizeAutomationRun,
-  safeEntryName,
-} from "./normalize";
 import {
   DELETE_ORDER,
   EMPTINESS_MODELS,
   INSERT_ORDER,
-  LOOKUP_MODELS,
   MODEL_SPECS,
   type BackupModel,
 } from "./ordering";
+import { removeReplacedFiles, writeImportedFiles } from "./importFiles";
+import {
+  connectTags,
+  insertLookups,
+  insertRows,
+  reseedMissingDefaults,
+  rowsFor,
+} from "./importRows";
 import { writeSnapshot } from "./snapshot";
 import { log } from "@/lib/telemetry";
+import { sanitizeString } from "@/lib/postgresText";
 import { BackupDataSchema, type BackupData, type BackupManifest } from "./schema";
 
 export interface PreflightResult {
@@ -79,14 +78,18 @@ export interface ImportResult {
   snapshotPath: string | null;
 }
 
-type Tx = Record<string, Record<string, (a: unknown) => Promise<unknown>>>;
+export type Tx = Record<string, Record<string, (a: unknown) => Promise<unknown>>>;
 
 async function readData(zip: JSZip): Promise<BackupData> {
   const entry = zip.file("data.json");
   if (!entry) throw new BackupError("Backup is missing data.json.");
   let raw: unknown;
   try {
-    raw = JSON.parse(await entry.async("string"));
+    // A backup taken on SQLite can hold NULs, and one would fail the whole
+    // restore transaction on Postgres
+    raw = JSON.parse(await entry.async("string"), (_key, value) =>
+      typeof value === "string" ? sanitizeString(value) : value,
+    );
   } catch {
     throw new BackupError("data.json is not valid JSON.");
   }
@@ -137,29 +140,11 @@ async function resolveJobStatuses(
   return byValue;
 }
 
-// Straight inserts, no upsert. The wipe on the line above deleted every lookup
-// row this user owned, so there is nothing left to resolve against — an
-// "existing row" check here can never match. Replace-not-merge is the point:
-// post-import counts equal the manifest for every table.
-async function insertLookups(
+export async function wipe(
   tx: Tx,
-  data: BackupData,
-  idMap: IdMap,
   userId: string,
+  keep: BackupModel[] = [],
 ): Promise<void> {
-  for (const model of LOOKUP_MODELS) {
-    const spec = MODEL_SPECS[model];
-    for (const row of (data as unknown as Record<string, { id: string; value: string }[]>)[model]) {
-      const newId = idMap.mint(row.id);
-      const { id: _old, ...rest } = row;
-      await tx[spec.delegate].create({
-        data: { ...rest, id: newId, createdBy: userId },
-      });
-    }
-  }
-}
-
-async function wipe(tx: Tx, userId: string): Promise<void> {
   // Null the back-reference first: User.defaultResumeId is a foreign key into
   // a table the wipe is about to empty.
   await tx.user.update({
@@ -172,13 +157,10 @@ async function wipe(tx: Tx, userId: string): Promise<void> {
   await tx.chatConversation.deleteMany({ where: { userId } });
 
   for (const model of DELETE_ORDER) {
+    if (keep.includes(model)) continue;
     const spec = MODEL_SPECS[model];
     await tx[spec.delegate].deleteMany({ where: spec.scope(userId) });
   }
-}
-
-function rowsFor(data: BackupData, model: BackupModel): Record<string, unknown>[] {
-  return (data as unknown as Record<string, Record<string, unknown>[]>)[model];
 }
 
 export async function importBackup(
@@ -203,7 +185,7 @@ export async function importBackup(
   }
 
   const zip = await openBackupZip(bytes);
-  await readManifest(zip);
+  const manifest = await readManifest(zip);
   const data = await readData(zip);
 
   const targetCounts = await countTargetContent(userId);
@@ -235,59 +217,11 @@ export async function importBackup(
     for (const row of rowsFor(data, model)) idMap.mint(row.id as string);
   }
 
-  // Files are written before the transaction: a failed import leaves orphaned
-  // bytes (unlinked below) rather than committed rows pointing at nothing.
-  const writtenPaths: string[] = [];
-  const uploadDir = path.join(APP_CONSTANTS.UPLOADS_DIR, "files", "resumes");
-  await fs.mkdir(uploadDir, { recursive: true });
-
-  // filePath and fileType are both rebuilt here; neither is taken from the
-  // payload. A row whose bytes are absent, oversized or not really a resume
-  // keeps its row and loses its file — the same end state as an export whose
-  // bytes had already gone missing, which the schema already models.
-  const newFilePaths = new Map<string, string>();
-  const newFileTypes = new Map<string, string>();
-  const rejectedFiles: string[] = [];
-
-  for (const file of data.File) {
-    const newId = idMap.get(file.id)!;
-    const prefix = `files/${file.id}/`;
-    // A prefix scan, not `new RegExp(prefix)`: file.id comes out of the
-    // payload, and interpolating it into a pattern hands an untrusted string
-    // to the regex engine for no gain over startsWith.
-    const entry =
-      zip.file(`${prefix}${safeEntryName(file.filePath)}`) ??
-      Object.keys(zip.files)
-        .filter((name) => name.startsWith(prefix) && !zip.files[name].dir)
-        .map((name) => zip.files[name])[0] ??
-      null;
-
-    if (!entry || file.fileMissing) {
-      newFilePaths.set(file.id, importedFilePath(newId, file.filePath, "pdf"));
-      continue;
-    }
-
-    const bytes = await entry.async("nodebuffer");
-    const checked = checkImportedFile(bytes);
-    if (!checked) {
-      rejectedFiles.push(file.fileName);
-      newFilePaths.set(file.id, importedFilePath(newId, file.filePath, "pdf"));
-      continue;
-    }
-
-    const target = importedFilePath(newId, entry.name, checked.kind);
-    newFilePaths.set(file.id, target);
-    newFileTypes.set(file.id, checked.mimeType);
-    await fs.writeFile(target, bytes);
-    writtenPaths.push(target);
-  }
-
-  if (rejectedFiles.length > 0) {
-    log.warn("[Backup] Dropped file entries that are not resumes", {
-      "backup.rejected_file_count": rejectedFiles.length,
-      "backup.rejected_file_names": rejectedFiles.join(", "),
-    });
-  }
+  const { writtenPaths, newFilePaths, newFileTypes } = await writeImportedFiles(
+    zip,
+    data,
+    idMap,
+  );
 
   // Captured before the wipe so the old bytes can be unlinked after it commits.
   const oldFilePaths = (
@@ -305,58 +239,21 @@ export async function importBackup(
         const tx = transaction as unknown as Tx;
 
         await wipe(tx, userId);
-        await insertLookups(tx, data, idMap, userId);
-
-        for (const model of INSERT_ORDER) {
-          if (MODEL_SPECS[model].lookup) continue;
-          const spec = MODEL_SPECS[model];
-          const rows = rowsFor(data, model);
-          counts[model] = rows.length;
-
-          for (const row of rows) {
-            let payload = buildCreateData(model, row, idMap, userId);
-
-            if (model === "File") {
-              const { fileMissing: _marker, ...rest } = payload;
-              payload = {
-                ...rest,
-                filePath: newFilePaths.get(row.id as string)!,
-                // From the sniff, never the payload. The fallback only reaches
-                // rows whose bytes were absent or rejected, where the column
-                // describes a file that is not on disk either way.
-                fileType: newFileTypes.get(row.id as string) ?? "application/pdf",
-              };
-            }
-            if (model === "Job") {
-              const { statusValue, ...rest } = payload as { statusValue: string };
-              payload = { ...rest, statusId: statusByValue.get(statusValue)! };
-            }
-            if (model === "Automation") {
-              payload = normalizeAutomation(payload as never);
-            }
-            if (model === "AutomationRun") {
-              payload = normalizeAutomationRun(payload as never);
-            }
-
-            await tx[spec.delegate].create({ data: payload });
-          }
-        }
-
-        // Join tables last: both endpoints have to exist first.
-        for (const link of data._JobToTag) {
-          await tx.job.update({
-            where: { id: idMap.get(link.jobId)! },
-            data: { tags: { connect: { id: idMap.get(link.tagId)! } } },
-          });
-        }
-        for (const link of data._QuestionToTag) {
-          await tx.question.update({
-            where: { id: idMap.get(link.questionId)! },
-            data: { tags: { connect: { id: idMap.get(link.tagId)! } } },
-          });
-        }
-        counts._JobToTag = data._JobToTag.length;
-        counts._QuestionToTag = data._QuestionToTag.length;
+        await insertLookups(tx, data, idMap, userId, statusByValue);
+        await reseedMissingDefaults(tx, data, manifest, userId);
+        Object.assign(
+          counts,
+          await insertRows(
+            tx,
+            data,
+            idMap,
+            userId,
+            statusByValue,
+            newFilePaths,
+            newFileTypes,
+          ),
+          await connectTags(tx, data, idMap),
+        );
 
         // A back-reference from a row the import never inserts.
         const defaultResumeId = data.user.defaultResumeId
@@ -371,25 +268,11 @@ export async function importBackup(
       writtenPaths.map((p) => fs.unlink(p).catch(() => undefined)),
     );
     if (error instanceof BackupError) throw error;
-    const message = error instanceof Error ? error.message : "";
-    if (/database is locked|SQLITE_BUSY/i.test(message)) {
-      throw new BackupError("The database is busy. Please try the import again.");
-    }
     log.error("[Backup] Import transaction failed", { error: String(error) });
     throw new BackupError("Import failed and nothing was changed.");
   }
 
-  // Without this every restore-over-existing leaves the previous account's
-  // resume files in UPLOADS_DIR forever with no row pointing at them.
-  for (const filePath of oldFilePaths) {
-    if (writtenPaths.includes(filePath)) continue;
-    await fs.unlink(filePath).catch((error) => {
-      log.warn("[Backup] Could not remove replaced file", {
-        "file.path": filePath,
-        error: String(error),
-      });
-    });
-  }
+  await removeReplacedFiles(oldFilePaths, writtenPaths);
 
   // Nothing else would: syncSchedulerState runs at boot and in the automation
   // actions, and an import goes through neither. Imported dynamically so

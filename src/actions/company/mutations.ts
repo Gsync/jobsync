@@ -2,6 +2,7 @@
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
+import { COMPANY_NOTES_MAX_LENGTH, COMPANY_SIZES } from "@/lib/constants";
 import { AddCompanyFormSchema } from "@/models/addCompanyForm.schema";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -21,13 +22,51 @@ const isValidImageUrl = (url: string): boolean => {
   }
 };
 
+// Absolute http(s) only — an employer URL is never a bundled asset path.
+const isValidHttpUrl = (url: string): boolean => {
+  if (!url) return true;
+  try {
+    const urlObj = new URL(url);
+    return ["http:", "https:"].includes(urlObj.protocol);
+  } catch {
+    return false;
+  }
+};
+
+const assertLinkedinSizeNotes = (
+  linkedinUrl?: string,
+  size?: string,
+  notes?: string,
+) => {
+  if (linkedinUrl && !isValidHttpUrl(linkedinUrl)) {
+    throw new Error("LinkedIn page must be a full http or https URL.");
+  }
+  if (size && !(COMPANY_SIZES as readonly string[]).includes(size)) {
+    throw new Error("Invalid company size.");
+  }
+  if (notes && notes.length > COMPANY_NOTES_MAX_LENGTH) {
+    throw new Error(
+      `Notes must be ${COMPANY_NOTES_MAX_LENGTH} characters or fewer.`,
+    );
+  }
+};
+
 export const addCompany = async (
   data: z.infer<typeof AddCompanyFormSchema>,
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
 
-    const { company, logoUrl } = data;
+    const {
+      company,
+      logoUrl,
+      websiteUrl,
+      careersUrl,
+      industry,
+      linkedinUrl,
+      size,
+      notes,
+    } = data;
 
     // Validate image URL
     if (logoUrl && !isValidImageUrl(logoUrl)) {
@@ -35,6 +74,14 @@ export const addCompany = async (
         "Invalid logo URL. Only http and https protocols are allowed.",
       );
     }
+
+    if (websiteUrl && !isValidHttpUrl(websiteUrl)) {
+      throw new Error("Website must be a full http or https URL.");
+    }
+    if (careersUrl && !isValidHttpUrl(careersUrl)) {
+      throw new Error("Careers page must be a full http or https URL.");
+    }
+    assertLinkedinSizeNotes(linkedinUrl, size, notes);
 
     const value = canonicalizeEntityValue(company.trim(), { stripLegalSuffix: true });
 
@@ -55,6 +102,12 @@ export const addCompany = async (
         value,
         label: company,
         logoUrl,
+        websiteUrl,
+        careersUrl,
+        industry,
+        linkedinUrl,
+        size,
+        notes,
       },
     });
     revalidatePath("/dashboard/myjobs", "page");
@@ -71,7 +124,18 @@ export const updateCompany = async (
   try {
     const user = await requireUser();
 
-    const { id, company, logoUrl, createdBy } = data;
+    const {
+      id,
+      company,
+      logoUrl,
+      createdBy,
+      websiteUrl,
+      careersUrl,
+      industry,
+      linkedinUrl,
+      size,
+      notes,
+    } = data;
 
     if (!id) {
       throw new Error("Company id is required");
@@ -83,6 +147,14 @@ export const updateCompany = async (
         "Invalid logo URL. Only http and https protocols are allowed.",
       );
     }
+
+    if (websiteUrl && !isValidHttpUrl(websiteUrl)) {
+      throw new Error("Website must be a full http or https URL.");
+    }
+    if (careersUrl && !isValidHttpUrl(careersUrl)) {
+      throw new Error("Careers page must be a full http or https URL.");
+    }
+    assertLinkedinSizeNotes(linkedinUrl, size, notes);
 
     const existingCompany = await prisma.company.findFirst({
       where: {
@@ -126,6 +198,12 @@ export const updateCompany = async (
         value,
         label: company,
         logoUrl,
+        websiteUrl,
+        careersUrl,
+        industry,
+        linkedinUrl,
+        size,
+        notes,
       },
     });
 
@@ -142,9 +220,11 @@ export const deleteCompanyById = async (
   try {
     const user = await requireUser();
 
+    // WorkExperience has no userId, so ownership runs through the resume chain
     const experiences = await prisma.workExperience.count({
       where: {
         companyId,
+        ResumeSection: { Resume: { profile: { userId: user.id } } },
       },
     });
     if (experiences > 0) {
@@ -162,6 +242,21 @@ export const deleteCompanyById = async (
     if (jobs > 0) {
       throw new Error(
         `Company cannot be deleted due to ${jobs} number of associated jobs! `,
+      );
+    }
+
+    // Contact.companyId and .workedAtCompanyId are optional relations, whose
+    // Prisma default is SetNull — deleting would silently blank the employer
+    // rather than fail. This guard is the only thing stopping it.
+    const contacts = await prisma.contact.count({
+      where: {
+        createdBy: user.id,
+        OR: [{ companyId }, { workedAtCompanyId: companyId }],
+      },
+    });
+    if (contacts > 0) {
+      throw new Error(
+        `Company cannot be deleted due to ${contacts} associated contact${contacts === 1 ? "" : "s"}! `,
       );
     }
 

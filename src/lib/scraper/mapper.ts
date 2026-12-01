@@ -1,12 +1,16 @@
 import type { ScrapedJobData, DiscoveryStatus } from "@/models/automation.model";
+import { addDays } from "date-fns";
 import db from "@/lib/db";
+import { APP_CONSTANTS } from "@/lib/constants";
 import { capitalize } from "@/lib/utils";
+import { sanitizeString } from "@/lib/postgresText";
 import {
   resolveCompany,
   resolveJobTitle,
   resolveLocation,
   resolveJobSource,
 } from "@/lib/jobs/resolve";
+import { matchSkillTags, type SkillTerm } from "./automation-run/skillTags";
 
 // Maps source employment-type strings ("FULLTIME"/"CONTRACTOR", Greenhouse's
 // absence of the field, etc.) to JOB_TYPES enum keys. Defaults to full-time
@@ -37,6 +41,7 @@ interface MapperInput {
   automationId: string;
   matchScore: number;
   matchData: string;
+  skillTerms: SkillTerm[];
 }
 
 interface MapperOutput {
@@ -53,16 +58,19 @@ interface MapperOutput {
   companyId: string;
   jobSourceId: string;
   locationId: string | null;
+  dueDate: Date;
   matchScore: number;
   matchData: string;
   discoveryStatus: DiscoveryStatus;
   discoveredAt: Date;
+  tags?: { connect: Array<{ id: string }> };
 }
 
 export async function mapScrapedJobToJobRecord(
   input: MapperInput
 ): Promise<MapperOutput> {
-  const { scrapedJob, userId, automationId, matchScore, matchData } = input;
+  const { scrapedJob, userId, automationId, matchScore, matchData, skillTerms } =
+    input;
 
   // Shares the same resolve-or-create helpers (and canonical match key) as the
   // add_job path, so a company/title discovered here resolves to the same
@@ -79,11 +87,19 @@ export async function mapScrapedJobToJobRecord(
   ]);
   const statusId = await getDefaultJobStatus();
 
+  // Connects tags that already exist (every resume skill is a Tag row) — an
+  // unattended run must never create one, or it pollutes the shared picker.
+  const tagIds = matchSkillTags(
+    scrapedJob.title,
+    scrapedJob.description,
+    skillTerms,
+  );
+
   return {
     userId,
     automationId,
     jobUrl: scrapedJob.sourceUrl,
-    description: scrapedJob.description,
+    description: sanitizeString(scrapedJob.description),
     jobType: normalizeJobType(scrapedJob.employmentType),
     workplaceType:
       scrapedJob.workplaceType ?? normalizeWorkplaceType(scrapedJob.isRemote),
@@ -94,10 +110,14 @@ export async function mapScrapedJobToJobRecord(
     companyId: company.id,
     jobSourceId: source.id,
     locationId: location?.id ?? null,
+    dueDate: addDays(new Date(), APP_CONSTANTS.DEFAULT_JOB_DUE_DAYS),
     matchScore,
     matchData,
     discoveryStatus: "new",
     discoveredAt: new Date(),
+    ...(tagIds.length > 0
+      ? { tags: { connect: tagIds.map((id) => ({ id })) } }
+      : {}),
   };
 }
 

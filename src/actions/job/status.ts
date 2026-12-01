@@ -4,26 +4,7 @@ import { handleError } from "@/lib/utils";
 import { JobStatus } from "@/models/job.model";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "../shared";
-
-function getStatusUpdateData(status: JobStatus) {
-  switch (status.value) {
-    case "applied":
-      return {
-        statusId: status.id,
-        applied: true,
-        appliedDate: new Date(),
-      };
-    case "interview":
-      return {
-        statusId: status.id,
-        applied: true,
-      };
-    default:
-      return {
-        statusId: status.id,
-      };
-  }
-}
+import { changeJobStatus, JobNotFoundError } from "@/lib/jobs/timeline";
 
 export const updateJobStatus = async (
   jobId: string,
@@ -31,10 +12,13 @@ export const updateJobStatus = async (
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
-    const job = await prisma.job.update({
-      where: { id: jobId, userId: user.id },
-      data: getStatusUpdateData(status),
+
+    const job = await changeJobStatus({
+      jobId,
+      userId: user.id,
+      statusId: status.id,
     });
+
     revalidatePath("/dashboard");
     return { job, success: true };
   } catch (error) {
@@ -50,13 +34,18 @@ export const bulkUpdateJobs = async (
   try {
     const user = await requireUser();
     if (option.kind === "jobStatus") {
-      const data = getStatusUpdateData(option.status);
-      const res = await prisma.job.updateMany({
-        where: { id: { in: jobIds }, userId: user.id },
-        data,
-      });
+      // One timeline stage per job, same path as a single status change
+      let updated = 0;
+      for (const jobId of jobIds) {
+        try {
+          await changeJobStatus({ jobId, userId: user.id, statusId: option.status.id });
+          updated++;
+        } catch (e) {
+          if (!(e instanceof JobNotFoundError)) throw e;
+        }
+      }
       revalidatePath("/dashboard");
-      return { success: true, updated: res.count };
+      return { success: true, updated };
     }
     const res = await prisma.job.updateMany({
       where: { id: { in: jobIds }, userId: user.id, automationId: { not: null } },

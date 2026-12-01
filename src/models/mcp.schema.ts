@@ -45,10 +45,10 @@ export const McpAddJobInputShape = {
     .describe(
       `Application status. One of: ${JOB_STATUS_VALUES.join(", ")}. Defaults to '${APP_CONSTANTS.MCP_DEFAULT_STATUS}'.`,
     ),
-  dueDate: z.string().datetime({ offset: true }).optional().describe("Application deadline as an ISO-8601 datetime string"),
+  dueDate: z.iso.datetime({ offset: true }).optional().describe("Application deadline as an ISO-8601 datetime string. Defaults to 3 days from now if omitted."),
   applied: z.boolean().optional().describe("Set true if you have already submitted the application"),
-  appliedDate: z.string().datetime({ offset: true }).optional().describe("Date the application was submitted as an ISO-8601 datetime string"),
-  jobUrl: z.string().url().optional().describe("Direct URL to the job posting"),
+  appliedDate: z.iso.datetime({ offset: true }).optional().describe("Date the application was submitted as an ISO-8601 datetime string"),
+  jobUrl: z.url().optional().describe("Direct URL to the job posting"),
   salaryRange: z.string().optional().describe("Salary range as a free-form string, e.g. '$120k–$150k' or '100,000 CAD'"),
   tags: z.array(z.string()).optional().describe("Skills required for the job (max 10 applied, extras are dropped). Tags are created if they don't exist. e.g. ['React', 'TypeScript', 'Node.js']"),
   allowDuplicate: z
@@ -61,30 +61,34 @@ export const McpAddJobInputShape = {
     .boolean()
     .optional()
     .describe(
-      "If this posting is already saved, update it with the fields supplied here instead of reporting a duplicate. A posting counts as already saved when it matches on URL, or on company+title within the dedupe window — so this works for postings with no URL at all. Set this on every re-run of a saved or scheduled search, whether or not you have a URL.",
+      "If this posting is already saved, update it with the fields supplied here instead of reporting a duplicate. The saved job keeps its current status — status is ignored on this path; change it with update_job. A posting counts as already saved when it matches on URL, or on company+title within the dedupe window — so this works for postings with no URL at all. Set this on every re-run of a saved or scheduled search, whether or not you have a URL.",
     ),
 };
 
 // Full schema with transforms for parsing raw MCP input in the handler
 export const McpAddJobSchema = z.object({
   ...McpAddJobInputShape,
-  dueDate: z.string().datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
-  appliedDate: z.string().datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
+  dueDate: z.iso.datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
+  appliedDate: z.iso.datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
 });
 
 export type McpAddJobInput = z.infer<typeof McpAddJobSchema>;
 
-// Raw input shape for MCP tool registration (no transforms — SDK uses this for JSON schema)
+// No min/max: saveQuestions checks limits per item, not per call
 export const McpAddQuestionInputShape = {
   question: z.string()
-    .min(APP_CONSTANTS.MIN_QUESTION_LENGTH, `question must be at least ${APP_CONSTANTS.MIN_QUESTION_LENGTH} characters`)
-    .max(APP_CONSTANTS.MAX_QUESTION_LENGTH, `question cannot exceed ${APP_CONSTANTS.MAX_QUESTION_LENGTH} characters`),
-  answer: z.string()
-    .min(APP_CONSTANTS.MIN_QUESTION_ANSWER_LENGTH, `answer must be at least ${APP_CONSTANTS.MIN_QUESTION_ANSWER_LENGTH} characters`)
-    .max(APP_CONSTANTS.MAX_QUESTION_ANSWER_LENGTH, `answer cannot exceed ${APP_CONSTANTS.MAX_QUESTION_ANSWER_LENGTH} characters`)
-    .describe("Markdown-formatted answer/notes (required). Plain text also works."),
+    .describe(`The interview question as asked, ${APP_CONSTANTS.MIN_QUESTION_LENGTH}–${APP_CONSTANTS.MAX_QUESTION_LENGTH} characters.`),
+  answer: z.string().optional()
+    .describe(`The user's answer or notes in markdown, ${APP_CONSTANTS.MIN_QUESTION_ANSWER_LENGTH}–${APP_CONSTANTS.MAX_QUESTION_ANSWER_LENGTH} characters; put any code in a fenced block with its language. Omit it when the user gave none.`),
   tags: z.array(z.string()).optional()
-    .describe("Skill/topic tags (max 10 applied, extras dropped). Created if they don't exist."),
+    .describe("1–5 skills or topics the question tests, e.g. [\"Postgres\", \"Database design\"] for \"Why Postgres over Mongo?\"."),
+  notSameAs: z.array(z.string()).optional()
+    .describe("Only after a result listed similar saved questions: the ids of the candidates that are not the same question."),
+  mergeInto: z.object({
+    questionId: z.string(),
+    mode: z.enum(["append", "replace"]),
+  }).optional()
+    .describe("Only after a result named a matching saved question: that question's id, with mode \"append\" to add the answer below the saved one or \"replace\" to overwrite it."),
 };
 
 export const McpAddQuestionSchema = z.object(McpAddQuestionInputShape);
@@ -134,18 +138,41 @@ export type McpSaveResumeReviewInput = z.infer<
   typeof McpSaveResumeReviewSchema
 >;
 
-// find_job — URL is the only lookup key; it's the one identifier an agent
-// reliably has from a job board, and it's what add_job dedupes on.
+// find_job — by URL (what add_job dedupes on) and/or by company, title and
+// location, which catch postings whose board URL changes between searches.
 export const McpFindJobInputShape = {
   jobUrl: z
-    .string()
     .url()
+    .optional()
     .describe(
       "Direct URL to the job posting. Matched against saved jobs using the same canonical key as add_job's duplicate detection, so tracking parameters and host casing don't matter.",
     ),
+  company: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Company name. Matched case-insensitively, ignoring legal suffixes like Inc or Ltd. Combine with jobTitle to find a posting whose URL has changed.",
+    ),
+  jobTitle: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Job title, matched case-insensitively."),
+  location: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Narrows a company/jobTitle lookup. Jobs saved without a location still match.",
+    ),
 };
 
-export const McpFindJobSchema = z.object(McpFindJobInputShape);
+export const McpFindJobSchema = z
+  .object(McpFindJobInputShape)
+  .refine((v) => v.jobUrl || v.company || v.jobTitle, {
+    message: "Provide at least one of jobUrl, company or jobTitle.",
+  });
 export type McpFindJobInput = z.infer<typeof McpFindJobSchema>;
 
 // update_job — every field except jobId is optional; only supplied fields
@@ -180,10 +207,10 @@ export const McpUpdateJobInputShape = {
     )
     .optional()
     .describe(`Application status. One of: ${JOB_STATUS_VALUES.join(", ")}.`),
-  dueDate: z.string().datetime({ offset: true }).optional(),
+  dueDate: z.iso.datetime({ offset: true }).optional(),
   applied: z.boolean().optional(),
-  appliedDate: z.string().datetime({ offset: true }).optional(),
-  jobUrl: z.string().url().optional(),
+  appliedDate: z.iso.datetime({ offset: true }).optional(),
+  jobUrl: z.url().optional(),
   salaryRange: z.string().optional(),
   tags: z
     .array(z.string())
@@ -195,8 +222,8 @@ export const McpUpdateJobInputShape = {
 
 export const McpUpdateJobSchema = z.object({
   ...McpUpdateJobInputShape,
-  dueDate: z.string().datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
-  appliedDate: z.string().datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
+  dueDate: z.iso.datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
+  appliedDate: z.iso.datetime({ offset: true }).optional().transform((v) => (v ? new Date(v) : undefined)),
 });
 
 export type McpUpdateJobInput = z.infer<typeof McpUpdateJobSchema>;
@@ -218,6 +245,19 @@ export const McpAddJobsBatchSchema = z.object({
 });
 export type McpAddJobsBatchInput = z.infer<typeof McpAddJobsBatchSchema>;
 
+export const McpAddQuestionsBatchInputShape = {
+  questions: z
+    .array(z.object(McpAddQuestionInputShape))
+    .min(1)
+    .max(APP_CONSTANTS.MAX_QUESTIONS_PER_CALL)
+    .describe(
+      `Up to ${APP_CONSTANTS.MAX_QUESTIONS_PER_CALL} questions, each with the same fields as add_question. Each question consumes one unit of the MCP rate-limit budget.`,
+    ),
+};
+
+export const McpAddQuestionsBatchSchema = z.object(McpAddQuestionsBatchInputShape);
+export type McpAddQuestionsBatchInput = z.infer<typeof McpAddQuestionsBatchSchema>;
+
 export const McpSaveMatchResultsBatchInputShape = {
   results: z
     .array(z.object(McpSaveMatchResultInputShape))
@@ -237,3 +277,55 @@ export const McpSaveMatchResultsBatchSchema = z.object({
 export type McpSaveMatchResultsBatchInput = z.infer<
   typeof McpSaveMatchResultsBatchSchema
 >;
+
+// list_jobs — read-only, paged; lets an agent load what is already saved once
+// per run instead of probing posting by posting.
+export const McpListJobsInputShape = {
+  company: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Only jobs at this company (case-insensitive, legal suffixes ignored)."),
+  status: z
+    .preprocess(
+      (v) => (typeof v === "string" ? v.toLowerCase() : v),
+      z.enum(JOB_STATUS_VALUES),
+    )
+    .optional()
+    .describe(`Only jobs with this status. One of: ${JOB_STATUS_VALUES.join(", ")}.`),
+  source: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Only jobs from this source, e.g. 'Indeed'."),
+  createdAfter: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs saved at or after this ISO 8601 date-time."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(APP_CONSTANTS.MCP_LIST_JOBS_MAX_LIMIT)
+    .optional()
+    .describe(
+      `Rows per page, default ${APP_CONSTANTS.MCP_LIST_JOBS_DEFAULT_LIMIT}, max ${APP_CONSTANTS.MCP_LIST_JOBS_MAX_LIMIT}.`,
+    ),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("Rows to skip; pass the nextOffset from the previous page."),
+};
+
+export const McpListJobsSchema = z.object(McpListJobsInputShape);
+export type McpListJobsInput = z.infer<typeof McpListJobsSchema>;
+
+// Every MCP tool handler returns this. structuredContent carries the
+// machine-readable fields (duplicate flags, ids) alongside the prose.
+// A type, not an interface: the SDK's result type has an index signature.
+export type McpToolResult = {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent?: Record<string, unknown>;
+};

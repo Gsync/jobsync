@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PowerIcon, Settings, Info, ArrowUpCircle } from "lucide-react";
+import {
+  PowerIcon,
+  Settings,
+  Info,
+  ArrowUpCircle,
+  ExternalLink,
+  Bell,
+  BarChart3,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -15,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import UserAvatar from "./UserAvatar";
 import { SupportDialog } from "./SupportDialog";
 import { useAppVersion } from "@/hooks/useAppVersion";
+import { useNotifications } from "@/context/NotificationContext";
 import { cn } from "@/lib/utils";
 
 interface ProfileDropdownProps {
@@ -30,6 +39,7 @@ export function ProfileDropdown({
 }: ProfileDropdownProps) {
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
   const version = useAppVersion();
+  const { summary } = useNotifications();
   const label = user?.email ?? "My Account";
 
   return (
@@ -40,19 +50,34 @@ export function ProfileDropdown({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="User menu"
                 className="navlink h-10 w-full text-muted-foreground hover:text-foreground"
               >
+                <span className="sr-only">User menu, </span>
                 <span className="relative flex h-full w-14 shrink-0 items-center justify-center">
                   <UserAvatar user={user} />
-                  {version?.updateAvailable && (
+                  {summary.unread > 0 ? (
                     <>
                       <span
                         aria-hidden
-                        className="absolute right-3 top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
+                        data-testid="avatar-dot"
+                        className={cn(
+                          "absolute right-3 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background",
+                          summary.unreadErrors > 0 ? "bg-destructive" : "bg-primary"
+                        )}
                       />
-                      <span className="sr-only">Update available</span>
+                      <span className="sr-only">Unread notifications</span>
                     </>
+                  ) : (
+                    version?.updateAvailable && (
+                      <>
+                        <span
+                          aria-hidden
+                          data-testid="avatar-dot"
+                          className="absolute right-3 top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
+                        />
+                        <span className="sr-only">Update available</span>
+                      </>
+                    )
                   )}
                 </span>
                 <span
@@ -77,12 +102,45 @@ export function ProfileDropdown({
               Settings
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/notifications" className="cursor-pointer">
+              <Bell className="w-5 mr-2" />
+              <span className="flex-1">Notifications</span>
+              {summary.unread > 0 && (
+                <span
+                  className={cn(
+                    "ml-2 rounded-full px-1.5 text-[11px] font-semibold text-white",
+                    summary.unreadErrors > 0 ? "bg-destructive" : "bg-primary"
+                  )}
+                >
+                  {summary.unread}
+                </span>
+              )}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/ai-usage" className="cursor-pointer">
+              <BarChart3 className="w-5 mr-2" />
+              AI Usage
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => setSupportDialogOpen(true)}
             className="cursor-pointer"
           >
             <Info className="w-5 mr-2" />
             Support
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <a
+              href="https://github.com/Gsync/jobsync/wiki"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cursor-pointer"
+            >
+              <ExternalLink className="w-5 mr-2" />
+              Wiki
+            </a>
           </DropdownMenuItem>
           {version?.updateAvailable && (
             <DropdownMenuItem

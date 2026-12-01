@@ -24,7 +24,7 @@ import { Label } from "../ui/label";
 import { Button } from "../ui/button";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { XCircle, Loader2, RefreshCw } from "lucide-react";
-import { checkOllamaConnection } from "@/utils/ai.utils";
+import { checkLocalProviderConnection } from "@/utils/ai.utils";
 import { getUserSettings, updateAiSettings } from "@/actions/userSettings.actions";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
 
@@ -86,36 +86,44 @@ function AiSettings() {
     }
   };
 
+  // The synchronous half of a provider switch: what shows before any reply.
+  const startProvider = (provider: AiProvider) => {
+    const entry = PROVIDER_REGISTRY[provider];
+    if (!entry) return;
+
+    if (!entry.modelsEndpoint) {
+      const fallbackModels = getFallbackModels(provider);
+      setFetchedModels(fallbackModels);
+      setSelectedModel((prev) =>
+        prev.model && !fallbackModels.includes(prev.model)
+          ? { ...prev, model: undefined }
+          : prev,
+      );
+      return;
+    }
+
+    setIsLoadingModels(true);
+    setFetchError("");
+    setConnectionError("");
+  };
+
+  // The asynchronous half; returns a cancel for the effect cleanup.
   const fetchModelsForProvider = useCallback(
     (provider: AiProvider) => {
       const entry = PROVIDER_REGISTRY[provider];
-      if (!entry) return () => {};
-
-      if (!entry.modelsEndpoint) {
-        const fallbackModels = getFallbackModels(provider);
-        setFetchedModels(fallbackModels);
-        setSelectedModel((prev) =>
-          prev.model && !fallbackModels.includes(prev.model)
-            ? { ...prev, model: undefined }
-            : prev,
-        );
-        return () => {};
-      }
+      if (!entry?.modelsEndpoint) return () => {};
 
       const fallback = getFallbackModels(provider);
       let cancelled = false;
-      setIsLoadingModels(true);
-      setFetchError("");
-      setConnectionError("");
 
       (async () => {
         try {
           if (entry.category === "local") {
-            const connResult = await checkOllamaConnection(provider);
+            const connResult = await checkLocalProviderConnection(provider);
             if (!connResult.isConnected) {
               if (!cancelled) {
                 setFetchedModels(fallback);
-                setConnectionError(connResult.error || "Ollama is not reachable.");
+                setConnectionError(connResult.error || `${entry.displayName} is not reachable.`);
               }
               return;
             }
@@ -164,12 +172,20 @@ function AiSettings() {
     [],
   );
 
+  const activeProvider = isInitialized ? selectedModel.provider : null;
+  const [prevActiveProvider, setPrevActiveProvider] = useState(activeProvider);
+  if (activeProvider !== prevActiveProvider) {
+    setPrevActiveProvider(activeProvider);
+    if (activeProvider) startProvider(activeProvider);
+  }
+
   useEffect(() => {
-    if (!isInitialized) return;
-    return fetchModelsForProvider(selectedModel.provider);
-  }, [selectedModel.provider, isInitialized, fetchModelsForProvider]);
+    if (!activeProvider) return;
+    return fetchModelsForProvider(activeProvider);
+  }, [activeProvider, fetchModelsForProvider]);
 
   const retryConnection = () => {
+    startProvider(selectedModel.provider);
     fetchModelsForProvider(selectedModel.provider);
   };
 
@@ -197,6 +213,14 @@ function AiSettings() {
       setIsSaving(false);
     }
   };
+
+  // Radix reads an undefined value as uncontrolled and falls back to its own
+  // internal state, which still holds the previous provider's pick; a value
+  // matching no item renders neither item text nor placeholder.
+  const modelValue =
+    selectedModel.model && fetchedModels.includes(selectedModel.model)
+      ? selectedModel.model
+      : "";
 
   if (isLoadingSettings) {
     return (
@@ -258,7 +282,7 @@ function AiSettings() {
         </Label>
         <div className="flex flex-wrap items-start gap-2">
           <Select
-            value={isLoadingModels ? undefined : selectedModel.model}
+            value={isLoadingModels ? "" : modelValue}
             onValueChange={setSelectedProviderModel}
             disabled={isLoadingModels}
           >
@@ -267,9 +291,18 @@ function AiSettings() {
               aria-label="Select Model"
               className="w-[180px]"
             >
+              {/* a flex row here must nest inside SelectValue's span, which the
+                  trigger's [&>span]:line-clamp-1 outranks */}
               <SelectValue
                 placeholder={
-                  isLoadingModels ? "Loading models..." : "Select AI Model"
+                  isLoadingModels ? (
+                    <span className="flex items-center gap-2 whitespace-nowrap">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Loading models...
+                    </span>
+                  ) : (
+                    "Select Model"
+                  )
                 }
               />
             </SelectTrigger>

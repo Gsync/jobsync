@@ -1,4 +1,5 @@
 import prisma from "@/lib/db";
+import { initialTimelineForNewJob } from "@/lib/jobs/timeline";
 
 export async function createJobRecord(fields: {
   jobTitleId: string;
@@ -22,11 +23,22 @@ export async function createJobRecord(fields: {
   descriptionCompleteness?: string | null;
 }) {
   const { tagIds = [], ...rest } = fields;
-  return prisma.job.create({
+  const createdAt = new Date();
+  // Resolved before the create: the nested stage write is one implicit
+  // transaction, and the resolver writes through the base client (D4).
+  const { stages, jobFields } = await initialTimelineForNewJob({
+    statusId: fields.statusId,
+    userId: fields.userId,
+    occurredAt: createdAt,
+    appliedDate: fields.appliedDate,
+  });
+  return await prisma.job.create({
     data: {
       ...rest,
-      createdAt: new Date(),
+      ...jobFields,
+      createdAt,
       ...(tagIds.length > 0 ? { tags: { connect: tagIds.map((id) => ({ id })) } } : {}),
+      stages,
     },
   });
 }

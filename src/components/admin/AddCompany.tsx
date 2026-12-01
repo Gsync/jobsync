@@ -23,6 +23,9 @@ import {
   FormMessage,
 } from "../ui/form";
 import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
+import SelectFormCtrl from "../Select";
+import { COMPANY_SIZES } from "@/lib/constants";
 import { toastActionResult } from "@/lib/toast";
 import { addCompany, updateCompany } from "@/actions/company.actions";
 import { Company } from "@/models/job.model";
@@ -33,6 +36,7 @@ type AddCompanyProps = {
   resetEditCompany: () => void;
   dialogOpen: boolean;
   setDialogOpen: (e: boolean) => void;
+  hideTrigger?: boolean;
 };
 
 function AddCompany({
@@ -41,6 +45,7 @@ function AddCompany({
   resetEditCompany,
   dialogOpen,
   setDialogOpen,
+  hideTrigger,
 }: AddCompanyProps) {
   const [isPending, startTransition] = useTransition();
 
@@ -51,6 +56,12 @@ function AddCompany({
     defaultValues: {
       company: "",
       logoUrl: "",
+      websiteUrl: "",
+      careersUrl: "",
+      industry: "",
+      linkedinUrl: "",
+      size: "",
+      notes: "",
       id: undefined,
       createdBy: undefined,
     },
@@ -66,6 +77,14 @@ function AddCompany({
           company: editCompany?.label ?? "",
           createdBy: editCompany?.createdBy,
           logoUrl: editCompany?.logoUrl ?? "",
+          websiteUrl: editCompany?.websiteUrl ?? "",
+          careersUrl: editCompany?.careersUrl ?? "",
+          industry: editCompany?.industry ?? "",
+          linkedinUrl: editCompany?.linkedinUrl ?? "",
+          size: (editCompany?.size ?? "") as z.infer<
+            typeof AddCompanyFormSchema
+          >["size"],
+          notes: editCompany?.notes ?? "",
         },
         { keepDefaultValues: true },
       );
@@ -100,18 +119,20 @@ function AddCompany({
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-8 gap-1"
-        onClick={addCompanyForm}
-        data-testid="add-company-btn"
-      >
-        <PlusCircle className="h-3.5 w-3.5" />
-        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-          New Company
-        </span>
-      </Button>
+      {!hideTrigger && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1"
+          onClick={addCompanyForm}
+          data-testid="add-company-btn"
+        >
+          <PlusCircle className="h-3.5 w-3.5" />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+            New Company
+          </span>
+        </Button>
+      )}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="lg:max-h-screen overflow-y-scroll">
           <DialogHeader>
@@ -161,6 +182,112 @@ function AddCompany({
                   )}
                 />
               </div>
+              {/* COMPANY WEBSITE */}
+              <FormField
+                control={form.control}
+                name="websiteUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Website</FormLabel>
+                    <FormControl>
+                      <Input placeholder="https://example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* CAREERS PAGE */}
+              <FormField
+                control={form.control}
+                name="careersUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Careers Page</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="https://example.com/careers"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* INDUSTRY */}
+              <FormField
+                control={form.control}
+                name="industry"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Industry</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Financial Services" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* SIZE */}
+              <FormField
+                control={form.control}
+                name="size"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Size</FormLabel>
+                    <SelectFormCtrl
+                      label="size"
+                      options={COMPANY_SIZES.map((s) => ({ id: s, label: s }))}
+                      field={field}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* LINKEDIN */}
+              <div className="md:col-span-2">
+                <FormField
+                  control={form.control}
+                  name="linkedinUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>LinkedIn</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="https://www.linkedin.com/company/example"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* NOTES */}
+              <div className="md:col-span-2">
+                <FormField
+                  control={form.control}
+                  name="notes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Notes</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          className="min-h-24"
+                          placeholder="Culture, red flags, what you learned on calls..."
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
               <div className="md:col-span-2 mt-4">
                 <DialogFooter
                 // className="md:col-span

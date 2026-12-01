@@ -9,14 +9,16 @@ import {
 } from "./ui/select";
 import { FormControl } from "./ui/form";
 import { ControllerRenderProps } from "react-hook-form";
+import { cn } from "@/lib/utils";
 
 interface SelectProps {
   label: string;
   options: any[];
   field: ControllerRenderProps<any, any>;
+  fullWidth?: boolean;
 }
 
-function SelectFormCtrl({ label, options, field }: SelectProps) {
+function SelectFormCtrl({ label, options, field, fullWidth }: SelectProps) {
   return (
     <>
       <Select
@@ -25,7 +27,13 @@ function SelectFormCtrl({ label, options, field }: SelectProps) {
         name={field.name}
       >
         <FormControl>
-          <SelectTrigger aria-label={`Select ${label}`} className="w-[200px]">
+          <SelectTrigger
+            aria-label={`Select ${label}`}
+            className={cn(
+              fullWidth ? "w-full" : "w-[200px]",
+              "[&_[data-incomplete-hint]]:pointer-events-none",
+            )}
+          >
             <SelectValue placeholder={`Select ${label}`} />
           </SelectTrigger>
         </FormControl>
@@ -34,8 +42,13 @@ function SelectFormCtrl({ label, options, field }: SelectProps) {
             {options &&
               options.map((option) => {
                 return (
-                  <SelectItem key={option.id} value={option.id}>
+                  <SelectItem
+                    key={option.id}
+                    value={option.id}
+                    disabled={option.disabled}
+                  >
                     {option.label ?? option.value ?? option.title}
+                    {option.suffix}
                   </SelectItem>
                 );
               })}

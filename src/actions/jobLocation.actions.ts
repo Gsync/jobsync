@@ -12,6 +12,7 @@ export const getAllJobLocations = async (): Promise<any | undefined> => {
       where: {
         createdBy: user.id,
       },
+      orderBy: [{ label: "asc" }, { id: "asc" }],
     });
     return list;
   } catch (error) {
@@ -54,6 +55,7 @@ export const deleteJobLocationById = async (
     const experiences = await prisma.workExperience.count({
       where: {
         locationId,
+        ResumeSection: { Resume: { profile: { userId: user.id } } },
       },
     });
     if (experiences > 0) {
@@ -65,6 +67,7 @@ export const deleteJobLocationById = async (
     const educations = await prisma.education.count({
       where: {
         locationId,
+        ResumeSection: { Resume: { profile: { userId: user.id } } },
       },
     });
     if (educations > 0) {
@@ -83,6 +86,17 @@ export const deleteJobLocationById = async (
     if (jobs > 0) {
       throw new Error(
         `Location cannot be deleted due to ${jobs} number of associated jobs! `
+      );
+    }
+
+    // Optional relation, so the Prisma default is SetNull; same reasoning as
+    // the company guard — nothing at the database level blocks this.
+    const contacts = await prisma.contact.count({
+      where: { locationId, createdBy: user.id },
+    });
+    if (contacts > 0) {
+      throw new Error(
+        `Location cannot be deleted due to ${contacts} associated contact${contacts === 1 ? "" : "s"}! `
       );
     }
 

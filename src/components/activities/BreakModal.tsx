@@ -51,9 +51,13 @@ export function BreakModal({ open, onClose }: BreakModalProps) {
       return;
     }
 
-    setNow(Date.now());
+    // First tick a macrotask later, not in the effect body itself.
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [breakStartedMs]);
 
   // Until the user presses play there is no break record, so the length lives
@@ -219,6 +223,19 @@ export function BreakModal({ open, onClose }: BreakModalProps) {
             </div>
 
             <div className="flex w-full gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                disabled={pending}
+                onClick={isOnBreak ? handleResume : handleStart}
+              >
+                {isOnBreak ? (
+                  <Pause className="mr-2 size-4" />
+                ) : (
+                  <Play className="mr-2 size-4" />
+                )}
+                {isOnBreak ? "Resume Activity" : "Start Break"}
+              </Button>
               <Button
                 variant="outline"
                 className="flex-1"

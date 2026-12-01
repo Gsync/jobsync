@@ -1,7 +1,7 @@
 "use client";
 import { Loader, Sparkles } from "lucide-react";
 import { Button } from "../ui/button";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { CreateResumeFormSchema } from "@/models/createResumeForm.schema";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,9 +26,10 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { Resume } from "@/models/profile.model";
 import { toastSuccess, toastError } from "@/lib/toast";
-import { AiModel, AiProvider, defaultModel } from "@/models/ai.model";
+import { AiModel, defaultModel } from "@/models/ai.model";
 import { getUserSettings } from "@/actions/userSettings.actions";
-import { checkOllamaConnection } from "@/utils/ai.utils";
+import { isLocalProvider } from "@/lib/ai/provider-registry";
+import { checkLocalProviderConnection } from "@/utils/ai.utils";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -72,12 +73,11 @@ function CreateResume({
 
   const {
     reset,
-    watch,
     setValue,
     formState: { errors, isValid },
   } = form;
 
-  const watchedFile = watch("file");
+  const watchedFile = useWatch({ control: form.control, name: "file" });
 
   // Populate form when editing an existing resume
   useEffect(() => {
@@ -112,8 +112,8 @@ function CreateResume({
           };
           setSelectedModel(model);
 
-          if (model.provider === AiProvider.OLLAMA) {
-            const result = await checkOllamaConnection(AiProvider.OLLAMA);
+          if (isLocalProvider(model.provider)) {
+            const result = await checkLocalProviderConnection(model.provider);
             setAiAvailable(result.isConnected);
           } else {
             setAiAvailable(true);
@@ -151,7 +151,7 @@ function CreateResume({
       }
 
       const newResumeId: string | undefined =
-        response.data?.id ?? response.data?.resumes?.[0]?.id;
+        response.data?.resumes?.[0]?.id ?? response.data?.id;
 
       // Auto-fill with AI: hand the chosen model to the editor and navigate
       // immediately so the import streams in live there, rather than blocking

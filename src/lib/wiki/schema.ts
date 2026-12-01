@@ -13,12 +13,19 @@ export const WIKI_TYPES = [
 export const WIKI_FEATURES = [
   "setup",
   "jobs",
+  "timeline",
+  "interviews",
+  "contacts",
+  "companies",
   "automations",
   "profile",
   "ai",
   "tasks",
+  "activities",
   "questions",
   "mcp",
+  "api",
+  "backup",
 ] as const;
 
 export const WIKI_STATUSES = ["draft", "stable", "deprecated"] as const;

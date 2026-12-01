@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { getAutomationRuns } from "@/actions/automation.actions";
+import { useNotifications } from "@/context/NotificationContext";
 import type { AutomationWithResume } from "@/models/automation.model";
 import type { LogData } from "@/components/automations/LogsTab";
 
@@ -26,6 +27,7 @@ export function useAutomationRun({
   loadData,
   refreshJobs,
 }: UseAutomationRunArgs) {
+  const { refresh: refreshNotifications } = useNotifications();
   const [runNowLoading, setRunNowLoading] = useState(false);
   const [aborting, setAborting] = useState(false);
   const [abortConfirmOpen, setAbortConfirmOpen] = useState(false);
@@ -46,11 +48,14 @@ export function useAutomationRun({
 
   // Subscribe to the live log/status stream at the page level so it persists
   // across tab switches. runKey bumps on Run Now to follow the new run.
+  const [prevRunKey, setPrevRunKey] = useState(runKey);
+  if (runKey !== prevRunKey) {
+    setPrevRunKey(runKey);
+    if (runKey > 0) setLogData({ logs: [], isRunning: true });
+  }
+
   useEffect(() => {
-    if (runKey > 0) {
-      setLogData({ logs: [], isRunning: true });
-      seenRunningRef.current = false;
-    }
+    if (runKey > 0) seenRunningRef.current = false;
 
     const eventSource = new EventSource(
       `/api/automations/${automationId}/logs`,
@@ -99,6 +104,8 @@ export function useAutomationRun({
       wasRunningRef.current = true;
     } else if (wasRunningRef.current) {
       wasRunningRef.current = false;
+      // No bell refresh here: the stream ends before finalizeRun records
+      // notifications. The run watcher below refreshes once the row is terminal.
       if (!runNowLoading) loadData();
     }
   }, [logData.isRunning, runNowLoading, loadData]);
@@ -147,6 +154,8 @@ export function useAutomationRun({
       // Run is terminal; drop the live-follow signal so a later LogsTab remount
       // (e.g. switching tabs) doesn't re-init its badge to "Running".
       setRunKey(0);
+      // finalizeRun writes notifications before the run row turns terminal.
+      refreshNotifications();
       if (latest.status === "cancelled") {
         toastError(`Saved ${latest.jobsSaved} new jobs`, "Run cancelled");
       } else {
@@ -163,7 +172,7 @@ export function useAutomationRun({
       stopped = true;
       clearInterval(interval);
     };
-  }, [runNowLoading, automationId, loadData]);
+  }, [runNowLoading, automationId, loadData, refreshNotifications]);
 
   const handleRunNow = async () => {
     if (!automation) return;

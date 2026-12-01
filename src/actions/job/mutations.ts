@@ -6,6 +6,60 @@ import { AddJobFormSchema } from "@/models/addJobForm.schema";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "../shared";
+import { changeJobStatus } from "@/lib/jobs/timeline";
+
+type JobRefs = {
+  jobTitleId?: string | null;
+  companyId?: string | null;
+  locationId?: string | null;
+  jobSourceId?: string | null;
+  resumeId?: string | null;
+  coverLetterId?: string | null;
+  tagIds?: string[];
+};
+
+// Foreign keys prove a row exists, not that the caller owns it, so every
+// referenced id is counted against the caller before it is attached.
+const assertJobRefsOwned = async (userId: string, refs: JobRefs) => {
+  const owned = { createdBy: userId };
+  const inProfile = { profile: { userId } };
+  const tagIds = [...new Set(refs.tagIds ?? [])];
+
+  const [title, company, location, source, resume, coverLetter, tags] =
+    await Promise.all([
+      refs.jobTitleId
+        ? prisma.jobTitle.count({ where: { id: refs.jobTitleId, ...owned } })
+        : 1,
+      refs.companyId
+        ? prisma.company.count({ where: { id: refs.companyId, ...owned } })
+        : 1,
+      refs.locationId
+        ? prisma.location.count({ where: { id: refs.locationId, ...owned } })
+        : 1,
+      refs.jobSourceId
+        ? prisma.jobSource.count({ where: { id: refs.jobSourceId, ...owned } })
+        : 1,
+      refs.resumeId
+        ? prisma.resume.count({ where: { id: refs.resumeId, ...inProfile } })
+        : 1,
+      refs.coverLetterId
+        ? prisma.coverLetter.count({
+            where: { id: refs.coverLetterId, ...inProfile },
+          })
+        : 1,
+      tagIds.length > 0
+        ? prisma.tag.count({ where: { id: { in: tagIds }, ...owned } })
+        : 0,
+    ]);
+
+  if (title === 0) throw new Error("Job title not found");
+  if (company === 0) throw new Error("Company not found");
+  if (location === 0) throw new Error("Location not found");
+  if (source === 0) throw new Error("Job source not found");
+  if (resume === 0) throw new Error("Resume not found");
+  if (coverLetter === 0) throw new Error("Cover letter not found");
+  if (tags !== tagIds.length) throw new Error("Tag not found");
+};
 
 export const addJob = async (
   data: z.infer<typeof AddJobFormSchema>,
@@ -26,11 +80,20 @@ export const addJob = async (
       dateApplied,
       jobDescription,
       jobUrl,
-      applied,
       resume,
       coverLetter,
       tags,
     } = data;
+
+    await assertJobRefsOwned(user.id, {
+      jobTitleId: title,
+      companyId: company,
+      locationId: location,
+      jobSourceId: source,
+      resumeId: resume,
+      coverLetterId: coverLetter,
+      tagIds: tags,
+    });
 
     const job = await createJobRecord({
       jobTitleId: title,
@@ -46,7 +109,6 @@ export const addJob = async (
       workplaceType,
       userId: user.id,
       jobUrl,
-      applied,
       resumeId: resume,
       coverLetterId: coverLetter,
       tagIds: tags ?? [],
@@ -82,7 +144,6 @@ export const updateJob = async (
       dateApplied,
       jobDescription,
       jobUrl,
-      applied,
       resume,
       coverLetter,
       tags,
@@ -90,30 +151,58 @@ export const updateJob = async (
 
     const tagIds = tags ?? [];
 
-    const job = await prisma.job.update({
-      where: {
-        id,
-        userId: user.id,
+    const current = await prisma.job.findFirst({
+      where: { id, userId: user.id },
+      select: {
+        jobTitleId: true,
+        companyId: true,
+        locationId: true,
+        jobSourceId: true,
+        resumeId: true,
+        coverLetterId: true,
+        statusId: true,
+        tags: { select: { id: true } },
       },
-      data: {
+    });
+    if (!current) {
+      throw new Error("Job not found");
+    }
+
+    // Only newly attached ids are checked: migration 20260212202940 gave every
+    // JobSource to the first user, so other users' older jobs must stay editable.
+    const changed = (next?: string, prev?: string | null) =>
+      next !== prev ? next : undefined;
+    const currentTagIds = new Set(current.tags.map((tag) => tag.id));
+    await assertJobRefsOwned(user.id, {
+      jobTitleId: changed(title, current.jobTitleId),
+      companyId: changed(company, current.companyId),
+      locationId: changed(location, current.locationId),
+      jobSourceId: changed(source, current.jobSourceId),
+      resumeId: changed(resume, current.resumeId),
+      coverLetterId: changed(coverLetter, current.coverLetterId),
+      tagIds: tagIds.filter((tagId) => !currentTagIds.has(tagId)),
+    });
+
+    const job = await changeJobStatus({
+      jobId: id,
+      userId: user.id,
+      statusId: status,
+      jobFields: {
         jobTitleId: title,
         companyId: company,
         locationId: location,
-        statusId: status,
         jobSourceId: source,
         salaryRange: salaryRange || null,
-        createdAt: new Date(),
         dueDate: dueDate,
-        appliedDate: dateApplied,
         description: jobDescription,
         jobType: type,
         workplaceType,
         jobUrl,
-        applied,
         resumeId: resume,
         coverLetterId: coverLetter,
         tags: { set: tagIds.map((id) => ({ id })) },
       },
+      appliedDateFromUser: dateApplied ?? null,
     });
     revalidatePath("/dashboard");
     return { success: true, data: job };

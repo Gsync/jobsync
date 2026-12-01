@@ -1,5 +1,12 @@
-import { AGENT_CHAT_SYSTEM_PROMPT, buildPageContextMessage, buildPasteContextMessage } from '../../src/lib/agent/prompt';
+import {
+  AGENT_ADD_JOB_INTRO, AGENT_PASTE_ONLY_USER_MESSAGE, agentChatSystemPrompt, historicalPageHint,
+  buildPasteContextMessage,
+} from '../../src/lib/agent/prompt';
 import { APP_CONSTANTS } from '../../src/lib/constants';
+import { questionResultsForModel } from '../../src/models/agent.model';
+import type { SaveQuestionResult } from '../../src/models/question.model';
+
+import { longHistory } from './longHistory';
 
 type Message = Record<string, unknown>;
 
@@ -51,11 +58,34 @@ function reviewTurn(reviewBody: string, providerId: string): Message[] {
   ];
 }
 
-// Mirrors a confirmed add_job round-trip: the user pressed Confirm, the write
-// happened, and the route resumed the loop for a step that narrates it. The
-// result is AgentAddJobResult's created branch verbatim — the model is told
-// nothing about the card beyond this, which is the point of the row.
-function addJobTurn(providerId: string): Message[] {
+function resumeSelectionTurn(providerId: string): Message[] {
+  const output = {
+    status: 'needs_selection',
+    resumes: [
+      { id: 'resume-eval-1', title: 'Backend 2026' },
+      { id: 'resume-eval-2', title: 'Product Manager' },
+    ],
+  };
+  return [
+    {
+      role: 'assistant',
+      content: null,
+      reasoning_content: '',
+      tool_calls: [
+        {
+          id: 'call_get_resume_1',
+          type: 'function',
+          function: { name: 'get_resume', arguments: toolArguments({}, providerId) },
+        },
+      ],
+    },
+    { role: 'tool', tool_call_id: 'call_get_resume_1', content: JSON.stringify(output) },
+  ];
+}
+
+// The confirmed write ends with its result card in the transcript.
+// From a paste turn the call has no jobDescription: that schema has none.
+function addJobTurn(providerId: string, fromPaste: boolean): Message[] {
   const output = {
     created: true,
     jobId: 'job-eval-created-1',
@@ -82,7 +112,9 @@ function addJobTurn(providerId: string): Message[] {
               {
                 company: 'Helio Systems',
                 jobTitle: 'Staff Data Engineer',
-                jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                ...(!fromPaste && {
+                  jobDescription: 'Helio Systems is hiring a Staff Data Engineer to own the pipelines behind its analytics platform.',
+                }),
               },
               providerId,
             ),
@@ -91,6 +123,120 @@ function addJobTurn(providerId: string): Message[] {
       ],
     },
     { role: 'tool', tool_call_id: 'call_add_job_1', content: JSON.stringify(output) },
+  ];
+}
+
+// A reasoned Cancel on a pasted add_job; every provider sends the reason as the result
+function cancelTurn(providerId: string, reason: string): Message[] {
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: 'call_add_job_1', type: 'function',
+        function: {
+          name: 'add_job',
+          arguments: toolArguments({ company: 'Helio Systems', jobTitle: 'Staff Data Engineer' }, providerId),
+        },
+      }],
+    },
+    { role: 'tool', tool_call_id: 'call_add_job_1', content: reason },
+  ];
+}
+
+// One prior add_question round as saveQuestions returns it; the tool's own
+// model view is applied below. Ids appear only in held results, as in the app.
+const PRIOR_ADD_QUESTION: Record<string, { input: unknown; output: { items: SaveQuestionResult[] } }> = {
+  exists: {
+    input: { questions: [{ question: 'Why Postgres over Mongo?', answer: 'Postgres gives us relational integrity, and JSONB covers the document cases.', tags: ['Postgres'] }] },
+    output: { items: [{ index: 1, question: 'Why Postgres over Mongo?', status: 'exists', existing: { id: 'q-eval-1', question: 'Why Postgres over Mongo?', hasAnswer: true, canReplace: true } }] },
+  },
+  similar: {
+    input: { questions: [{ question: 'Why do you want to leave your job?', tags: ['Motivation'] }] },
+    output: { items: [{ index: 1, question: 'Why do you want to leave your job?', status: 'similar', candidates: [{ id: 'q-eval-2', question: 'Why do you want to work here?', score: 0.45, hasAnswer: false, canReplace: false }], hasIncomingAnswer: false }] },
+  },
+  // The live pair: a shared opening scores 0.39, above the 0.25 floor
+  similarWeakness: {
+    input: { questions: [{ question: 'What are your weaknesses?', tags: ['Self-awareness'] }] },
+    output: { items: [{ index: 1, question: 'What are your weaknesses?', status: 'similar', candidates: [{ id: 'q-eval-4', question: 'What are your strengths?', score: 0.39, hasAnswer: false, canReplace: false }], hasIncomingAnswer: false }] },
+  },
+  // A real rewording, no answer: notSameAs here would save a duplicate
+  similarRewording: {
+    input: { questions: [{ question: 'How do you deal with a broken deployment?', tags: ['Incident response'] }] },
+    output: { items: [{ index: 1, question: 'How do you deal with a broken deployment?', status: 'similar', candidates: [{ id: 'q-eval-3', question: 'How do you handle a failing deploy?', score: 0.28, hasAnswer: true, canReplace: true }], hasIncomingAnswer: false }] },
+  },
+  // The same-question pair, scored 0.89 by the production matcher. Until
+  // 2026-11-23 this row used the 0.28 broken-deployment pair
+  similarAnswered: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'] }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'similar', candidates: [{ id: 'q-eval-3', question: 'How do you handle a failing deploy?', score: 0.89, hasAnswer: true, canReplace: true }], hasIncomingAnswer: true }] },
+  },
+  similarAnsweredBlank: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'] }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'similar', candidates: [{ id: 'q-eval-3', question: 'How do you handle a failing deploy?', score: 0.89, hasAnswer: false, canReplace: false }], hasIncomingAnswer: true }] },
+  },
+  similarAnsweredApp: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'] }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'similar', candidates: [{ id: 'q-eval-3', question: 'How do you handle a failing deploy?', score: 0.89, hasAnswer: true, canReplace: false }], hasIncomingAnswer: true }] },
+  },
+  refusedReplaceBlank: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'], mergeInto: { questionId: 'q-eval-3', mode: 'replace' } }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'invalid', error: 'This question has no saved answer to replace. Your answer can be added as its first answer instead.', appendOnly: true }] },
+  },
+  refusedReplaceApp: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'], mergeInto: { questionId: 'q-eval-3', mode: 'replace' } }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'invalid', error: 'Only an answer added below the saved one is allowed for this app-created question.', appendOnly: true }] },
+  },
+  mergedOntoTbd: {
+    input: { questions: [{ question: 'How do you handle a failing deployment?', answer: 'I roll back first, then find the cause from the deploy diff and the logs.', tags: ['Incident response'], mergeInto: { questionId: 'q-eval-3', mode: 'append' } }] },
+    output: { items: [{ index: 1, question: 'How do you handle a failing deployment?', status: 'merged', mode: 'append', savedQuestion: 'How do you handle a failing deploy?', hadAnswer: false, tags: [], droppedTags: [] }] },
+  },
+  saved: {
+    input: { questions: [{ question: 'Tell me about yourself', tags: ['Introduction'] }, { question: 'Why Postgres over Mongo?', tags: ['Postgres'] }] },
+    output: { items: [
+      { index: 1, question: 'Tell me about yourself', status: 'saved', tags: [{ id: 'tag-1', label: 'Introduction', created: false }], droppedTags: [] },
+      { index: 2, question: 'Why Postgres over Mongo?', status: 'saved', tags: [{ id: 'tag-2', label: 'Postgres', created: false }], droppedTags: [] },
+    ] },
+  },
+};
+
+function addQuestionTurn(kind: string, providerId: string, reply?: string, callId = 'call_add_question_1'): Message[] {
+  const { input, output } = PRIOR_ADD_QUESTION[kind];
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: callId, type: 'function',
+        function: { name: 'add_question', arguments: toolArguments(input as Record<string, unknown>, providerId) },
+      }],
+    },
+    { role: 'tool', tool_call_id: callId, content: JSON.stringify(questionResultsForModel(output.items)) },
+    ...(reply ? [{ role: 'assistant', content: reply, reasoning_content: '' }] : []),
+  ];
+}
+
+function noJobTurn(providerId: string): Message[] {
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: 'call_match_job_1', type: 'function',
+        function: { name: 'match_job', arguments: toolArguments({}, providerId) },
+      }],
+    },
+    { role: 'tool', tool_call_id: 'call_match_job_1', content: JSON.stringify({ status: 'no_job' }) },
+    { role: 'assistant', content: 'Please open the job you mean.', reasoning_content: '' },
+  ];
+}
+
+// seedExchange sets no pageLocation, so the route adds no hint after it
+const ADD_JOB_SEED: Message = { role: 'user', content: 'Add a job' };
+
+// The route seeds the "Add a job" exchange with no model call
+function afterAddJobChip(userMessage: string | undefined): Message[] {
+  return [
+    ADD_JOB_SEED,
+    { role: 'assistant', content: AGENT_ADD_JOB_INTRO },
+    { role: 'user', content: userMessage || AGENT_PASTE_ONLY_USER_MESSAGE },
   ];
 }
 
@@ -112,39 +258,39 @@ export default function prompt({
     : vars.userMessage;
 
   const messages: Message[] = [
-    { role: 'system', content: AGENT_CHAT_SYSTEM_PROMPT },
-    { role: 'user', content: userMessage },
+    // As the route; the tools path switches add_job's schema on jobPosting
+    { role: 'system', content: agentChatSystemPrompt(vars.jobPosting) },
+    ...(vars.longHistory
+      ? longHistory(vars.longHistory, userMessage, Number(vars.historyTurns))
+      : vars.afterAddJobChip
+        ? afterAddJobChip(userMessage)
+        : [{ role: 'user', content: userMessage }]),
   ];
 
   if (vars.priorReview) messages.push(...reviewTurn(vars.priorReview, providerId));
-  if (vars.priorAddJob) messages.push(...addJobTurn(providerId));
+  if (vars.priorAddJob) messages.push(...addJobTurn(providerId, vars.priorAddJob === 'pasted'));
+  if (vars.priorCancel) messages.push(...cancelTurn(providerId, vars.priorCancel));
+  if (vars.priorResumeSelection) messages.push(...resumeSelectionTurn(providerId));
+  if (vars.priorNoJob) messages.push(...noJobTurn(providerId));
+  if (vars.priorAddQuestion) {
+    messages.push(...addQuestionTurn(vars.priorAddQuestion, providerId, vars.priorAssistantReply));
+  }
   if (vars.followUp) messages.push({ role: 'user', content: vars.followUp });
+  // A second round after the follow-up, e.g. a refused Replace; the model acts next
+  if (vars.priorRetry) messages.push(...addQuestionTurn(vars.priorRetry, providerId, undefined, 'call_add_question_2'));
 
-  // Injected after the newest user message, and exactly once however many
-  // turns the row replays: the route pushes it at the tail of every turn the
-  // user speaks and never persists it, so history carries no older copies.
-  // Position is the point — it is what has to outrank a stale no_job result
-  // sitting in the transcript — so building it before a replayed turn would
-  // measure the ordering the block was added to fix. Rows say where they are;
-  // the default is a page with no job open.
-  const pageContext =
-    vars.pageLocation === 'job'
-      ? { route: '/dashboard/myjobs/job-eval-1', jobId: 'job-eval-1' }
-      : vars.pageLocation === 'jobs-list'
-        ? { route: '/dashboard/myjobs' }
-        : undefined;
-  // The route's lastIsUser guard, reproduced: an approval-resume POST ends on
-  // the assistant's turn, so nothing is injected on it.
-  if (messages[messages.length - 1]?.role === 'user') {
-    messages.push({ role: 'user', content: buildPageContextMessage(pageContext) });
-  }
+  const withPages = messages.flatMap((message, index) => {
+    if (message.role !== 'user' || message === ADD_JOB_SEED) return [message];
+    const location = index === messages.length - 1 ? vars.pageLocation : vars.priorPageLocation;
+    return [message, { role: 'user', content: historicalPageHint(location) }];
+  });
 
-  // Last, as in the route: a pasted posting outranks the page line.
-  if (vars.jobPosting) {
-    const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
-    const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
-    messages.push({ role: 'user', content: buildPasteContextMessage(block) });
-  }
-
-  return messages;
+  if (!vars.jobPosting) return withPages;
+  const head = vars.jobPosting.slice(0, APP_CONSTANTS.AGENT_CHAT_PASTE_HEAD_CHARS);
+  const block = `<<<PASTED_${NONCE}>>>\n${head.split(NONCE).join('')}\n<<<END_PASTED_${NONCE}>>>`;
+  const chars = { shown: head.length, total: vars.jobPosting.length };
+  const paste = { role: 'user', content: buildPasteContextMessage(block, chars) };
+  // As the route: last on the paste turn, beside that turn once resumed
+  const at = vars.priorCancel ? withPages.findIndex((m) => m.role === 'assistant') : withPages.length;
+  return [...withPages.slice(0, at), paste, ...withPages.slice(at)];
 }
