@@ -175,7 +175,8 @@ pipeline {
                     withCredentials([string(credentialsId: 'jobsync-smoke-token', variable: 'SMOKE_TOKEN')]) {
                         sh '''
                             set -e
-                            SMOKE_EXPECTED_VERSION=$(docker exec ${CI_CONTAINER} node -p "require('./package.json').version")
+                            SMOKE_EXPECTED_VERSION=$(sed -n 's/^  "version": "\\(.*\\)",$/\\1/p' package.json)
+                            [ -n "$SMOKE_EXPECTED_VERSION" ] || { echo "No version in package.json."; exit 1; }
                             export SMOKE_EXPECTED_VERSION
                             if ! docker compose exec -T -e SMOKE_TOKEN -e SMOKE_EXPECTED_VERSION app node - < scripts/smoke.mjs; then
                                 docker compose logs --tail=40
