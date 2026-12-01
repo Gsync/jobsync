@@ -5,13 +5,11 @@ description: Saving the job posting you are viewing to your own JobSync with the
 feature: api
 tags: [browser extension, chrome, save job, side panel, access token, connection test, duplicate, integration]
 aliases: [chrome extension, jobsync extension, save posting, clip job, browser add-on]
-status: draft
+status: stable
 stale_after: 2027-11-15
 ---
 
 # Browser Extension
-
-The browser extension is not on the Chrome Web Store yet. This page describes how it works once it is released.
 
 ## What does the browser extension do?
 
@@ -20,6 +18,10 @@ It saves the job posting you are looking at to your own JobSync in one click. Cl
 The panel stays open while you move to the next posting, so you can go through several in a row. If you select text on the page before clicking the icon, that selection becomes the description.
 
 The extension talks only to your own JobSync address and reads a page only when you click its icon. Jobs it saves show "via Browser extension" in JobSync.
+
+## How do I install the browser extension?
+
+Install JobSync from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobsync/ljdcjfppmgcgibojminkifofeeolhpmp) and click **Add to Chrome**. It works in Chrome and other Chromium browsers that can use Chrome Web Store extensions. After installing, pin the JobSync icon to the toolbar so it is one click away, then connect it to your JobSync as described below.
 
 ## How do I connect the browser extension to JobSync?
 
