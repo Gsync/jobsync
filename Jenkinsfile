@@ -121,6 +121,9 @@ pipeline {
                     sh '''
                         set -e
 
+                        # Frees the live app's RAM for next build; post restarts it on failure
+                        docker compose stop app
+
                         docker build \
                             -t ${IMAGE} \
                             .
@@ -206,6 +209,13 @@ pipeline {
     post {
         always {
             sh 'docker rm -f ${CI_CONTAINER} 2>/dev/null || true'
+        }
+
+        // Aborted counts too: a memory hang ends the build as aborted
+        unsuccessful {
+            dir("${APP_DIR}") {
+                sh 'docker compose start app || true'
+            }
         }
 
         success {
