@@ -1,4 +1,4 @@
-import { asSchema, type ToolSet, type UIMessage } from "ai";
+import { asSchema, InvalidToolInputError, NoSuchToolError, type ToolSet, type UIMessage } from "ai";
 import { numCtxFor } from "@/lib/ai/numCtx";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/ai/chat/route";
@@ -57,10 +57,14 @@ type TurnArgs = {
 };
 
 const streamText = vi.fn((_args: TurnArgs) => ({ stream: new ReadableStream() }));
+type UIStreamArgs = { onError: (error: unknown) => string };
+const toUIMessageStream = vi.fn(
+  (_args: UIStreamArgs) => new ReadableStream({ start: (controller) => controller.close() }),
+);
 vi.mock("ai", async (importOriginal) => ({
   ...await importOriginal<typeof import("ai")>(),
   streamText: (args: TurnArgs) => streamText(args),
-  toUIMessageStream: () => new ReadableStream({ start: (controller) => controller.close() }),
+  toUIMessageStream: (args: UIStreamArgs) => toUIMessageStream(args),
 }));
 
 function capture(args: TurnArgs) {
@@ -326,6 +330,31 @@ it("leaves an approval whose schema input differs from the confirmed action to t
 it("77441d08: repairs a stringified tool argument in place instead of a retry step", async () => {
   await postTurn(turns.plain);
   expect(streamText.mock.calls[0]![0].repairToolCall).toBe(repairStringifiedInput);
+});
+
+// The SDK reports an invalid call twice: as the error, then as its message.
+describe("the usage record of a turn", () => {
+  const recordedError = () => startUsage.mock.results[0]!.value.finish.mock.calls[0]![0].error;
+  const reportOnce = (...errors: unknown[]) => toUIMessageStream.mockImplementationOnce(({ onError }) => {
+    errors.forEach(onError);
+    return new ReadableStream({ start: (controller) => controller.close() });
+  });
+
+  it.each([
+    ["an inactive tool", new NoSuchToolError({ toolName: "review_resume", availableTools: ["add_job"] })],
+    ["bad input", new InvalidToolInputError({ toolName: "add_job", toolInput: "{", cause: new Error("parse") })],
+  ])("is not an error when the model recovers from a call to %s", async (_name, error) => {
+    reportOnce(error, error.message);
+    await postTurn(turns.paste);
+    expect(recordedError()).toBeUndefined();
+  });
+
+  it("is an error when a tool throws", async () => {
+    const error = new Error("tool failed");
+    reportOnce(error);
+    await postTurn(turns.paste);
+    expect(recordedError()).toBe(error);
+  });
 });
 
 it("settles the running picker card when a lookup throws", async () => {

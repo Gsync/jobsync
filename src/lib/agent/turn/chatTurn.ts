@@ -1,7 +1,7 @@
 import "server-only";
 
 import {
-  createUIMessageStream, isStepCount, streamText, toUIMessageStream,
+  createUIMessageStream, InvalidToolInputError, isStepCount, NoSuchToolError, streamText, toUIMessageStream,
   type LanguageModel, type LanguageModelUsage, type ModelMessage, type UIMessage, type UIMessageChunk,
 } from "ai";
 import { APP_CONSTANTS, TEMPERATURES } from "@/lib/constants";
@@ -20,6 +20,11 @@ import { repairStringifiedInput } from "./repairToolInput";
 import { directCallFor, recordToolProgress, runToolDirect, type DirectRun } from "./runToolDirect";
 import { measureTurnPrefix, type TurnPrefixMetrics } from "./turnMetrics";
 import { buildTurnLogFields, endTurnSpan } from "./turnLog";
+
+// The model answers an invalid call next step; the SDK also passes its message
+function isInvalidToolCall(error: unknown): boolean {
+  return typeof error === "string" || NoSuchToolError.isInstance(error) || InvalidToolInputError.isInstance(error);
+}
 
 export function runChatTurn(input: {
   userId: string;
@@ -79,7 +84,7 @@ export function runChatTurn(input: {
   let turnError: unknown;
   const mapTurnError = (error: unknown): string =>
     runInSpan(turnSpan, () => {
-      turnError ??= error;
+      if (!isInvalidToolCall(error)) turnError ??= error;
       const message = error instanceof Error ? error.message : "";
       if (alreadyMapped.has(message)) return message;
       const mapped = mapAgentError(error, errorContext);
