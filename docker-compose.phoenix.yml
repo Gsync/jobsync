@@ -1,0 +1,28 @@
+# Reference only. jobsync's deploy scripts and Jenkinsfile never touch this
+# file — run Phoenix (Arize's open-source LLM observability UI) wherever you
+# like, e.g. `docker compose -f docker-compose.phoenix.yml up -d`, then open
+# http://localhost:6006. Kept separate from docker-compose.otel.yml and
+# docker-compose.observability.yml so its lifecycle is independent of both.
+#
+# Ports bind to loopback by default (local trial). On a homelab host set
+# PHOENIX_BIND=0.0.0.0 in .env and enable PHOENIX_ENABLE_AUTH.
+#
+# Phoenix is its own OTLP collector: the UI and OTLP/HTTP share :6006 (traces
+# go to /v1/traces) and OTLP/gRPC is :4317. Data lives in a SQLite file under
+# ./phoenix-data. Phoenix migrates its own schema on upgrade, so pin the
+# image tag here if you need a stable version.
+services:
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: phoenix
+    ports:
+      - "${PHOENIX_BIND:-127.0.0.1}:6006:6006"
+      - "${PHOENIX_BIND:-127.0.0.1}:4317:4317"
+    volumes:
+      - ./phoenix-data:/mnt/data
+    environment:
+      - PHOENIX_WORKING_DIR=/mnt/data
+      - PHOENIX_ENABLE_AUTH=${PHOENIX_ENABLE_AUTH:-false}
+      # Bare name: passed only when set, since Phoenix rejects an empty secret
+      - PHOENIX_SECRET
+    restart: unless-stopped
