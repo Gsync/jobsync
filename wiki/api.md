@@ -13,7 +13,7 @@ stale_after: 2027-11-15
 
 ## What can the JobSync API do?
 
-It can test a connection and add a job, and nothing else in this first version. `GET /api/v1/ping` confirms that an address is a JobSync instance and that your token works; `POST /api/v1/jobs` adds a job to your tracker. The browser extension uses the same two calls.
+It can test a connection and add a job. This fork also adds a Tasks API (see [What does this fork's Tasks API add?](#what-does-this-forks-tasks-api-add)). `GET /api/v1/ping` confirms that an address is a JobSync instance and that your token works; `POST /api/v1/jobs` adds a job to your tracker. The browser extension uses the same two calls.
 
 Jobs added through the API go through the same steps as jobs added in AI chat or over MCP: the company, title, location and source resolve against your existing lists, and a posting you already saved is reported as a duplicate instead of being added twice.
 
@@ -86,3 +86,72 @@ The script must be able to reach your JobSync instance. A JobSync running on you
 ## What is the API rate limit?
 
 It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate; the ping endpoint does not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.
+
+## What does this fork's Tasks API add?
+
+These endpoints exist only in the [anishTPM/jobsync](https://github.com/anishTPM/jobsync) fork. They use the same access token, the same `jobs:write` scope, the same error shapes and the same rate limit as `/api/v1/jobs`: every authenticated call counts once, a batch included.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/tasks` | List your tasks, newest first |
+| `POST /api/v1/tasks` | Add one task |
+| `PATCH /api/v1/tasks/{id}` | Change one task by its JobSync id; only the fields you send change |
+| `PUT /api/v1/tasks/batch` | Create or update up to 200 tasks by `externalKey`, all or nothing |
+
+The task fields:
+
+| Field | Notes |
+|---|---|
+| `title` | 2–200 characters; required to create a task |
+| `description` | Up to 2,000 characters; blank or `null` clears it |
+| `status` | `in-progress` (default), `needs-attention`, `complete` or `cancelled`. `complete` without `percentComplete` sets it to 100 |
+| `priority` | Whole number 0–10, default 5 |
+| `percentComplete` | Whole number 0–100, default 0 |
+| `dueDate` | A date (`2026-12-05`, stored as midday UTC) or an ISO 8601 date-time with an offset; `null` clears it |
+| `externalKey` | Your own id for the task, up to 200 characters, unique per user, so a script updates the same task instead of adding a duplicate |
+
+A returned task also has `id`, `createdAt` and `updatedAt`. Every response has `taskPath` (`/dashboard/tasks`): join it to your JobSync address to open the Tasks page.
+
+## How do I list and add tasks through the API?
+
+`GET /api/v1/tasks` takes optional `status` (one status or a comma-separated list), `externalKeyPrefix`, `limit` (1–200, default 50) and `offset`. It returns `tasks` and `nextOffset`, which is `null` on the last page.
+
+```bash
+curl "http://localhost:3737/api/v1/tasks?status=needs-attention,in-progress&limit=100" -H "Authorization: Bearer <token>"
+```
+
+`POST /api/v1/tasks` adds one task and answers `201` with `task`. If the `externalKey` is already used, it answers `409` with `duplicateOf` (`id`, `title`) and saves nothing.
+
+```bash
+curl -i http://localhost:3737/api/v1/tasks -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"title":"Mock interview: system design","dueDate":"2026-12-09","status":"needs-attention","externalKey":"plan:2026-12-09:mock"}'
+```
+
+## How do I update or sync tasks through the API?
+
+`PATCH /api/v1/tasks/{id}` changes the fields you send (at least one) and answers `200` with `task`, or `404` if the task isn't yours.
+
+```bash
+curl -i -X PATCH http://localhost:3737/api/v1/tasks/<id> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"status":"complete"}'
+```
+
+`PUT /api/v1/tasks/batch` takes `{"tasks": [...]}` with 1–200 items. Every item needs an `externalKey`, used once per batch. A new key needs a `title` and becomes a task; a known key updates that task with only the fields sent. The batch is saved in one transaction, so a failure saves nothing. The answer has `created`, `updated` and `results` (each item's `externalKey`, task `id` and `action`).
+
+```bash
+curl -i -X PUT http://localhost:3737/api/v1/tasks/batch -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"tasks":[{"externalKey":"plan:2026-12-05:l0","title":"Read TPM Handbook ch. 4","status":"needs-attention"},{"externalKey":"plan:2026-12-04:l0","status":"complete"}]}'
+```
+
+## What do the Tasks API status codes mean?
+
+| Status | Meaning |
+|---|---|
+| `200` / `201` | Done |
+| `400` | A field or the query is invalid; `issues` names it, such as `tasks.3.title` in a batch |
+| `401` | The token is missing, wrong or expired |
+| `403` | The token lacks the `jobs:write` scope |
+| `404` | `PATCH` only: no such task of yours |
+| `409` | `POST` only: the `externalKey` is already used |
+| `429` | Rate limit reached; see `Retry-After` |
+| `500` | Something else failed; try again |

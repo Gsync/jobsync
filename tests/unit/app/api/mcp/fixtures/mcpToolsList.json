@@ -296,6 +296,33 @@
     }
   },
   {
+    "name": "set_job_status",
+    "description": "Change one saved job's status (e.g. applied, interview, rejected, expired). Works on any job you own; changes nothing else. Moving a job to applied records today as its applied date if it has none.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The job's id, as returned by list_jobs or find_job."
+        },
+        "status": {
+          "description": "The new status value, e.g. applied, interview, rejected, expired.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "jobId",
+        "status"
+      ]
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "add_question",
     "description": "Add one interview question to the Question Bank, with the user's answer if they gave one and skill tags. The bank is checked first: a question already saved is never saved twice, and similar saved questions come back for you to confirm with the user before re-calling. Use add_questions_batch for several questions.",
     "inputSchema": {

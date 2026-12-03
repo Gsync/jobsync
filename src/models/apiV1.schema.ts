@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TASK_STATUSES, type TaskStatus } from "@/models/task.model";
 import { JOB_STATUS_VALUES } from "@/lib/constants";
 import { entityLabelValue } from "@/lib/jobs/canonicalize";
 import {
@@ -108,3 +109,82 @@ export type ApiV1AddJobDuplicate = {
 };
 
 export type ApiV1RateLimited = { error: "Rate limit exceeded"; retryAfterSeconds: number };
+
+// ── Fork addition (anishTPM): Tasks API (/api/v1/tasks). Same conventions as above. ──
+
+export const TASK_STATUS_VALUES = Object.keys(TASK_STATUSES) as [TaskStatus, ...TaskStatus[]];
+export const TASKS_BATCH_MAX = 200;
+export const TASKS_LIST_MAX = 200;
+
+function taskText(field: string, opts: { min?: number; max: number }) {
+  let s = z.string().trim();
+  if (opts.min) s = s.min(opts.min, { message: `${field} must be at least ${opts.min} characters`, abort: true });
+  return s
+    .max(opts.max, `${field} must be at most ${opts.max} characters`)
+    .refine((v) => !v.includes("\u0000"), `${field} must not contain NUL characters`);
+}
+
+const blankToNull = (v: string) => (v === "" ? null : v);
+
+// A date (2026-12-05) or a date-time with an offset; null clears it.
+const dueDate = z
+  .union([
+    z.null(),
+    z.string().trim().transform(blankToNull).pipe(
+      z.union([
+        z.null(),
+        z.iso.date().transform((d) => new Date(`${d}T12:00:00Z`)),
+        z.iso.datetime({ offset: true }).transform((d) => new Date(d)),
+      ], { message: "dueDate must be a date (YYYY-MM-DD) or an ISO 8601 date-time" }),
+    ),
+  ])
+  .optional();
+
+const fields = {
+  title: taskText("title", { min: 2, max: 200 }),
+  description: z.union([z.null(), taskText("description", { max: 2000 }).transform(blankToNull)]).optional(),
+  status: z.enum(TASK_STATUS_VALUES, { message: `status must be one of: ${TASK_STATUS_VALUES.join(", ")}` }).optional(),
+  priority: z.number().int().min(0).max(10).optional(),
+  percentComplete: z.number().int().min(0).max(100).optional(),
+  dueDate,
+};
+
+export const ApiV1TaskKey = taskText("externalKey", { min: 1, max: 200 });
+
+export const ApiV1CreateTaskSchema = z.object({ ...fields, externalKey: ApiV1TaskKey.optional() });
+
+export const ApiV1UpdateTaskSchema = z
+  .object({ ...fields, title: fields.title.optional() })
+  .refine((o) => Object.values(o).some((v) => v !== undefined), { message: "Send at least one field to change" });
+
+export const ApiV1BatchTasksSchema = z.object({
+  tasks: z
+    .array(z.object({ ...fields, title: fields.title.optional(), externalKey: ApiV1TaskKey }))
+    .min(1, "tasks must have at least one item")
+    .max(TASKS_BATCH_MAX, `tasks can have at most ${TASKS_BATCH_MAX} items`)
+    .refine((a) => new Set(a.map((t) => t.externalKey)).size === a.length, { message: "Each externalKey may appear only once per batch" }),
+});
+
+export const ApiV1ListTasksSchema = z.object({
+  status: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : undefined))
+    .pipe(z.array(z.enum(TASK_STATUS_VALUES, { message: `status must be one of: ${TASK_STATUS_VALUES.join(", ")}` })).optional()),
+  externalKeyPrefix: z.string().trim().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(TASKS_LIST_MAX).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export type ApiV1Task = {
+  id: string;
+  externalKey: string | null;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: number;
+  percentComplete: number;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+};

@@ -540,6 +540,9 @@ model Task {
   priority        Int       @default(5)
   percentComplete Int       @default(0)
   dueDate         DateTime?
+  // Fork addition (Tasks API): your own id for a task created through /api/v1/tasks, unique per user,
+  // so a script can update the same task instead of creating a duplicate. Null for tasks made in the app.
+  externalKey     String?
 
   activityTypeId String?
   activityType   ActivityType? @relation(fields: [activityTypeId], references: [id])
@@ -552,6 +555,7 @@ model Task {
   @@index([userId])
   @@index([userId, status])
   @@index([userId, activityTypeId])
+  @@unique([userId, externalKey])
   @@index([userId, dueDate])
 }
 
