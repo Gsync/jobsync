@@ -1,4 +1,19 @@
-# JobSync
+# JobSync (anishTPM fork)
+
+> **This is a personal fork of [Gsync/jobsync](https://github.com/Gsync/jobsync), currently on upstream v1.2.2.**
+> Everything below this box is the upstream README. The changes that exist only in this fork:
+
+| Change | What it adds | Where |
+|---|---|---|
+| **Bulk Edit** | Select several jobs in My Jobs (cards or table) and change their status or discovery status in one go; each job's timeline is updated like a single change | `src/components/myjobs/BulkActionsBar.tsx`, `src/actions/job/status.ts` (`bulkUpdateJobs`) |
+| **Bulk Analyze** | On an automation's detail page, AI-match every discovered job that hasn't been analysed yet, one at a time | `src/actions/automation/bulkAnalyze.ts`, discovered-jobs list |
+| **MCP `set_job_status` tool** | Change the status of any job you own from an MCP client (stock `update_job` only touches jobs created over MCP) | `src/lib/mcp/tools/setJobStatus.ts` |
+| **`appliedDate` in MCP `list_jobs`** | Each listed job also returns its applied date | `src/lib/mcp/tools/listJobs.ts` |
+| **Tasks REST API** | `GET/POST /api/v1/tasks`, `PATCH /api/v1/tasks/{id}` and `PUT /api/v1/tasks/batch` (upsert up to 200 tasks by your own `externalKey`), with the same token, scopes, errors and rate limit as the jobs API. Adds a nullable `Task.externalKey` column (migration `20261203000000_task_external_key`) | `src/app/api/v1/tasks/`, [wiki/api.md → Tasks API](./wiki/api.md#what-does-this-forks-tasks-api-add) |
+
+Upgrading: merge the next upstream release tag into a branch, resolve the files above, run the tests, then update `main`. Branch `legacy-v1.1.19` keeps the pre-1.2 fork.
+
+---
 
 <p align="center"><strong>The self-hosted job search assistant with AI-powered resume review, job matching, and automated discovery</strong></p>
 

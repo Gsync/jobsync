@@ -23,10 +23,10 @@ import { handleFindJob } from "@/lib/mcp/tools/findJob";
 const FIXTURE = path.join(__dirname, "fixtures/mcpToolsList.json");
 
 describe("MCP tools/list parity", () => {
-  it("lists the eleven tools with unchanged names, descriptions and input schemas", async () => {
+  it("lists the twelve tools (eleven upstream + the fork's set_job_status) with unchanged names, descriptions and input schemas", async () => {
     const tools = await listTools(POST);
     const expected = JSON.parse(readFileSync(FIXTURE, "utf8"));
-    expect(tools).toHaveLength(11);
+    expect(tools).toHaveLength(12);
     expect(tools).toEqual(expected);
   });
 

@@ -37,6 +37,10 @@ const NEXTAUTH = "src/app/api/auth/[...nextauth]/route.ts";
 const MCP = "src/app/api/mcp/route.ts";
 const V1_PING = "src/app/api/v1/ping/route.ts";
 const V1_JOBS = "src/app/api/v1/jobs/route.ts";
+// Fork addition (Tasks API): same PAT auth as V1_JOBS, through guard() in src/lib/apiV1/tasks.ts
+const V1_TASKS = "src/app/api/v1/tasks/route.ts";
+const V1_TASK = "src/app/api/v1/tasks/[id]/route.ts";
+const V1_TASKS_BATCH = "src/app/api/v1/tasks/batch/route.ts";
 
 export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
@@ -105,6 +109,55 @@ export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
     file: V1_JOBS,
     target: "/api/v1/jobs",
+    check: "proxy-coverage",
+    category: "alternate-auth",
+    reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
+  },
+  {
+    file: V1_TASKS,
+    target: "GET",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through guard() → authenticateApiV1 (src/lib/apiV1/tasks.ts)",
+  },
+  {
+    file: V1_TASKS,
+    target: "POST",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through guard() → authenticateApiV1 (src/lib/apiV1/tasks.ts)",
+  },
+  {
+    file: V1_TASK,
+    target: "PATCH",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through guard() → authenticateApiV1 (src/lib/apiV1/tasks.ts)",
+  },
+  {
+    file: V1_TASKS_BATCH,
+    target: "PUT",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through guard() → authenticateApiV1 (src/lib/apiV1/tasks.ts)",
+  },
+  {
+    file: V1_TASKS,
+    target: "/api/v1/tasks",
+    check: "proxy-coverage",
+    category: "alternate-auth",
+    reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
+  },
+  {
+    file: V1_TASK,
+    target: "/api/v1/tasks/test-id",
+    check: "proxy-coverage",
+    category: "alternate-auth",
+    reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
+  },
+  {
+    file: V1_TASKS_BATCH,
+    target: "/api/v1/tasks/batch",
     check: "proxy-coverage",
     category: "alternate-auth",
     reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",

@@ -1,10 +1,12 @@
 "use client";
 import {
   Calendar,
+  CheckSquare,
   DollarSign,
   MapPin,
   Pencil,
   PlusCircle,
+  Square,
   StickyNote,
   Trash,
 } from "lucide-react";
@@ -23,6 +25,12 @@ import { JobStatusBadge } from "./JobStatusBadge";
 import { JobActionsMenu } from "./JobActionsMenu";
 import { MatchJobButton } from "./MatchJobButton";
 import { CompanyLogo } from "./CompanyLogo";
+import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
+
+type SelectionState = {
+  selectedIds: Set<string>;
+  onToggle: (id: string) => void;
+};
 
 type JobCardProps = {
   job: JobResponse;
@@ -31,6 +39,7 @@ type JobCardProps = {
   onChangeJobStatus: (id: string, status: JobStatus) => void;
   onAddNote: (jobId: string) => void;
   onDeleteJob: (jobId: string) => void;
+  selection?: SelectionState;
 };
 
 export function JobCard({
@@ -40,12 +49,28 @@ export function JobCard({
   onChangeJobStatus,
   onAddNote,
   onDeleteJob,
+  selection,
 }: JobCardProps) {
   const notesCount = job._count?.Notes ?? 0;
+  const isSelected = !!selection && selection.selectedIds.has(job.id);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+    <div className={`flex flex-col gap-3 rounded-lg border bg-card p-4 ${isSelected ? "ring-2 ring-primary" : ""}`}>
       <div className="flex items-start gap-3">
+        {selection && (
+          <button
+            type="button"
+            onClick={() => selection.onToggle(job.id)}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={isSelected ? "Deselect" : "Select"}
+          >
+            {isSelected ? (
+              <CheckSquare className="h-5 w-5 text-primary" />
+            ) : (
+              <Square className="h-5 w-5 text-muted-foreground" />
+            )}
+          </button>
+        )}
         <CompanyLogo
           logoUrl={job.Company?.logoUrl}
           className="h-10 w-10 min-w-10"
@@ -120,6 +145,7 @@ export function JobCard({
       <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
         <div className="flex min-w-0 items-center gap-2">
           <JobStatusBadge job={job} />
+          <DiscoveryStatusBadge job={job} />
           <span className="truncate text-xs text-muted-foreground">
             {[
               getJobTypeLabel(job.jobType),

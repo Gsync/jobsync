@@ -26,6 +26,7 @@ export async function handleListJobs(
         id: true,
         jobUrl: true,
         createdAt: true,
+        appliedDate: true,
         Status: { select: { value: true } },
         JobTitle: { select: { label: true } },
         Company: { select: { label: true } },
@@ -43,6 +44,7 @@ export async function handleListJobs(
       location: row.Location?.label ?? null,
       status: row.Status.value,
       createdAt: row.createdAt.toISOString(),
+      appliedDate: row.appliedDate ? row.appliedDate.toISOString() : null,
       jobUrl: row.jobUrl,
     }));
     const nextOffset = rows.length > limit ? offset + limit : null;
