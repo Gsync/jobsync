@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { TELEMETRY_ENABLED } from "./config";
+import { PHOENIX_ENABLED, TELEMETRY_ENABLED } from "./config";
 import { activeSpanStorage, currentSpan } from "./context";
 import { enqueueSpan, type Attrs } from "./otlp";
+import { enqueuePhoenixSpan } from "./phoenix";
+
+const sendSpan = PHOENIX_ENABLED ? enqueuePhoenixSpan : enqueueSpan;
 
 export type Span = {
   traceId: string;
@@ -70,7 +73,7 @@ export function startSpan(name: string, attrs?: Attrs): Span {
           // Keep whatever was collected before the bad object.
         }
         try {
-          enqueueSpan({
+          sendSpan({
             name,
             traceId,
             spanId,

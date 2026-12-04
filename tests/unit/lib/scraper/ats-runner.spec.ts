@@ -8,6 +8,7 @@ vi.mock("@/generated/prisma/client", () => {
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
+      updateManyAndReturn: vi.fn(),
     },
     automation: { findUnique: vi.fn(), update: vi.fn() },
     resume: { findUnique: vi.fn() },
@@ -59,7 +60,12 @@ vi.mock("@/lib/ai", async (orig) => {
   return { ...actual, getModel: vi.fn().mockResolvedValue({}) };
 });
 
-import { runAutomation } from "@/lib/scraper/runner";
+vi.mock("@/lib/telemetry/config", async (original) => ({
+  ...await original<typeof import("@/lib/telemetry/config")>(), METRICS_ENABLED: true,
+}));
+import { resetMetricsForTests } from "@/lib/telemetry/metrics";
+import { reapStaleRuns } from "@/lib/scheduler";
+import { runAutomation, AutomationAlreadyRunningError } from "@/lib/scraper/runner";
 import { searchGreenhouseJobs } from "@/lib/scraper/greenhouse";
 import { searchLeverJobs } from "@/lib/scraper/lever";
 import { generateText } from "ai";
@@ -107,6 +113,7 @@ const leverAutomation: Automation = {
 describe("runAutomation (lever)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetMetricsForTests();
 
     (prisma.automationRun.create as any).mockResolvedValue({ id: "run1" });
     (prisma.automationRun.update as any).mockResolvedValue({
@@ -144,6 +151,58 @@ describe("runAutomation (lever)", () => {
     (generateText as any).mockResolvedValue({
       text: "SCORES: match=90 recommendation=strong match\n\n## Summary\nGreat fit",
     });
+  });
+
+  it("counts a slow run once with its final persisted result", async () => {
+    vi.mocked(prisma.automationRun.updateManyAndReturn).mockResolvedValueOnce([{ id: "run1" }] as never);
+    vi.mocked(searchLeverJobs).mockImplementationOnce(async () => {
+      expect(await reapStaleRuns()).toBe(1);
+      return { jobs: [], errors: [] };
+    });
+    expect((await runAutomation(leverAutomation)).status).toBe("completed");
+    expect(prisma.automationRun.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { id: "run1" }, data: expect.objectContaining({ status: "completed" }),
+    }));
+    expect(globalThis.jobsyncMetrics?.runs.get("completed")).toBe(1);
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(0);
+  });
+
+  it("counts only completion when the stale update response arrives late", async () => {
+    let release!: () => void;
+    let cleanup!: Promise<number>;
+    vi.mocked(prisma.automationRun.updateManyAndReturn).mockImplementationOnce(() =>
+      new Promise(resolve => { release = () => resolve([{ id: "run1" }]); }) as never,
+    );
+    vi.mocked(searchLeverJobs).mockImplementationOnce(async () => {
+      cleanup = reapStaleRuns();
+      return { jobs: [], errors: [] };
+    });
+
+    expect((await runAutomation(leverAutomation)).status).toBe("completed");
+    release();
+    expect(await cleanup).toBe(1);
+    expect(globalThis.jobsyncMetrics?.runs.get("completed")).toBe(1);
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(0);
+  });
+
+  it("counts the last persisted result when the schedule write fails", async () => {
+    vi.mocked(prisma.resume.findUnique).mockResolvedValueOnce(null);
+    vi.mocked(prisma.automation.update).mockRejectedValue(Error("schedule write failed"));
+    await expect(runAutomation(leverAutomation)).rejects.toThrow("schedule write failed");
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(1);
+  });
+
+  it("counts nothing for a refused claim", async () => {
+    vi.mocked(prisma.automationRun.create).mockRejectedValueOnce({ code: "P2002" });
+    await expect(runAutomation(leverAutomation)).rejects.toBeInstanceOf(AutomationAlreadyRunningError);
+    expect(globalThis.jobsyncMetrics).toBeUndefined();
+  });
+
+  it("releases its live id if finalization throws", async () => {
+    vi.mocked(prisma.resume.findUnique).mockRejectedValueOnce(Error("load failed"));
+    vi.mocked(prisma.automationRun.update).mockRejectedValueOnce(Error("write failed"));
+    await expect(runAutomation(leverAutomation)).rejects.toThrow("write failed");
+    expect(globalThis.jobsyncMetrics?.live.size).toBe(0);
   });
 
   it("dispatches to the Lever provider (reads the lever config key), not Greenhouse", async () => {

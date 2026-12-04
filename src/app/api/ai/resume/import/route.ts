@@ -19,6 +19,7 @@ import {
   buildResumeImportPrompt,
 } from "@/lib/ai/prompts/resume-import";
 import {
+  contentAttrs,
   genAiRequestAttrs,
   genAiResponseAttrs,
   inputSizeAttrs,
@@ -182,12 +183,13 @@ export const POST = async (req: NextRequest) => {
           openai: { strictJsonSchema: false },
           openaiCompatible: { strictJsonSchema: false, chat_template_kwargs: { enable_thinking: false } },
         },
-        onEnd: ({ usage, finishReason }) => {
+        onEnd: ({ usage, finishReason, text }) => {
           clearTimeout(timer);
           void importUsage.finish({ usage, finishReason });
-          importSpan.end(
-            genAiResponseAttrs({ usage, finishReason }),
-          );
+          importSpan.end({
+            ...genAiResponseAttrs({ usage, finishReason }),
+            ...contentAttrs({ output: text }),
+          });
         },
         onError: ({ error }) => {
           clearTimeout(timer);

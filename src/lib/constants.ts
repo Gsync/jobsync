@@ -230,6 +230,7 @@ export const APP_CONSTANTS = {
   // Telemetry (OTLP export)
   // Flush cadence. A batch is never serialized in the enqueueing caller's
   // stack — reaching the batch size only arms the timer.
+  TELEMETRY_METRICS_INTERVAL_MS: 60_000,
   TELEMETRY_FLUSH_INTERVAL_MS: 5_000,
   // Consecutive-failure backoff, resets to the first entry on any success.
   // A collector down for a day is retried a few dozen times, not 17,000.

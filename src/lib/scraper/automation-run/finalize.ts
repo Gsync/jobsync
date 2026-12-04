@@ -1,3 +1,4 @@
+import { recordPersistedRunResult } from "@/lib/telemetry";
 import db from "@/lib/db";
 import { recordRunNotifications } from "@/lib/notifications/record";
 import type { AutomationRunStatus } from "@/models/automation.model";
@@ -42,6 +43,8 @@ export async function finalizeRun(
       completedAt: new Date(),
     },
   });
+
+  recordPersistedRunResult(runId, data.status);
 
   await db.automation.update({
     where: { id: run.automationId },

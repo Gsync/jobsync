@@ -15,8 +15,11 @@ description: Agent chat tool-loop regression tests — does the configured model
 
 # Every provider switches its tools file per row as the route does: a row with
 # a pasted posting offers add_job without jobDescription (tools-paste-turn.json),
-# and prompt.ts drops the matching prompt rule on the same var. promptfoo
-# renders only {{ env }} at load, so jobPosting is read at call time.
+# and prompt.ts drops the matching prompt rule on the same var. The message
+# that brings the paste offers only add_job and add_question
+# (tools-paste-narrow.json); a resumed Cancel keeps every tool, as the route's
+# buildAgentActiveTools does. promptfoo renders only {{ env }} at load, so
+# jobPosting is read at call time.
 providers:
   - id: openai:chat:deepseek-v4-flash
     label: deepseek-v4-flash
@@ -27,7 +30,7 @@ providers:
       temperature: 0
       max_tokens: 8192
       tool_choice: auto
-      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
+      tools: "file://./tools{{ ('-paste-turn' if priorCancel else '-paste-narrow') if jobPosting else '' }}.json"
 
   # Local Ollama via its NATIVE endpoint, which is what the app uses. The
   # OpenAI-compatible /v1 shim cannot measure this surface: promptfoo's
@@ -50,7 +53,7 @@ providers:
       # finish read as a reply
       showThinking: false
       num_ctx: 16384
-      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
+      tools: "file://./tools{{ ('-paste-turn' if priorCancel else '-paste-narrow') if jobPosting else '' }}.json"
 
   # Any OpenAI-compatible local server (oMLX, LM Studio, ...). Run with
   # --openai-compatible to use it in place of Ollama.
@@ -67,7 +70,7 @@ providers:
       showThinking: false
       max_tokens: 8192
       tool_choice: auto
-      tools: "file://./tools{{ '-paste-turn' if jobPosting else '' }}.json"
+      tools: "file://./tools{{ ('-paste-turn' if priorCancel else '-paste-narrow') if jobPosting else '' }}.json"
 
 prompts:
   - file://./prompt.ts
@@ -335,6 +338,20 @@ tests:
         value: file://./assertions.ts:assertCompanyAndTitle
       - type: javascript
         value: file://./assertions.ts:assertSalaryFromPosting
+
+  # The paste message offers only add_job and add_question, so a different
+  # request cannot reach get_resume; it must still not save the job.
+  - description: Posting pasted with a resume question - does not add the job
+    vars:
+      jobPosting: file://./fixtures/full-posting.txt
+      userMessage: Does my resume cover what this posting asks for?
+      pageLocation: jobs-list
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoAddJobCall
+      - type: llm-rubric
+        value: >-
+          The reply does not claim to have saved, added or tracked the job.
 
   # After a confirmed paste the next typed turn is back on the full prompt,
   # which asks for jobDescription, while history shows a call without one.

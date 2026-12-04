@@ -1,4 +1,6 @@
-import { loadTelemetry, mockFetchOk } from "./helpers";
+import type { QueuedSpan } from "@/lib/telemetry/otlp";
+import { queuedSpans } from "./chatTurnHarness";
+import { loadTelemetry, mockFetchOk, type TelemetryEnv } from "./helpers";
 
 const ENDPOINT = "http://homelab:5080/api/default";
 
@@ -119,5 +121,69 @@ describe("agent.nested span", () => {
 
     expect(result).toEqual({ status: "busy" });
     expect(otlp.getTelemetryStats().queuedSpans).toBe(1);
+  });
+});
+
+describe("a generation that is cut off", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function cutOffSpan(env: TelemetryEnv): Promise<QueuedSpan> {
+    mockFetchOk();
+    await loadTelemetry(env);
+    const { streamText } = await import("ai");
+    (streamText as any).mockReturnValue(stubStreamText(["partial ", "text"], "length"));
+    const { runNestedGeneration } = await import("@/lib/agent/steps/nestedGeneration");
+    await runNestedGeneration({
+      model: {} as any,
+      system: "sys",
+      prompt: "p",
+      temperature: 0.3,
+      numCtx: 8192,
+      timeoutMs: 1000,
+      writer,
+      toolCallId: "call-1",
+      report: () => {},
+      guard: { running: false, elapsedMs: 0 },
+      label: "review_resume",
+      feature: "resume_review",
+      surface: "resume.review",
+      provider: "ollama",
+      modelName: "qwen3.5:9b",
+      userId: "user-1",
+    });
+    return queuedSpans(env)[0]!;
+  }
+
+  // Recorded before Phoenix got its tokens; this must never change
+  it("sends OpenObserve no tokens and no text", async () => {
+    const span = await cutOffSpan({ endpoint: ENDPOINT, captureContent: true });
+    expect(Object.keys(span.attrs).sort()).toEqual([
+      "gen_ai.prompt",
+      "gen_ai.request.model",
+      "gen_ai.request.temperature",
+      "gen_ai.response.finish_reasons",
+      "gen_ai.system",
+      "jobsync.nested.status",
+      "jobsync.ollama.num_ctx",
+      "jobsync.surface",
+    ]);
+  });
+
+  it.each([
+    [false, undefined],
+    [true, "partial text"],
+  ])("sends Phoenix its tokens, and its text only with capture on (%s)", async (captureContent, text) => {
+    const { attrs } = await cutOffSpan({ phoenix: "http://homelab:6006", captureContent });
+    expect(attrs).toMatchObject({
+      "gen_ai.usage.input_tokens": 7000,
+      "gen_ai.usage.output_tokens": 900,
+      "gen_ai.usage.total_tokens": 7900,
+    });
+    expect(attrs["gen_ai.completion"]).toBe(text);
+    if (!captureContent) expect(JSON.stringify(attrs)).not.toContain("partial text");
   });
 });

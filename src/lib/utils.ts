@@ -42,6 +42,11 @@ export function capitalize(str: string): string {
 
 export function handleError(error: unknown, msg = "Server Error.") {
   console.error(error, msg);
+  try {
+    globalThis.jobsyncOnActionError?.();
+  } catch {
+    // Preserve the original action error if the metrics hook fails.
+  }
   if (error instanceof Error) {
     if (error.message === "fetch failed") {
       error.message =

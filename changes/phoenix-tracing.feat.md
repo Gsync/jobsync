@@ -1,0 +1,1 @@
+Send AI chat and job-matching traces to a self-hosted Phoenix server to see each conversation, model call and tool call, send memory, error and automation run metrics to OpenObserve when `OTEL_METRICS_ENABLED` is on, and fix an automation being skipped after a restart interrupted its run.

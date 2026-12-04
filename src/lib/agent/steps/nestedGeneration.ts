@@ -6,6 +6,7 @@ import {
   genAiRequestAttrs,
   genAiResponseAttrs,
   log,
+  PHOENIX_ENABLED,
   runInSpan,
   startSpan,
   type Surface,
@@ -183,7 +184,9 @@ export async function runNestedGeneration({
           log.warn(`[agent-chat] ${label} stream error`, { error: String(providerError) });
         }
         span.setError(providerError ?? new Error(`finishReason=${finishReason}`));
-        endGeneration("incomplete", genAiResponseAttrs({ finishReason }));
+        endGeneration("incomplete", genAiResponseAttrs(
+          PHOENIX_ENABLED ? { usage: tokens, finishReason, text } : { finishReason },
+        ));
         return { status: "incomplete" };
       }
 

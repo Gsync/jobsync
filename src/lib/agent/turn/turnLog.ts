@@ -1,6 +1,7 @@
 import { isToolUIPart, type LanguageModelUsage, type UIMessage } from "ai";
 import { ollamaTimingAttrs, type OllamaTimings } from "@/lib/ai/ollamaTimings";
-import { genAiResponseAttrs, log, runInSpan, type Span } from "@/lib/telemetry";
+import { genAiResponseAttrs, log, PHOENIX_ENABLED, runInSpan, type Span } from "@/lib/telemetry";
+import type { AiCallStatus } from "@/models/aiUsage.model";
 import type { TurnPrefixMetrics } from "./turnMetrics";
 
 export type TurnLogFields = TurnPrefixMetrics & Partial<OllamaTimings> & {
@@ -21,6 +22,12 @@ export type TurnLogFields = TurnPrefixMetrics & Partial<OllamaTimings> & {
 // posting and never the extracted arguments.
 function logTurn(fields: TurnLogFields) {
   log.info("[agent-chat] turn", fields);
+}
+
+export function markTurn(span: Span, status: AiCallStatus, failure: unknown) {
+  if (!PHOENIX_ENABLED) return;
+  span.setAttrs({ "jobsync.turn.status": status });
+  if (status !== "ok") span.setError(failure);
 }
 
 export function endTurnSpan(span: Span, fields: TurnLogFields, response: {

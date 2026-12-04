@@ -1,5 +1,5 @@
 import type { LanguageModelUsage } from "ai";
-import { CAPTURE_CONTENT } from "./config";
+import { CAPTURE_CONTENT, PHOENIX_ENABLED } from "./config";
 import type { Attrs } from "./otlp";
 
 // The field you group by when comparing quality across surfaces. Fixed at six
@@ -69,6 +69,15 @@ export function genAiResponseAttrs(input: {
   if (CAPTURE_CONTENT && input.toolCalls !== undefined) {
     attrs["gen_ai.response.tool_calls"] = input.toolCalls;
   }
+  return attrs;
+}
+
+// Phoenix's own keys, so OpenObserve-only output never gains them.
+export function contentAttrs(content: { input?: unknown; output?: unknown }): Attrs {
+  const attrs: Attrs = {};
+  if (!PHOENIX_ENABLED || !CAPTURE_CONTENT) return attrs;
+  if (content.input !== undefined) attrs["input.value"] = content.input;
+  if (content.output !== undefined) attrs["output.value"] = content.output;
   return attrs;
 }
 

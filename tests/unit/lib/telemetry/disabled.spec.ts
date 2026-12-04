@@ -43,6 +43,27 @@ describe("telemetry config", () => {
       "X-Extra": "1",
     });
   });
+  it("turns Phoenix on by its own setting and builds its url", async () => {
+    const { config } = await loadTelemetry({
+      phoenix: "http://homelab:6006/",
+      phoenixKey: "k",
+      serviceName: "job sync/a",
+    });
+    expect(config.OPENOBSERVE_ENABLED).toBe(false);
+    expect(config.TELEMETRY_ENABLED).toBe(true);
+    expect(config.PHOENIX_URL).toBe("http://homelab:6006/v1/projects/job%20sync-a/spans");
+    expect(config.PHOENIX_HEADERS).toEqual({ Authorization: "Bearer k" });
+  });
+
+  it("sends no key when none is set, and captures content with Phoenix alone", async () => {
+    const { config } = await loadTelemetry({
+      phoenix: "http://homelab:6006",
+      captureContent: true,
+    });
+    expect(config.PHOENIX_HEADERS).toEqual({});
+    expect(config.CAPTURE_CONTENT).toBe(true);
+  });
+
   it("allocates nothing and never touches fetch when disabled", async () => {
     const fetchMock = mockFetchOk();
     const { span, otlp } = await loadTelemetry();
