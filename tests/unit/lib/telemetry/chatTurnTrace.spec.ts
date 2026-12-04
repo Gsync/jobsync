@@ -61,6 +61,9 @@ function abortMidStream() {
 
 const failingModel = (error: Error) => new MockLanguageModelV4({ doStream: async () => { throw error; } });
 
+// The first turn cold-imports the agent graph, slow on the CI agent
+vi.setConfig({ testTimeout: 30_000 });
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
