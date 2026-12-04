@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-type TelemetryEnv = {
+export type TelemetryEnv = {
   endpoint?: string;
   captureContent?: boolean;
   headers?: string;

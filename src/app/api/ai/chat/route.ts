@@ -72,7 +72,7 @@ export const POST = async (req: NextRequest) => {
   // Write-on-receipt. The user's message and the posting they pasted are the
   // expensive half to reproduce, so they are durable before the model is
   // called — a reload, an error or a stop() mid-stream cannot lose them.
-  await saveChatConversation(messages);
+  const { conversationId } = await saveChatConversation(messages);
 
   let resolved;
   try {
@@ -110,7 +110,7 @@ export const POST = async (req: NextRequest) => {
 
   return createUIMessageStreamResponse({
     stream: runChatTurn({
-      userId, messages, modelMessages, historyDropped, pageContext, pastedText,
+      userId, messages, modelMessages, historyDropped, pageContext, pastedText, conversationId,
       ai: { ...resolved.config, model }, requestSignal: req.signal,
     }),
   });

@@ -7,19 +7,22 @@ import {
 import { APP_CONSTANTS, TEMPERATURES } from "@/lib/constants";
 import type { AiConfig } from "@/lib/ai/aiConfig";
 import { addOllamaTimings, readOllamaTimings, type OllamaTimings } from "@/lib/ai/ollamaTimings";
-import { startAiCall, usageOfSteps, type TokenUsage } from "@/lib/aiUsage/tracker";
-import { genAiRequestAttrs, runInSpan, startSpan, SURFACES } from "@/lib/telemetry";
+import { startAiCall, statusOf, usageOfSteps, type TokenUsage } from "@/lib/aiUsage/tracker";
+import { contentAttrs, genAiRequestAttrs, PHOENIX_ENABLED, runInSpan, startSpan, SURFACES } from "@/lib/telemetry";
 import { AGENT_TURN_TIMEOUT_PART_TYPE, type PageContext } from "@/models/agent.model";
 import { mapAgentError } from "../errors";
 import { agentChatSystemPrompt } from "../prompt";
 import { findChatAddedJobId } from "../steps/jobLookup";
 import type { NestedGenerationGuard } from "../steps/nestedGeneration";
 import { buildAgentActiveTools, buildAgentStopWhen, buildAgentToolApproval, buildAgentTools } from "../tools";
+import { traceModelCalls } from "./modelCallSpans";
 import { persistTurn } from "./persistTurn";
 import { repairStringifiedInput } from "./repairToolInput";
 import { directCallFor, recordToolProgress, runToolDirect, type DirectRun } from "./runToolDirect";
 import { measureTurnPrefix, type TurnPrefixMetrics } from "./turnMetrics";
-import { buildTurnLogFields, endTurnSpan } from "./turnLog";
+import { traceTools } from "./traceTools";
+import { turnInputText, turnOutputText } from "./turnContent";
+import { buildTurnLogFields, endTurnSpan, markTurn } from "./turnLog";
 
 // The model answers an invalid call next step; the SDK also passes its message
 function isInvalidToolCall(error: unknown): boolean {
@@ -33,6 +36,8 @@ export function runChatTurn(input: {
   historyDropped: number;
   pageContext?: PageContext;
   pastedText?: string;
+  // Absent when saving the conversation failed
+  conversationId?: string;
   ai: AiConfig & { model: LanguageModel };
   requestSignal: AbortSignal;
 }): ReadableStream<UIMessageChunk> {
@@ -76,6 +81,11 @@ export function runChatTurn(input: {
       prompt: modelMessages,
     }),
     "jobsync.user_id": userId,
+    ...(PHOENIX_ENABLED && { "session.id": input.conversationId }),
+  });
+
+  const modelCalls = traceModelCalls(turnSpan, {
+    provider, model: modelName, temperature: TEMPERATURES.ANALYSIS, numCtx,
   });
 
   // The SDK rewraps mapped errors. Log each failure once across both streams.
@@ -102,7 +112,7 @@ export function runChatTurn(input: {
         };
         turnTimeout.addEventListener("abort", onTurnTimeout, { once: true });
         const progress = recordToolProgress(writer);
-        const tools = buildAgentTools({
+        const tools = traceTools(buildAgentTools({
           userId,
           pastedText,
           pageContext,
@@ -112,7 +122,7 @@ export function runChatTurn(input: {
           modelName,
           writer: progress.writer,
           nestedGuard,
-        });
+        }));
         const toolApproval = buildAgentToolApproval(pastedText);
         // Every tool stays built, so history, direct runs and approvals keep them
         const activeTools = buildAgentActiveTools(messages.at(-1));
@@ -152,6 +162,7 @@ export function runChatTurn(input: {
             openai: { store: false },
           },
           include: { rawChunks: true },
+          ...modelCalls.callbacks,
           onStepEnd: ({ usage }) => {
             if (usage.inputTokens !== undefined) {
               stepMax.maxStepPromptTokens = Math.max(stepMax.maxStepPromptTokens ?? 0, usage.inputTokens);
@@ -192,7 +203,7 @@ export function runChatTurn(input: {
           }),
         );
       }),
-    onEnd: async ({ messages: finalMessages, responseMessage, isAborted }) => {
+    onEnd: async ({ messages: finalMessages, responseMessage, isAborted, finishReason }) => {
       // A finished turn must not leave a closure pinned on the 360s timer.
       if (onTurnTimeout) turnTimeout.removeEventListener("abort", onTurnTimeout);
       const fields = {
@@ -204,9 +215,21 @@ export function runChatTurn(input: {
         ...timings,
         ...stepMax,
       };
-      endTurnSpan(turnSpan, fields, { usage: turnUsage, finishReason: turnFinishReason });
       // Cancellation can fire before the SDK sets isAborted.
       const aborted = isAborted || turnSignal.aborted;
+      // A turn without a model call reports through the UI stream
+      const endReason = turnUsageTracker ? turnFinishReason : finishReason;
+      const status = statusOf({ finishReason: endReason, error: turnError, abortedBy: turnSignal });
+      const failure = status === "error" ? (turnError ?? endReason) : status;
+      modelCalls.endOpen(failure);
+      markTurn(turnSpan, status, failure);
+      if (PHOENIX_ENABLED) {
+        turnSpan.setAttrs(contentAttrs({
+          input: turnInputText(messages),
+          output: turnOutputText(messages, responseMessage),
+        }));
+      }
+      endTurnSpan(turnSpan, fields, { usage: turnUsage, finishReason: turnFinishReason });
       void turnUsageTracker?.finish({
         usage: aborted ? turnAbortUsage : turnUsage,
         finishReason: turnFinishReason,

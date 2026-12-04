@@ -10,7 +10,7 @@ const { save, update, load, startUsage, createJob, resolveResume, resolveJob, ba
   bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   resolveResume: vi.fn(async (..._args: unknown[]) => ({ status: "no_resumes" })),
   resolveJob: vi.fn(async (..._args: unknown[]) => ({ status: "no_job" })),
-  save: vi.fn(), update: vi.fn(), load: vi.fn(async () => ({ success: true, data: [] as unknown[] })),
+  save: vi.fn(async (..._args: any[]) => ({ success: true, conversationId: "conv-1" })), update: vi.fn(), load: vi.fn(async () => ({ success: true, data: [] as unknown[] })),
   startUsage: vi.fn(() => ({ markFirstToken: vi.fn(), finish: vi.fn() })), createJob: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ default: { question: bank } }));

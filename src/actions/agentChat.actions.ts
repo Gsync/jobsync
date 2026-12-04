@@ -34,7 +34,7 @@ export const getChatConversation = async (): Promise<{
 
 export const saveChatConversation = async (
   messages: UIMessage[],
-): Promise<{ success: boolean; message?: string }> => {
+): Promise<{ success: boolean; conversationId?: string; message?: string }> => {
   try {
     const user = await requireUser();
 
@@ -43,13 +43,14 @@ export const saveChatConversation = async (
     );
     const serialized = JSON.stringify(trimmed);
 
-    await prisma.chatConversation.upsert({
+    const { id } = await prisma.chatConversation.upsert({
       where: { userId: user.id },
       update: { messages: serialized },
       create: { userId: user.id, messages: serialized },
+      select: { id: true },
     });
 
-    return { success: true };
+    return { success: true, conversationId: id };
   } catch (error) {
     return handleError(error, "Failed to save the conversation.");
   }

@@ -137,6 +137,33 @@ describe("resume import usage", () => {
   });
 });
 
+describe("resume import answer", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  async function endedWith(setting: string) {
+    vi.stubEnv(setting, "http://homelab");
+    vi.stubEnv("OTEL_CAPTURE_CONTENT", "true");
+    vi.resetModules();
+    // The mock above keeps the telemetry module loaded without these settings
+    vi.doMock("@/lib/telemetry", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("@/lib/telemetry")>()),
+      startSpan: () => span,
+    }));
+    const route = await import("@/app/api/ai/resume/import/route");
+    await route.POST(req());
+    options.onEnd({ usage: {}, finishReason: "stop", text: '{"summary":"ab"}' });
+    return span.end.mock.calls[0][0];
+  }
+
+  it("is recorded with Phoenix and capture on", async () => {
+    expect(await endedWith("PHOENIX_COLLECTOR_ENDPOINT")).toMatchObject({ "output.value": '{"summary":"ab"}' });
+  });
+
+  it("is not recorded with OpenObserve only", async () => {
+    expect(await endedWith("OTEL_EXPORTER_OTLP_ENDPOINT")).not.toHaveProperty(["output.value"]);
+  });
+});
+
 describe("resume import file path", () => {
   it("c522ba47: refuses a stored path outside the resumes directory before reading it", async () => {
     isResumeFilePath.mockReturnValueOnce(false);

@@ -99,4 +99,23 @@ describe("genai attribute mapping", () => {
       "jobsync.input.truncated": true,
     });
   });
+
+  describe("contentAttrs", () => {
+    const PHOENIX = "http://homelab:6006";
+    const content = { input: { a: 1 }, output: "done" };
+
+    it("holds the input and output with Phoenix and capture on", async () => {
+      const { genai } = await loadTelemetry({ phoenix: PHOENIX, captureContent: true });
+      expect(genai.contentAttrs(content)).toEqual({ "input.value": { a: 1 }, "output.value": "done" });
+      expect(genai.contentAttrs({ output: "done" })).toEqual({ "output.value": "done" });
+    });
+
+    it.each([
+      ["capture off", { phoenix: PHOENIX }],
+      ["OpenObserve only", { endpoint: ENDPOINT, captureContent: true }],
+    ])("is empty with %s", async (_name, env) => {
+      const { genai } = await loadTelemetry(env);
+      expect(genai.contentAttrs(content)).toEqual({});
+    });
+  });
 });

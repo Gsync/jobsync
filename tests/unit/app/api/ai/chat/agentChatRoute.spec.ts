@@ -99,7 +99,7 @@ describe("POST /api/ai/chat", () => {
       config: { provider: "ollama", modelName: "qwen3.5:9b", numCtx: numCtxFor("chat") },
     });
     (getModel as any).mockResolvedValue({ id: "fake-model" });
-    (saveChatConversation as any).mockResolvedValue({ success: true });
+    (saveChatConversation as any).mockResolvedValue({ success: true, conversationId: "conv-1" });
     vi.mocked(getChatConversation).mockResolvedValue({ success: true, data: [] });
   });
 
@@ -147,6 +147,13 @@ describe("POST /api/ai/chat", () => {
     const res = await POST(req({ messages }));
     expect(res.status).toBe(200);
     expect(saveChatConversation).toHaveBeenCalledWith(messages);
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("still answers when saving the conversation fails", async () => {
+    (saveChatConversation as any).mockResolvedValueOnce({ success: false, message: "x" });
+    const res = await POST(req({ messages: [pasteMessage("posting")] }));
+    expect(res.status).toBe(200);
     expect(streamText).toHaveBeenCalledTimes(1);
   });
 

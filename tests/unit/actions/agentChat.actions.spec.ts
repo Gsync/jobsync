@@ -14,7 +14,7 @@ vi.mock("@/generated/prisma/client", () => {
   const mPrismaClient = {
     chatConversation: {
       findUnique: vi.fn(),
-      upsert: vi.fn(),
+      upsert: vi.fn(async () => ({ id: "conv-1" })),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -74,6 +74,12 @@ describe("agentChat actions", () => {
     expect(call.where).toEqual({ userId: "user-1" });
     expect(call.create.userId).toBe("user-1");
     expect(saveChatConversation.length).toBe(1);
+  });
+
+  it("saveChatConversation returns the conversation's id", async () => {
+    (prisma.chatConversation.upsert as any).mockResolvedValueOnce({ id: "conv-1" });
+    expect(await saveChatConversation([msg("a")] as any)).toEqual({ success: true, conversationId: "conv-1" });
+    expect((prisma.chatConversation.upsert as any).mock.calls[0][0].select).toEqual({ id: true });
   });
 
   it("saveChatConversation trims to the newest AGENT_CHAT_MAX_STORED_MESSAGES", async () => {
