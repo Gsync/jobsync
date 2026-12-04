@@ -1,19 +1,22 @@
-# Reference only. jobsync's deploy scripts and Jenkinsfile never touch this
-# file — run Phoenix (Arize's open-source LLM observability UI) wherever you
-# like, e.g. `docker compose -f docker-compose.phoenix.yml up -d`, then open
+# Reference only, for anyone who wants to try Phoenix (Arize's open-source LLM
+# observability UI) themselves. Already run Phoenix? You don't need this file:
+# set PHOENIX_COLLECTOR_ENDPOINT, plus PHOENIX_API_KEY if login is on.
+#
+# jobsync's deploy scripts and Jenkinsfile never touch this file. Start it with
+# `docker compose -f docker-compose.phoenix.yml up -d`, then open
 # http://localhost:6006. Kept separate from docker-compose.otel.yml and
 # docker-compose.observability.yml so its lifecycle is independent of both.
 #
 # Ports bind to loopback by default (local trial). On a homelab host set
 # PHOENIX_BIND=0.0.0.0 in .env and enable PHOENIX_ENABLE_AUTH.
 #
-# Phoenix is its own OTLP collector: the UI and OTLP/HTTP share :6006 (traces
-# go to /v1/traces) and OTLP/gRPC is :4317. Data lives in a SQLite file under
-# ./phoenix-data. Phoenix migrates its own schema on upgrade, so pin the
-# image tag here if you need a stable version.
+# The UI shares :6006 with OTLP/HTTP and the endpoint jobsync posts traces to;
+# OTLP/gRPC is :4317. Data lives in a SQLite file under ./phoenix-data. The
+# image is pinned to the version jobsync was tested with: Phoenix migrates its
+# own schema on upgrade, so back up ./phoenix-data before moving the tag.
 services:
   phoenix:
-    image: arizephoenix/phoenix:latest
+    image: arizephoenix/phoenix:version-22.1.0
     container_name: phoenix
     ports:
       - "${PHOENIX_BIND:-127.0.0.1}:6006:6006"

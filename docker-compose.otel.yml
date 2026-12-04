@@ -1,9 +1,8 @@
 # Merged in explicitly by the Jenkinsfile's Deploy stage:
 #   docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
-# Compose merges environment: by key, so this only ADDS the four OTEL_* keys
-# to the app service — nothing in the base file is replaced. Every one
-# defaults to empty, so an operator who sets nothing in .env gets exactly
-# today's behaviour.
+# Compose merges environment: by key, so this only ADDS the OTEL_* and
+# PHOENIX_* keys to the app service — nothing in the base file is replaced.
+# With neither endpoint set in .env, nothing is recorded or sent.
 services:
   app:
     environment:
@@ -11,3 +10,5 @@ services:
       - OTEL_EXPORTER_OTLP_HEADERS=${OTEL_EXPORTER_OTLP_HEADERS:-}
       - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-jobsync}
       - OTEL_CAPTURE_CONTENT=${OTEL_CAPTURE_CONTENT:-false}
+      - PHOENIX_COLLECTOR_ENDPOINT=${PHOENIX_COLLECTOR_ENDPOINT:-}
+      - PHOENIX_API_KEY=${PHOENIX_API_KEY:-}
