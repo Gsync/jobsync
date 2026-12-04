@@ -80,7 +80,7 @@ Listings only reach AI analysis if they are related to your search strongly enou
 
 ## When does it run, and can I run one now?
 
-An automation runs daily at the hour you chose, in the server's timezone, as long as its status is **active**. Open an automation to run it immediately with **Run Now** — manual runs are limited to **5 per hour**. A run in progress can be stopped with **Abort Run**. If JobSync restarts during a run, that run is marked failed and the automation waits for its next scheduled time.
+An automation runs daily at the hour you chose, in the server's timezone, as long as its status is **active**. Open an automation to run it immediately with **Run Now** — manual runs are limited to **5 per hour**. A run in progress can be stopped with **Abort Run**. If JobSync restarts mid-run, that run is marked failed and the automation waits for its next slot.
 
 The automation's page has three tabs: **Logs** (live output from the current or most recent run), **Discovered Jobs**, and **Run History** (past runs with counts and timings).
 
