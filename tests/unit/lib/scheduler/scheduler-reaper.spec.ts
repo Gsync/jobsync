@@ -5,7 +5,7 @@ const prisma = new PrismaClient({} as never);
 vi.mock("@/generated/prisma/client", () => {
   const m = {
     automationRun: { updateMany: vi.fn() },
-    automation: { count: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+    automation: { count: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
   };
   return {
     PrismaClient: vi.fn(function () {
@@ -24,7 +24,7 @@ vi.mock("@/lib/aiUsage/prune", () => ({ pruneAiCalls: vi.fn() }));
 import cron from "node-cron";
 import { pruneNotifications } from "@/lib/notifications/prune";
 import { pruneAiCalls } from "@/lib/aiUsage/prune";
-import { reapStaleRuns, startScheduler, stopScheduler } from "@/lib/scheduler";
+import { clearInterruptedRuns, reapStaleRuns, startScheduler, stopScheduler } from "@/lib/scheduler";
 
 describe("reapStaleRuns", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -45,6 +45,76 @@ describe("reapStaleRuns", () => {
   it("returns 0 when nothing is stale", async () => {
     (prisma.automationRun.updateMany as any).mockResolvedValue({ count: 0 });
     expect(await reapStaleRuns()).toBe(0);
+  });
+});
+
+describe("clearInterruptedRuns", () => {
+  const NOW = new Date(2026, 11, 3, 10, 0, 0);
+  const UNFINISHED = { in: ["running", "cancelling"] };
+  const updateRuns = vi.mocked(prisma.automationRun.updateMany);
+  const findAutomations = vi.mocked(prisma.automation.findMany);
+  const updateAutomation = vi.mocked(prisma.automation.update);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ now: NOW });
+    findAutomations.mockResolvedValue([]);
+    updateAutomation.mockResolvedValue({} as never);
+    updateRuns.mockResolvedValue({ count: 0 });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("clears running and cancelling runs of any age", async () => {
+    updateRuns.mockResolvedValue({ count: 3 });
+
+    expect(await clearInterruptedRuns()).toBe(3);
+
+    expect(updateRuns).toHaveBeenCalledExactlyOnceWith({
+      where: { status: UNFINISHED },
+      data: { status: "failed", errorMessage: "interrupted", completedAt: NOW },
+    });
+  });
+
+  it("moves a due automation to its next scheduled time, before its run is marked failed", async () => {
+    findAutomations.mockResolvedValue([{ id: "auto-1", scheduleHour: 9 }] as never);
+
+    await clearInterruptedRuns();
+
+    expect(updateAutomation).toHaveBeenCalledExactlyOnceWith({
+      where: { id: "auto-1" },
+      data: { nextRunAt: new Date(2026, 11, 4, 9, 0, 0) },
+    });
+    expect(updateAutomation.mock.invocationCallOrder[0]).toBeLessThan(
+      updateRuns.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("looks only at due automations that have an unfinished run", async () => {
+    await clearInterruptedRuns();
+
+    expect(findAutomations.mock.calls[0]![0]!.where).toEqual({
+      nextRunAt: { lte: NOW },
+      runs: { some: { status: UNFINISHED } },
+    });
+    expect(updateAutomation).not.toHaveBeenCalled();
+  });
+
+  it("returns 0 when the runs cannot be marked", async () => {
+    updateRuns.mockRejectedValue(new Error("db down"));
+    expect(await clearInterruptedRuns()).toBe(0);
+  });
+
+  it("marks no run failed when the next scheduled time cannot be moved", async () => {
+    findAutomations.mockResolvedValue([{ id: "auto-1", scheduleHour: 9 }] as never);
+    updateAutomation.mockRejectedValue(new Error("db down"));
+
+    expect(await clearInterruptedRuns()).toBe(0);
+    expect(updateRuns).not.toHaveBeenCalled();
   });
 });
 

@@ -1,7 +1,9 @@
 import cron, { ScheduledTask } from "node-cron";
 import { SCHEDULER_CONSTANTS } from "@/lib/constants";
 import db from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { runAutomation, AutomationAlreadyRunningError } from "@/lib/scraper";
+import { calculateNextRunAt } from "@/lib/scraper/schedule";
 import { ATS_BOARDS, type JobBoard } from "@/models/automation.model";
 import { log } from "@/lib/telemetry";
 import { pruneNotifications } from "@/lib/notifications/prune";
@@ -179,27 +181,68 @@ export function isSchedulerRunning(): boolean {
   return scheduledTask !== null;
 }
 
+async function markRunsInterrupted(
+  where: Prisma.AutomationRunWhereInput,
+): Promise<number> {
+  const result = await db.automationRun.updateMany({
+    where,
+    data: {
+      status: "failed",
+      errorMessage: "interrupted",
+      completedAt: new Date(),
+    },
+  });
+  return result.count;
+}
+
 // Marks any run stuck in "running" past the stale cutoff as failed. A hard kill
 // mid-run (deploy/OOM/crash) leaves the run row in "running" forever otherwise.
 export async function reapStaleRuns(): Promise<number> {
   const cutoff = new Date(Date.now() - SCHEDULER_CONSTANTS.STALE_RUN_TIMEOUT_MS);
   try {
-    const result = await db.automationRun.updateMany({
-      where: { status: "running", startedAt: { lt: cutoff } },
-      data: {
-        status: "failed",
-        errorMessage: "interrupted",
-        completedAt: new Date(),
-      },
+    const count = await markRunsInterrupted({
+      status: "running",
+      startedAt: { lt: cutoff },
     });
-    if (result.count > 0) {
+    if (count > 0) {
       log.info("[Scheduler] Reaped stale running runs", {
-        "scheduler.reaped_count": result.count,
+        "scheduler.reaped_count": count,
       });
     }
-    return result.count;
+    return count;
   } catch (error) {
     log.error("[Scheduler] Failed to reap stale runs", {
+      error: String(error),
+    });
+    return 0;
+  }
+}
+
+// Startup only: nothing is working yet, so every unfinished run was cut off.
+// Assumes one app copy per database.
+export async function clearInterruptedRuns(): Promise<number> {
+  const unfinished = { status: { in: ["running", "cancelling"] } };
+  try {
+    const due = await db.automation.findMany({
+      where: { nextRunAt: { lte: new Date() }, runs: { some: unfinished } },
+      select: { id: true, scheduleHour: true },
+    });
+    // Moved first: a run that crashes the app must not start again each hour.
+    for (const { id, scheduleHour } of due) {
+      await db.automation.update({
+        where: { id },
+        data: { nextRunAt: calculateNextRunAt(scheduleHour) },
+      });
+    }
+    const count = await markRunsInterrupted(unfinished);
+    if (count > 0) {
+      log.info("[Scheduler] Cleared interrupted runs", {
+        "scheduler.interrupted_count": count,
+      });
+    }
+    return count;
+  } catch (error) {
+    log.error("[Scheduler] Failed to clear interrupted runs", {
       error: String(error),
     });
     return 0;
