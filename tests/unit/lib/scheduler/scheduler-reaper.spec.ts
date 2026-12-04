@@ -4,7 +4,7 @@ const prisma = new PrismaClient({} as never);
 
 vi.mock("@/generated/prisma/client", () => {
   const m = {
-    automationRun: { updateMany: vi.fn() },
+    automationRun: { create: vi.fn(), updateManyAndReturn: vi.fn() },
     automation: { count: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
   };
   return {
@@ -21,6 +21,13 @@ vi.mock("node-cron", () => ({
 vi.mock("@/lib/notifications/prune", () => ({ pruneNotifications: vi.fn() }));
 vi.mock("@/lib/aiUsage/prune", () => ({ pruneAiCalls: vi.fn() }));
 
+vi.mock("@/lib/telemetry/config", async (original) => ({
+  ...await original<typeof import("@/lib/telemetry/config")>(), METRICS_ENABLED: true,
+}));
+import { resetMetricsForTests, startLiveRun } from "@/lib/telemetry/metrics";
+
+beforeEach(resetMetricsForTests);
+
 import cron from "node-cron";
 import { pruneNotifications } from "@/lib/notifications/prune";
 import { pruneAiCalls } from "@/lib/aiUsage/prune";
@@ -30,12 +37,14 @@ describe("reapStaleRuns", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("flips stale running rows to failed", async () => {
-    (prisma.automationRun.updateMany as any).mockResolvedValue({ count: 2 });
+    (prisma.automationRun.updateManyAndReturn as any).mockResolvedValue([{ id: "one" }, { id: "two" }]);
 
+    startLiveRun("two");
     const count = await reapStaleRuns();
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(1);
     expect(count).toBe(2);
 
-    const arg = (prisma.automationRun.updateMany as any).mock.calls[0][0];
+    const arg = (prisma.automationRun.updateManyAndReturn as any).mock.calls[0][0];
     expect(arg.where.status).toBe("running");
     expect(arg.where.startedAt.lt).toBeInstanceOf(Date);
     expect(arg.data.status).toBe("failed");
@@ -43,7 +52,7 @@ describe("reapStaleRuns", () => {
   });
 
   it("returns 0 when nothing is stale", async () => {
-    (prisma.automationRun.updateMany as any).mockResolvedValue({ count: 0 });
+    (prisma.automationRun.updateManyAndReturn as any).mockResolvedValue([]);
     expect(await reapStaleRuns()).toBe(0);
   });
 });
@@ -51,7 +60,7 @@ describe("reapStaleRuns", () => {
 describe("clearInterruptedRuns", () => {
   const NOW = new Date(2026, 11, 3, 10, 0, 0);
   const UNFINISHED = { in: ["running", "cancelling"] };
-  const updateRuns = vi.mocked(prisma.automationRun.updateMany);
+  const updateRuns = vi.mocked(prisma.automationRun.updateManyAndReturn);
   const findAutomations = vi.mocked(prisma.automation.findMany);
   const updateAutomation = vi.mocked(prisma.automation.update);
 
@@ -60,7 +69,7 @@ describe("clearInterruptedRuns", () => {
     vi.useFakeTimers({ now: NOW });
     findAutomations.mockResolvedValue([]);
     updateAutomation.mockResolvedValue({} as never);
-    updateRuns.mockResolvedValue({ count: 0 });
+    updateRuns.mockResolvedValue([]);
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -70,11 +79,14 @@ describe("clearInterruptedRuns", () => {
   });
 
   it("clears running and cancelling runs of any age", async () => {
-    updateRuns.mockResolvedValue({ count: 3 });
+    updateRuns.mockResolvedValue([{ id: "one" }, { id: "two" }, { id: "three" }] as never);
 
+    startLiveRun("one");
     expect(await clearInterruptedRuns()).toBe(3);
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(2);
 
     expect(updateRuns).toHaveBeenCalledExactlyOnceWith({
+      select: { id: true },
       where: { status: UNFINISHED },
       data: { status: "failed", errorMessage: "interrupted", completedAt: NOW },
     });
@@ -138,4 +150,18 @@ describe("scheduler pruning", () => {
     expect(pruneAiCalls).toHaveBeenCalledTimes(1);
     stopScheduler();
   });
+});
+
+
+it("counts the failed row for a scheduled automation missing its resume", async () => {
+  vi.mocked(prisma.automation.findMany).mockResolvedValueOnce([{ id: "orphan", resume: null }] as never);
+  startScheduler();
+  try {
+    const hourly = vi.mocked(cron.schedule).mock.calls.find(([expression]) => expression === "0 * * * *")!;
+    await (hourly[1] as () => Promise<void>)();
+    expect(prisma.automationRun.create).toHaveBeenCalledOnce();
+    expect(globalThis.jobsyncMetrics?.runs.get("failed")).toBe(1);
+  } finally {
+    stopScheduler();
+  }
 });

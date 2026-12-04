@@ -1,5 +1,6 @@
 import {
   formatUrl,
+  handleError,
   formatElapsedTime,
   combineDateAndTime,
   calculatePercentageDifference,
@@ -304,5 +305,20 @@ describe("getTimestampedFileName", () => {
   it("uses the last path segment when given a Unix path", () => {
     const result = getTimestampedFileName("/tmp/uploads/cover.pdf");
     expect(result).toMatch(/^cover_/);
+  });
+});
+
+describe("handleError metrics", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(["active", "absent", "throwing"])("preserves the action error with a %s hook", mode => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const hook = vi.fn(() => { if (mode === "throwing") throw Error("metrics"); });
+    vi.stubGlobal("jobsyncOnActionError", mode === "absent" ? undefined : hook);
+    expect(handleError(Error("original"))).toEqual({ success: false, message: "original" });
+    expect(hook).toHaveBeenCalledTimes(mode === "absent" ? 0 : 1);
   });
 });

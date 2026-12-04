@@ -63,7 +63,7 @@ function state(): TelemetryState {
 
 // BigInt literals need ES2020; the project targets ES2017, so build the
 // multiplier with the constructor instead.
-function nanos(ms: number): string {
+export function nanos(ms: number): string {
   return String(BigInt(Math.trunc(ms)) * BigInt(1_000_000));
 }
 
@@ -109,7 +109,7 @@ function toKeyValues(attrs: Attrs): unknown[] {
   return out;
 }
 
-function resource() {
+export function resource() {
   return {
     attributes: [{ key: "service.name", value: { stringValue: SERVICE_NAME } }],
   };
@@ -203,7 +203,7 @@ function ensureTimer(): void {
   current.timer = timer;
 }
 
-async function post(url: string, payload: unknown): Promise<boolean> {
+export async function post(url: string, payload: unknown): Promise<boolean> {
   try {
     const response = await fetch(url, {
       method: "POST",

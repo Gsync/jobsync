@@ -25,6 +25,8 @@ const otlpEndpoint = readEndpoint(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 const phoenixEndpoint = readEndpoint(process.env.PHOENIX_COLLECTOR_ENDPOINT);
 
 export const OPENOBSERVE_ENABLED = otlpEndpoint.length > 0;
+export const METRICS_ENABLED = OPENOBSERVE_ENABLED && process.env.OTEL_METRICS_ENABLED === "true";
+export const METRICS_URL = METRICS_ENABLED ? `${otlpEndpoint}/v1/metrics` : "";
 export const PHOENIX_ENABLED = phoenixEndpoint.length > 0;
 export const TELEMETRY_ENABLED = OPENOBSERVE_ENABLED || PHOENIX_ENABLED;
 

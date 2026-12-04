@@ -2,6 +2,7 @@ import { vi } from "vitest";
 
 export type TelemetryEnv = {
   endpoint?: string;
+  metrics?: boolean;
   captureContent?: boolean;
   headers?: string;
   serviceName?: string;
@@ -14,6 +15,7 @@ export type TelemetryEnv = {
 // resetModules, hence the explicit queue reset below.
 export async function loadTelemetry(env: TelemetryEnv = {}) {
   vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", env.endpoint ?? "");
+  vi.stubEnv("OTEL_METRICS_ENABLED", env.metrics ? "true" : "false");
   vi.stubEnv("OTEL_CAPTURE_CONTENT", env.captureContent ? "true" : "false");
   vi.stubEnv("OTEL_EXPORTER_OTLP_HEADERS", env.headers ?? "");
   vi.stubEnv("OTEL_SERVICE_NAME", env.serviceName ?? "jobsync-test");

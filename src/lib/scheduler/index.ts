@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { runAutomation, AutomationAlreadyRunningError } from "@/lib/scraper";
 import { calculateNextRunAt } from "@/lib/scraper/schedule";
 import { ATS_BOARDS, type JobBoard } from "@/models/automation.model";
-import { log } from "@/lib/telemetry";
+import { countAutomationRun, countInterruptedRun, liveRunsAtCleanupStart, log } from "@/lib/telemetry";
 import { pruneNotifications } from "@/lib/notifications/prune";
 import { pruneAiCalls } from "@/lib/aiUsage/prune";
 
@@ -61,6 +61,7 @@ async function runDueAutomations() {
             completedAt: new Date(),
           },
         });
+        countAutomationRun("failed");
         continue;
       }
 
@@ -184,7 +185,9 @@ export function isSchedulerRunning(): boolean {
 async function markRunsInterrupted(
   where: Prisma.AutomationRunWhereInput,
 ): Promise<number> {
-  const result = await db.automationRun.updateMany({
+  const liveAtStart = liveRunsAtCleanupStart();
+  const rows = await db.automationRun.updateManyAndReturn({
+    select: { id: true },
     where,
     data: {
       status: "failed",
@@ -192,7 +195,8 @@ async function markRunsInterrupted(
       completedAt: new Date(),
     },
   });
-  return result.count;
+  for (const { id } of rows) countInterruptedRun(id, liveAtStart);
+  return rows.length;
 }
 
 // Marks any run stuck in "running" past the stale cutoff as failed. A hard kill

@@ -78,3 +78,15 @@ describe("telemetry logger", () => {
     expect(() => logger.log.error("boom")).not.toThrow();
   });
 });
+
+it("counts error logs only", async () => {
+  const { logger } = await loadTelemetry({ endpoint: ENDPOINT, metrics: true });
+  const metrics = await import("@/lib/telemetry/metrics");
+  metrics.resetMetricsForTests();
+  logger.log.error("error");
+  logger.log.warn("warning");
+  expect(globalThis.jobsyncMetrics?.errors.get("log")).toBe(1);
+  (await import("@/lib/telemetry/otlp")).resetTelemetryStateForTests();
+  metrics.resetMetricsForTests();
+  vi.unstubAllEnvs();
+});

@@ -1,4 +1,5 @@
 import { OPENOBSERVE_ENABLED } from "./config";
+import { countErrorEvent } from "./metrics";
 import { currentSpan } from "./context";
 import { enqueueLog, type Attrs } from "./otlp";
 
@@ -31,6 +32,7 @@ function emit(level: Level, message: string, attrs?: Attrs): void {
   if (!OPENOBSERVE_ENABLED) return;
 
   try {
+    if (level === "error") countErrorEvent("log");
     const active = currentSpan();
     enqueueLog({
       timestamp: Date.now(),

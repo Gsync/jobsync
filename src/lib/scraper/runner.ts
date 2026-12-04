@@ -4,7 +4,7 @@ import type { Automation } from "@/models/automation.model";
 import { ATS_PROVIDERS } from "./ats/registry";
 import { verifyLocalProvider } from "@/lib/ai/localProvider.server";
 import { automationLogger } from "@/lib/automation-logger";
-import { log, withSpan } from "@/lib/telemetry";
+import { endLiveRun, log, startLiveRun, withSpan } from "@/lib/telemetry";
 import type { ResumeWithSections, RunnerResult } from "./automation-run/types";
 import { getUserAiSettings } from "./automation-run/aiSettings";
 import { finalizeRun } from "./automation-run/finalize";
@@ -134,6 +134,7 @@ async function runAutomationTraced(
       });
   }, 500);
   const effectiveSignal = controller.signal;
+  startLiveRun(run.id);
 
   try {
     // Checked here (not just in the manual /run route) so scheduled/cron
@@ -252,6 +253,7 @@ async function runAutomationTraced(
       jobsSaved: 0,
     });
   } finally {
+    endLiveRun(run.id);
     clearInterval(cancelPoll);
     if (signal) signal.removeEventListener("abort", onParentAbort);
   }

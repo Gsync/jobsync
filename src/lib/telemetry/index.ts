@@ -16,3 +16,13 @@ export {
   type Surface,
 } from "./genai";
 export { log, SEVERITY } from "./logger";
+export {
+  countAutomationRun,
+  countErrorEvent,
+  countInterruptedRun,
+  endLiveRun,
+  liveRunsAtCleanupStart,
+  recordPersistedRunResult,
+  startLiveRun,
+  startMetrics,
+} from "./metrics";
