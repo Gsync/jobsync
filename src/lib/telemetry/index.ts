@@ -1,5 +1,6 @@
 export {
   CAPTURE_CONTENT,
+  PHOENIX_ENABLED,
   SERVICE_NAME,
   TELEMETRY_ENABLED,
 } from "./config";

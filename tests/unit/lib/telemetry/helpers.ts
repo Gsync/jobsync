@@ -5,6 +5,8 @@ type TelemetryEnv = {
   captureContent?: boolean;
   headers?: string;
   serviceName?: string;
+  phoenix?: string;
+  phoenixKey?: string;
 };
 
 // config.ts reads process.env once at module load, so every scenario needs a
@@ -15,10 +17,14 @@ export async function loadTelemetry(env: TelemetryEnv = {}) {
   vi.stubEnv("OTEL_CAPTURE_CONTENT", env.captureContent ? "true" : "false");
   vi.stubEnv("OTEL_EXPORTER_OTLP_HEADERS", env.headers ?? "");
   vi.stubEnv("OTEL_SERVICE_NAME", env.serviceName ?? "jobsync-test");
+  vi.stubEnv("PHOENIX_COLLECTOR_ENDPOINT", env.phoenix ?? "");
+  vi.stubEnv("PHOENIX_API_KEY", env.phoenixKey ?? "");
   vi.resetModules();
 
   const otlp = await import("@/lib/telemetry/otlp");
   otlp.resetTelemetryStateForTests();
+  const phoenix = await import("@/lib/telemetry/phoenix");
+  phoenix.resetPhoenixStateForTests();
 
   return {
     config: await import("@/lib/telemetry/config"),
@@ -26,6 +32,7 @@ export async function loadTelemetry(env: TelemetryEnv = {}) {
     genai: await import("@/lib/telemetry/genai"),
     logger: await import("@/lib/telemetry/logger"),
     otlp,
+    phoenix,
   };
 }
 

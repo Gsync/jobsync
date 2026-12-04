@@ -1,4 +1,4 @@
-import { TELEMETRY_ENABLED } from "./config";
+import { OPENOBSERVE_ENABLED } from "./config";
 import { currentSpan } from "./context";
 import { enqueueLog, type Attrs } from "./otlp";
 
@@ -28,7 +28,7 @@ function emit(level: Level, message: string, attrs?: Attrs): void {
     // stdout is not a reason to fail a request either.
   }
 
-  if (!TELEMETRY_ENABLED) return;
+  if (!OPENOBSERVE_ENABLED) return;
 
   try {
     const active = currentSpan();

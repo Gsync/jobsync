@@ -1,9 +1,9 @@
 import { APP_CONSTANTS } from "@/lib/constants";
 import {
   LOGS_URL,
+  OPENOBSERVE_ENABLED,
   OTLP_HEADERS,
   SERVICE_NAME,
-  TELEMETRY_ENABLED,
   TRACES_URL,
 } from "./config";
 
@@ -145,8 +145,8 @@ function encodeLog(record: QueuedLog) {
 
 // A single record that cannot be encoded (a circular attribute value) must
 // not take the rest of the batch down with it.
-function encodeEach<T>(items: T[], encode: (item: T) => unknown): unknown[] {
-  const out: unknown[] = [];
+export function encodeEach<T, R>(items: T[], encode: (item: T) => R): R[] {
+  const out: R[] = [];
   for (const item of items) {
     try {
       out.push(encode(item));
@@ -186,7 +186,7 @@ export function buildLogPayload(records: QueuedLog[]) {
   };
 }
 
-function backoffDelay(failures: number): number {
+export function backoffDelay(failures: number): number {
   const table = APP_CONSTANTS.TELEMETRY_BACKOFF_MS;
   return table[Math.min(failures, table.length - 1)]!;
 }
@@ -257,7 +257,7 @@ function enqueue<T>(queue: T[], record: T): void {
 }
 
 export function enqueueSpan(span: QueuedSpan): void {
-  if (!TELEMETRY_ENABLED) return;
+  if (!OPENOBSERVE_ENABLED) return;
   try {
     enqueue(state().spans, span);
   } catch {
@@ -266,7 +266,7 @@ export function enqueueSpan(span: QueuedSpan): void {
 }
 
 export function enqueueLog(record: QueuedLog): void {
-  if (!TELEMETRY_ENABLED) return;
+  if (!OPENOBSERVE_ENABLED) return;
   try {
     enqueue(state().logs, record);
   } catch {
