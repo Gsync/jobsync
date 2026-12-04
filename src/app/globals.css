@@ -164,6 +164,40 @@
     white-space: pre;
   }
 
+  /* LLM output: headings, quotes, inline code, tables */
+  .tiptap h1 {
+    @apply mt-4 mb-2 text-lg font-semibold first:mt-0;
+  }
+  .tiptap h2 {
+    @apply mt-4 mb-2 text-base font-semibold first:mt-0;
+  }
+  .tiptap h3,
+  .tiptap h4 {
+    @apply mt-3 mb-1 text-sm font-semibold first:mt-0;
+  }
+  .tiptap strong {
+    @apply font-semibold;
+  }
+  .tiptap blockquote {
+    @apply border-l-2 border-border pl-3 italic text-muted-foreground;
+  }
+  .tiptap :not(pre) > code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  }
+  .tiptap hr {
+    @apply my-4 border-border;
+  }
+  .tiptap table {
+    @apply my-2 w-full border-collapse text-sm;
+  }
+  .tiptap th,
+  .tiptap td {
+    @apply border border-border px-2 py-1 text-left align-top;
+  }
+  .tiptap th {
+    @apply bg-muted font-semibold;
+  }
+
   /* Token colours for CodeBlockLowlight; each ≥4.5:1 on bg-muted */
   .tiptap :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta-keyword, .hljs-doctag, .hljs-deletion) {
     color: hsl(var(--code-keyword));
