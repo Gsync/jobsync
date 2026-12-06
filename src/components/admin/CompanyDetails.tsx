@@ -39,9 +39,10 @@ function blockedDescription(total: number, dismissed: number) {
 function CompanyDetails({ details }: CompanyDetailsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const scope = searchParams.get("scope");
   const backHref =
-    searchParams.get("scope") === "watchlist"
-      ? `${LIBRARY_COMPANIES}&scope=watchlist`
+    scope === "watchlist" || scope === "blocked"
+      ? `${LIBRARY_COMPANIES}&scope=${scope}`
       : LIBRARY_COMPANIES;
   const goBack = () => router.back();
   const [activeTab, handleTabChange] = useTabQueryParam(

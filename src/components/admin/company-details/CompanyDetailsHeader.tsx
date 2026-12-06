@@ -76,19 +76,26 @@ export function CompanyDetailsHeader({
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-semibold">{company.label}</h1>
           {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          {company.blockedAt && (
+            <p className="whitespace-pre-wrap break-words text-sm text-destructive">
+              On your block list: {company.blockReason}
+            </p>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" className="cursor-pointer" onClick={onToggleWatch}>
-          {company.watched ? (
-            <EyeOff className="h-4 w-4 sm:mr-2" />
-          ) : (
-            <Eye className="h-4 w-4 sm:mr-2" />
-          )}
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-            {company.watched ? "Unwatch" : "Watch"}
-          </span>
-        </Button>
+        {!company.blockedAt && (
+          <Button variant="outline" className="cursor-pointer" onClick={onToggleWatch}>
+            {company.watched ? (
+              <EyeOff className="h-4 w-4 sm:mr-2" />
+            ) : (
+              <Eye className="h-4 w-4 sm:mr-2" />
+            )}
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+              {company.watched ? "Unwatch" : "Watch"}
+            </span>
+          </Button>
+        )}
         <Button variant="outline" className="cursor-pointer" onClick={onEdit}>
           <Pencil className="h-4 w-4 sm:mr-2" />
           <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">

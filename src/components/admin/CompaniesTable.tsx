@@ -17,8 +17,10 @@ import {
 } from "../ui/table";
 import { Company } from "@/models/job.model";
 import {
+  Ban,
   Briefcase,
   Building2,
+  CircleCheck,
   Eye,
   EyeOff,
   MoreVertical,
@@ -28,17 +30,18 @@ import {
 import { useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { deleteCompanyById, setCompanyWatched } from "@/actions/company.actions";
+import { deleteCompanyById, setCompanyWatched, unblockCompany } from "@/actions/company.actions";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { DeleteAlertDialog } from "../DeleteAlertDialog";
 import { AlertDialog } from "@/models/alertDialog.model";
 import { BoardCell } from "./BoardCell";
+import { BlockCompanyDialog, type BlockTarget } from "./BlockCompanyDialog";
 
 type CompaniesTableProps = {
   companies: Company[];
   reloadCompanies: () => void;
   editCompany: (id: string) => void;
-  scope?: "mine" | "watchlist";
+  scope?: "mine" | "watchlist" | "blocked";
 };
 
 function CompaniesTable({
@@ -47,6 +50,7 @@ function CompaniesTable({
   editCompany,
   scope = "mine",
 }: CompaniesTableProps) {
+  const [blockTarget, setBlockTarget] = useState<BlockTarget | null>(null);
   const [alert, setAlert] = useState<AlertDialog>({
     openState: false,
     deleteAction: false,
@@ -73,7 +77,7 @@ function CompaniesTable({
   };
 
   const detailsHref = (id: string) =>
-    `/dashboard/admin/companies/${id}${scope === "watchlist" ? "?scope=watchlist" : ""}`;
+    `/dashboard/admin/companies/${id}${scope === "mine" ? "" : `?scope=${scope}`}`;
 
   const toggleWatch = async (company: Company) => {
     const next = !company.watched;
@@ -84,6 +88,16 @@ function CompaniesTable({
           ? `${company.label} added to your watchlist`
           : `${company.label} removed from your watchlist. It stays in your Library.`,
       );
+      reloadCompanies();
+    } else {
+      toastError(res.message);
+    }
+  };
+
+  const unblock = async (company: Company) => {
+    const res = await unblockCompany(company.id);
+    if (res.success) {
+      toastSuccess(`${company.label} unblocked`);
       reloadCompanies();
     } else {
       toastError(res.message);
@@ -116,6 +130,12 @@ function CompaniesTable({
                 <TableHead>Board</TableHead>
                 <TableHead>Jobs</TableHead>
                 <TableHead>Watched</TableHead>
+              </>
+            ) : scope === "blocked" ? (
+              <>
+                <TableHead>Reason</TableHead>
+                <TableHead>Blocked</TableHead>
+                <TableHead>Total Jobs</TableHead>
               </>
             ) : (
               <>
@@ -164,6 +184,14 @@ function CompaniesTable({
                         <Eye className="h-3.5 w-3.5" />
                       </span>
                     )}
+                    {scope !== "blocked" && company.blockedAt && (
+                      <span
+                        title={`Blocked: ${company.blockReason}`}
+                        className="text-destructive"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                     {scope !== "watchlist" && company.atsToken && (
                       <BoardCell company={company} />
                     )}
@@ -187,9 +215,22 @@ function CompaniesTable({
                   </>
                 ) : (
                   <>
-                    <TableCell className="font-medium hidden sm:table-cell">
-                      {company.value}
-                    </TableCell>
+                    {scope === "blocked" ? (
+                      <>
+                        <TableCell className="min-w-40 max-w-sm whitespace-pre-wrap break-words">
+                          {company.blockReason}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {company.blockedAt && formatDistanceToNow(new Date(company.blockedAt), {
+                            addSuffix: true,
+                          })}
+                        </TableCell>
+                      </>
+                    ) : (
+                      <TableCell className="font-medium hidden sm:table-cell">
+                        {company.value}
+                      </TableCell>
+                    )}
                     <TableCell className="font-medium">
                       {company._count?.jobsTotal ? (
                         <Link
@@ -202,24 +243,28 @@ function CompaniesTable({
                         (company._count?.jobsTotal ?? 0)
                       )}
                     </TableCell>
-                    <TableCell className="font-medium">
-                      {company._count?.jobsApplied ? (
-                        <Link
-                          href={`/dashboard/myjobs?company=${encodeURIComponent(company.value)}&applied=true`}
-                          className="text-primary underline-offset-4 hover:underline"
-                        >
-                          {company._count.jobsApplied}
-                        </Link>
-                      ) : (
-                        (company._count?.jobsApplied ?? 0)
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {company._count?.jobsRejected ?? 0}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {company._count?.contacts ?? 0}
-                    </TableCell>
+                    {scope === "mine" && (
+                      <>
+                        <TableCell className="font-medium">
+                          {company._count?.jobsApplied ? (
+                            <Link
+                              href={`/dashboard/myjobs?company=${encodeURIComponent(company.value)}&applied=true`}
+                              className="text-primary underline-offset-4 hover:underline"
+                            >
+                              {company._count.jobsApplied}
+                            </Link>
+                          ) : (
+                            (company._count?.jobsApplied ?? 0)
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {company._count?.jobsRejected ?? 0}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {company._count?.contacts ?? 0}
+                        </TableCell>
+                      </>
+                    )}
                   </>
                 )}
                 <TableCell>
@@ -255,17 +300,45 @@ function CompaniesTable({
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit Company
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="cursor-pointer"
-                        onClick={() => toggleWatch(company)}
-                      >
-                        {company.watched ? (
-                          <EyeOff className="mr-2 h-4 w-4" />
-                        ) : (
-                          <Eye className="mr-2 h-4 w-4" />
-                        )}
-                        {company.watched ? "Unwatch" : "Watch"}
-                      </DropdownMenuItem>
+                      {company.blockedAt ? (
+                        <>
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => setBlockTarget(company)}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Edit reason
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => unblock(company)}
+                          >
+                            <CircleCheck className="mr-2 h-4 w-4" />
+                            Unblock
+                          </DropdownMenuItem>
+                        </>
+                      ) : (
+                        <>
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => toggleWatch(company)}
+                          >
+                            {company.watched ? (
+                              <EyeOff className="mr-2 h-4 w-4" />
+                            ) : (
+                              <Eye className="mr-2 h-4 w-4" />
+                            )}
+                            {company.watched ? "Unwatch" : "Watch"}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => setBlockTarget(company)}
+                          >
+                            <Ban className="mr-2 h-4 w-4" />
+                            Block
+                          </DropdownMenuItem>
+                        </>
+                      )}
                       <DropdownMenuItem
                         className="text-red-600 cursor-pointer"
                         onClick={() => onDeleteCompany(company)}
@@ -281,6 +354,11 @@ function CompaniesTable({
           })}
         </TableBody>
       </Table>
+      <BlockCompanyDialog
+        target={blockTarget}
+        onClose={() => setBlockTarget(null)}
+        onSaved={reloadCompanies}
+      />
       <DeleteAlertDialog
         pageTitle="company"
         open={alert.openState}

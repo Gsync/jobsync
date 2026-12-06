@@ -368,6 +368,25 @@ describe("CompaniesContainer Search Functionality", () => {
       expect(getCompanyList).not.toHaveBeenCalled();
     });
 
+    it("lists blocked companies under ?scope=blocked", async () => {
+      mockParams = new URLSearchParams("scope=blocked");
+      vi.mocked(getCompanyList).mockResolvedValue({ data: [], total: 0 });
+
+      render(<CompaniesContainer />);
+
+      await waitFor(() =>
+        expect(getCompanyList).toHaveBeenCalledWith(
+          1,
+          25,
+          "applied",
+          undefined,
+          "blocked",
+        ),
+      );
+      expect(screen.getByRole("combobox", { name: "Select company scope" }))
+        .toHaveTextContent("Blocked");
+    });
+
     it("passes the watchlist scope through to getCompanyList", async () => {
       mockParams = new URLSearchParams("scope=watchlist");
       (getCompanyList as any).mockResolvedValue({ data: [], total: 0 });

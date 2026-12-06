@@ -132,6 +132,17 @@ describe("CompanyDetails – header", () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 
+  it("hides Watch and shows the reason for a blocked company", () => {
+    render(
+      <CompanyDetails
+        details={makeDetails({ blockedAt: new Date(), blockReason: "Rejected 3 times" })}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Watch" })).not.toBeInTheDocument();
+    expect(screen.getByText("On your block list: Rejected 3 times")).toBeInTheDocument();
+  });
+
   it("offers Unwatch for a watched company", () => {
     render(<CompanyDetails details={makeDetails({ watched: true })} />);
 

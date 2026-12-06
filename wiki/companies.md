@@ -21,7 +21,7 @@ Below that, two **tabs**. **Jobs** lists your jobs at the company, newest first,
 
 ## How do I get to a company's page?
 
-From **Library → Companies**, click the company's name, or open its **⋮** menu and choose **View details**. This works in both the My Companies and Watchlist scopes, and **Back** on the company page returns you to the scope you came from.
+From **Library → Companies**, click the company's name, or open its **⋮** menu and choose **View details**. This works in My Companies, Watchlist and Blocked. **Back** on the company page returns you to the scope you came from.
 
 From a job, click the company name in the line under the job title on the job's details page.
 
@@ -30,6 +30,18 @@ From a job, click the company name in the line under the job title on the job's 
 Click **Watch** in the company page's header. It becomes **Unwatch** once the company is on your watchlist, and the Watchlist fact in the summary card shows how long ago you started watching. Unwatching only takes the company off the watchlist — it stays in your Library with its jobs and contacts. The same toggle is in the company's **⋮** menu in **Library → Companies**.
 
 A watched company with a job board shows up in the **Watched** group when you pick companies for an [automation](./automations.md).
+
+## How do I block a company?
+
+In **Library → Companies**, open the company's **⋮** row menu, choose **Block**, and enter a reason. If you have never tracked the company, add it with **Add Company** first.
+
+Choose the **Blocked** filter to see blocked companies, their reasons, and when they were blocked. Open a company's row menu and choose **Edit reason** to update the reason or **Unblock** to remove the company and its reason from the block list.
+
+## What happens when I block a company?
+
+JobSync stops adding new jobs from that company through the job form, agent chat, MCP, the browser extension, and automations. Automations skip its job board and list the skipped company in the run notification. Jobs you already saved stay in your Library.
+
+Blocking a company also removes it from your watchlist. Its details page shows the block reason and hides the **Watch** button until you unblock it. Deleting the company also removes its block.
 
 ## How do I add a contact at a company?
 
