@@ -152,7 +152,7 @@ export async function runToolDirect({
   if (approval && !isDeepStrictEqual(structuredClone(parsed.value), structuredClone(approval.confirmedInput))) {
     return { messages };
   }
-  if (toolApproval[toolName]?.(parsed.value) === "user-approval" && !approval) return { messages };
+  if (!approval && (await toolApproval[toolName]?.(parsed.value)) === "user-approval") return { messages };
   abortSignal.throwIfAborted();
   if (!approval) {
     writer.write({ type: "start" });

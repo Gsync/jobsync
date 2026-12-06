@@ -85,6 +85,8 @@ Eleven. All but find_job and list_jobs write to your own data:
 - **review_resume** / **save_resume_review** — hands the agent your default resume and reviewing instructions, then stores the review it writes.
 - **save_match_result** / **save_match_results_batch** — stores a job-fit analysis the agent produced after adding a job.
 
+`add_job` refuses jobs at companies on your block list and returns the company and your reason to the agent.
+
 Tokens are issued with the scopes needed for all of these, so there is nothing to configure per tool.
 
 ## How do I get a job match or resume review from my agent?

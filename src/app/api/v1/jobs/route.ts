@@ -8,6 +8,7 @@ import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
 import { log } from "@/lib/telemetry";
 import {
   ApiV1AddJobSchema,
+  type ApiV1AddJobBlocked,
   type ApiV1AddJobCreated,
   type ApiV1AddJobDuplicate,
   type ApiV1ErrorResponse,
@@ -43,6 +44,15 @@ async function readJson(req: Request): Promise<{ ok: true; body: unknown } | { o
 
 // Built field by field: the result's message and resolutions are MCP prose.
 function resultResponse(result: CreateJobFromNamesResult): Response {
+  if (result.companyBlock) {
+    const body: ApiV1AddJobBlocked = {
+      error: "Company blocked",
+      issues: [{ path: "company", message: result.message }],
+      blocked: result.companyBlock,
+    };
+    return Response.json(body, { status: 400 });
+  }
+
   if (result.created) {
     const body: ApiV1AddJobCreated = {
       created: true,

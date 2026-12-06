@@ -37,6 +37,10 @@ JobSync found a job that matches the one you are saving, either with the same jo
 
 Use **Save anyway** when it really is a different job, such as the same title at the same company in another city.
 
+## Why does saving a job say the company is blocked?
+
+When the company is on your block list, the extension shows your block reason under **Company**. To save the job, unblock the company on the Companies page and try again.
+
 ## What do I do when the connection test fails?
 
 Read the message the test shows, because each one has a different fix:

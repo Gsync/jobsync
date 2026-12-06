@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import type { AGENT_DATA_AREAS, DirectInvokeToolName } from "@/lib/agent/registry";
-import type { DescriptionCompleteness } from "@/models/job.model";
+import type { CompanyBlock, DescriptionCompleteness } from "@/models/job.model";
 import type { JobMatchScores, ResumeScores } from "@/models/ai.schemas";
 import type { SaveQuestionInput, SaveQuestionResult } from "@/models/question.model";
 
@@ -92,6 +92,7 @@ export type AgentAddJobResult = {
   created: boolean;
   jobId?: string;
   duplicateOf?: { id: string; title: string; company: string };
+  companyBlock?: CompanyBlock;
   resolutions: AgentResolvedEntity[];
   descriptionSource?: "pasted" | "model";
   descriptionChars?: number;

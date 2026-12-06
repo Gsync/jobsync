@@ -10,6 +10,7 @@ vi.mock("next/server", () => ({
 }));
 vi.mock("@/lib/ai/rate-limiter", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => ({ getModel: vi.fn() }));
+vi.mock("@/lib/jobs/companyBlock", () => ({ findCompanyBlock: vi.fn(async () => null) }));
 vi.mock("@/actions/agentChat.actions", () => ({
   getChatConversation: vi.fn(),
   saveChatConversation: vi.fn(),
@@ -439,8 +440,8 @@ describe("POST /api/ai/chat", () => {
     await POST(req({ messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }] }));
     const { toolApproval } = streamArgs();
     expect(Object.keys(toolApproval)).toEqual(["add_job"]);
-    expect(toolApproval.add_job({ company: "Acme", jobTitle: "Engineer", jobDescription: "d" })).toBe("user-approval");
-    expect(toolApproval.add_job({ company: "Acme", jobTitle: "Engineer" })).toBe("not-applicable");
+    await expect(toolApproval.add_job({ company: "Acme", jobTitle: "Engineer", jobDescription: "d" })).resolves.toBe("user-approval");
+    await expect(toolApproval.add_job({ company: "Acme", jobTitle: "Engineer" })).resolves.toBe("not-applicable");
   });
 
   // ai@7 still falls back to a tool's deprecated needsApproval when
@@ -454,7 +455,7 @@ describe("POST /api/ai/chat", () => {
 
   it("gates a pasted posting even when the model sent no description", async () => {
     await POST(req({ messages: [pasteMessage("posting")] }));
-    expect(streamArgs().toolApproval.add_job({ company: "Acme", jobTitle: "Engineer" })).toBe("user-approval");
+    await expect(streamArgs().toolApproval.add_job({ company: "Acme", jobTitle: "Engineer" })).resolves.toBe("user-approval");
   });
 
   it("streams the UI from result.stream with the turn's tools", async () => {

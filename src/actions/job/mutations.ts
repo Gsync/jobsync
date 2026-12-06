@@ -2,6 +2,7 @@
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
+import { companyBlockMessage, findCompanyBlockById } from "@/lib/jobs/companyBlock";
 import { AddJobFormSchema } from "@/models/addJobForm.schema";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -94,6 +95,9 @@ export const addJob = async (
       coverLetterId: coverLetter,
       tagIds: tags,
     });
+
+    const block = await findCompanyBlockById(company, user.id);
+    if (block) return { success: false, message: companyBlockMessage(block) };
 
     const job = await createJobRecord({
       jobTitleId: title,

@@ -3,7 +3,7 @@ import type { InferToolInput, LanguageModel, ToolApprovalStatus, ToolSet, UIMess
 import { AGENT_CHAT_TERMINAL_TOOLS, AGENT_TOOL_NAMES, type AgentToolName } from "@/lib/agent/registry";
 import { addJobSettled, isAgentPastePart, type PageContext } from "@/models/agent.model";
 import type { NestedGenerationGuard } from "@/lib/agent/steps/nestedGeneration";
-import { addJobNeedsApproval, buildAddJobTool } from "./addJob";
+import { addJobNeedsApprovalForUser, buildAddJobTool } from "./addJob";
 import { buildGetResumeTool } from "./getResume";
 import { buildGetJobDetailsTool } from "./getJobDetails";
 import { buildReviewResumeTool } from "./reviewResume";
@@ -26,7 +26,7 @@ export type AgentToolContext = {
 type AgentToolServerEntry = {
   build: (ctx: AgentToolContext) => ToolSet[string];
   settled?: (steps: readonly Parameters<typeof addJobSettled>[0][]) => boolean;
-  approval?: (input: InferToolInput<ToolSet[string]>, pastedText?: string) => boolean;
+  approval?: (input: InferToolInput<ToolSet[string]>, pastedText?: string, userId?: string) => boolean | Promise<boolean>;
 };
 
 const AGENT_TOOL_SERVER: Record<AgentToolName, AgentToolServerEntry> = {
@@ -37,7 +37,7 @@ const AGENT_TOOL_SERVER: Record<AgentToolName, AgentToolServerEntry> = {
       writer: ctx.writer,
     }),
     settled: (steps) => addJobSettled(steps[steps.length - 1] ?? {}),
-    approval: addJobNeedsApproval,
+    approval: addJobNeedsApprovalForUser,
   },
   get_resume: {
     build: (ctx) => buildGetResumeTool(ctx.userId, ctx.pageContext?.resumeId),
@@ -110,12 +110,12 @@ export function buildAgentStopWhen(): StopCondition<ToolSet>[] {
   });
 }
 
-export function buildAgentToolApproval(pastedText?: string) {
-  const gates: Record<string, (input: InferToolInput<ToolSet[string]>) => ToolApprovalStatus> = {};
+export function buildAgentToolApproval(pastedText?: string, userId?: string) {
+  const gates: Record<string, (input: InferToolInput<ToolSet[string]>) => Promise<ToolApprovalStatus>> = {};
   for (const name of AGENT_TOOL_NAMES) {
     const { approval } = AGENT_TOOL_SERVER[name];
     if (approval) {
-      gates[name] = (input) => approval(input, pastedText) ? "user-approval" : "not-applicable";
+      gates[name] = async (input) => await approval(input, pastedText, userId) ? "user-approval" : "not-applicable";
     }
   }
   return gates;

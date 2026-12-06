@@ -168,6 +168,21 @@ describe("POST /api/v1/jobs", () => {
     });
   });
 
+  it("answers a blocked company with 400 and the reason", async () => {
+    const companyBlock = { company: "Acme", reason: "Rejected 3 times" };
+    const message = "Not added: Acme is on your block list (Rejected 3 times). Unblock it on the Companies page to add jobs from it.";
+    createMock.mockResolvedValue({ created: false, resolutions: [], companyBlock, message });
+
+    const res = await POST(post(minimal));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "Company blocked",
+      issues: [{ path: "company", message }],
+      blocked: companyBlock,
+    });
+  });
+
   it("maps a duplicate to 409", async () => {
     createMock.mockResolvedValue({
       created: false,

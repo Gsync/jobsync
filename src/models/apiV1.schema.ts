@@ -94,6 +94,12 @@ export type ApiV1Issue = { path: string; message: string };
 
 export type ApiV1ValidationError = { error: "Invalid request"; issues: ApiV1Issue[] };
 
+export type ApiV1AddJobBlocked = {
+  error: "Company blocked";
+  issues: ApiV1Issue[];
+  blocked: { company: string; reason: string };
+};
+
 export type ApiV1AddJobCreated = {
   created: true;
   jobId: string;

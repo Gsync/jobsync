@@ -25,6 +25,13 @@ export async function handleAddJob(
       userId,
     );
 
+    if (result.companyBlock) {
+      return {
+        content: [{ type: "text", text: result.message }],
+        structuredContent: { blocked: true, ...result.companyBlock },
+      };
+    }
+
     if (!result.created || !result.jobId) {
       const duplicate = result.duplicateOf;
       if (input.upsert && duplicate) {

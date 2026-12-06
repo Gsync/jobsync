@@ -9,8 +9,9 @@ import {
   type DuplicateJobRef,
 } from "@/lib/jobs/jobDedupe";
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
+import { companyBlockMessage, findCompanyBlock } from "@/lib/jobs/companyBlock";
 import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
-import type { DescriptionCompleteness } from "@/models/job.model";
+import type { CompanyBlock, DescriptionCompleteness } from "@/models/job.model";
 import { serializeByUser } from "@/lib/jobs/serializeByUser";
 import {
   findCompany,
@@ -53,6 +54,7 @@ export interface CreateJobFromNamesResult {
   created: boolean;
   jobId?: string;
   duplicateOf?: DuplicateJobRef;
+  companyBlock?: CompanyBlock;
   resolutions: ResolvedEntity[];
   descriptionCompleteness?: DescriptionCompleteness;
   message: string;
@@ -89,6 +91,16 @@ export async function createJobFromNames(
   // invalid jobType/workplaceType can't orphan already-started promises.
   const jobTypeValue = resolveJobType(jobType);
   const workplaceTypeValue = resolveWorkplaceType(workplaceType);
+
+  const companyBlock = await findCompanyBlock(company, userId);
+  if (companyBlock) {
+    return {
+      created: false,
+      companyBlock,
+      resolutions: [],
+      message: companyBlockMessage(companyBlock),
+    };
+  }
 
   onStep?.("resolve");
   const statusId = await resolveJobStatus(status);

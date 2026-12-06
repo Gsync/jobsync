@@ -47,7 +47,7 @@ export function workflowOutcome(output: unknown): AgentToolOutcome {
 function addJobOutcome(output: unknown): AgentToolOutcome {
   const result = output as AgentAddJobResult;
   if (result?.validationError) return "failed";
-  return result?.duplicateOf ? "answer" : "ok";
+  return result?.duplicateOf || result?.companyBlock ? "answer" : "ok";
 }
 
 const HELD_STATUSES: readonly string[] = ["exists", "similar", "invalid"];

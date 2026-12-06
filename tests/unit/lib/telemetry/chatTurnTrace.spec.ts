@@ -16,7 +16,9 @@ const { preprocessResume, getModel, save, update, createJob, resolveResume, reso
   update: vi.fn(), createJob: vi.fn(),
   startUsage: vi.fn(() => ({ markFirstToken: vi.fn(), finish: vi.fn() })),
 }));
-vi.mock("@/lib/db", () => ({ default: { question: bank } }));
+vi.mock("@/lib/db", () => ({
+  default: { question: bank, company: { findFirst: vi.fn(async () => null) } },
+}));
 vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: createJob }));
 vi.mock("@/lib/agent/steps/jobLookup", () => ({
   resolveJobForAgent: resolveJob,

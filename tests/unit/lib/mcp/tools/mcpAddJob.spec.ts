@@ -171,6 +171,22 @@ describe("handleAddJob match gating", () => {
     expect(text).toContain("pass upsert: true");
   });
 
+  it("refuses a blocked company with the reason", async () => {
+    const companyBlock = { company: "Acme", reason: "Rejected 3 times" };
+    const message = "Not added: Acme is on your block list (Rejected 3 times). Unblock it on the Companies page to add jobs from it.";
+    vi.mocked(createJobFromNames).mockResolvedValue({
+      created: false, resolutions: [], companyBlock, message,
+    });
+    const expected = {
+      content: [{ type: "text", text: message }],
+      structuredContent: { blocked: true, ...companyBlock },
+    };
+
+    await expect(handleAddJob(baseInput as any, "user-1", "my-token")).resolves.toEqual(expected);
+    await expect(handleAddJob({ ...baseInput, upsert: true } as any, "user-1", "my-token")).resolves.toEqual(expected);
+    expect(updateJobFromNames).not.toHaveBeenCalled();
+  });
+
   it("does not suggest upsert or update_job for a web-app duplicate", async () => {
     (createJobFromNames as any).mockResolvedValue({
       created: false,

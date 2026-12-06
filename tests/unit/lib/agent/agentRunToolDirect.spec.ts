@@ -1,4 +1,4 @@
-import { tool, type UIMessage, type UIMessageStreamWriter } from "ai";
+import { tool, type ModelMessage, type UIMessage, type UIMessageStreamWriter } from "ai";
 import { z } from "zod";
 import { directCallFor, reasonlessCancelFor, recordToolProgress, runToolDirect } from "@/lib/agent/turn/runToolDirect";
 import { buildAddQuestionTool } from "@/lib/agent/tools/addQuestion";
@@ -34,6 +34,22 @@ async function runCancelled(toolName: AgentToolName, output: unknown) {
 }
 
 const okReview = { status: "ok", resumeId: "r1", title: "Engineer", scores: {}, body: "Good." };
+
+it("awaits an async approval gate", async () => {
+  const execute = vi.fn(async () => ({ created: true }));
+  const messages: ModelMessage[] = [{ role: "user", content: "Add this job" }];
+  const writer = { write: vi.fn(), merge: vi.fn(), onError: undefined } as UIMessageStreamWriter;
+  const result = await runToolDirect({
+    call: { toolName: "add_job", toolCallId: "c1", input: {} },
+    tools: { add_job: tool({ inputSchema: z.object({}), execute }) },
+    toolApproval: { add_job: async () => "user-approval" },
+    writer, lastProgress: () => undefined, messages,
+    abortSignal: new AbortController().signal, onError: String,
+  });
+
+  expect(result).toEqual({ messages });
+  expect(execute).not.toHaveBeenCalled();
+});
 
 describe("a direct call that returns after cancellation", () => {
   it.each([

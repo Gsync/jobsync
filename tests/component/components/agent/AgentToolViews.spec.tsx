@@ -55,6 +55,12 @@ it("maps an add_job duplicate to answer", () => {
   expect(outcome({ created: false, validationError: "bad" })).toBe("failed");
 });
 
+it("maps an add_job refusal to answer", () => {
+  expect(AGENT_TOOL_VIEWS.add_job.outcome?.({
+    created: false, companyBlock: { company: "Acme", reason: "Rejected 3 times" },
+  })).toBe("answer");
+});
+
 it("maps add_question outputs to outcomes", () => {
   const outcome = AGENT_TOOL_VIEWS.add_question.outcome!;
   const item = (status: string) => ({ index: 1, question: "Q?", status });

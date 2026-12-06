@@ -70,6 +70,19 @@ describe("add_job agent tool", () => {
     expect(progressSteps()).toEqual(["resolve", "duplicate"]);
   });
 
+  it("passes the block through to the card", async () => {
+    const companyBlock = { company: "Acme", reason: "Rejected 3 times" };
+    vi.mocked(createJobFromNames).mockResolvedValue({
+      created: false, resolutions: [], companyBlock, message: "Acme is on your block list",
+    });
+    const output = await execute(buildAddJobTool({ userId: "user-1", pastedText: "posting", writer }), {
+      company: "Acme", jobTitle: "Engineer",
+    });
+
+    expect(output.companyBlock).toEqual(companyBlock);
+    expect(output).not.toHaveProperty("validationError");
+  });
+
   it("reports no step when no description came through", async () => {
     await execute(buildAddJobTool({ userId: "user-1", writer }), { company: "Acme", jobTitle: "Engineer" });
     expect(writer.write).not.toHaveBeenCalled();

@@ -40,6 +40,13 @@ const responses = {
     });
     return post(minimal);
   },
+  blocked() {
+    vi.mocked(createJobFromNames).mockResolvedValue({
+      created: false, resolutions: [], message: "Acme is on your block list",
+      companyBlock: { company: "Acme", reason: "Rejected 3 times" },
+    });
+    return post(minimal);
+  },
   validationError: () => post({}),
   rateLimited() {
     vi.mocked(checkMcpRateLimit).mockReturnValue({ allowed: false, remaining: 0, resetIn: 1000 });
