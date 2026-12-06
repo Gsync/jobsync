@@ -70,11 +70,9 @@ async function resolveEntity(
 // Read-only twin of resolveEntity, for checks that must not create records
 async function findEntity(
   delegate: EntityDelegate,
-  label: string,
+  value: string,
   userId: string,
-  opts: { stripLegalSuffix?: boolean } = {},
 ): Promise<ResolvedEntity | null> {
-  const value = entityLabelValue(label, opts);
   if (!value) return null;
   const existing = await delegate.findUnique({
     where: { value_createdBy: { value, createdBy: userId } },
@@ -82,12 +80,17 @@ async function findEntity(
   return existing ? { id: existing.id, label: existing.label, created: false } : null;
 }
 
+// The canonical key findCompany matches on.
+export function companyMatchValue(label: string): string {
+  return entityLabelValue(label, { stripLegalSuffix: true });
+}
+
 export function findCompany(label: string, userId: string): Promise<ResolvedEntity | null> {
-  return findEntity(prisma.company, label, userId, { stripLegalSuffix: true });
+  return findEntity(prisma.company, companyMatchValue(label), userId);
 }
 
 export function findJobTitle(label: string, userId: string): Promise<ResolvedEntity | null> {
-  return findEntity(prisma.jobTitle, label, userId);
+  return findEntity(prisma.jobTitle, entityLabelValue(label), userId);
 }
 
 export function resolveCompany(

@@ -166,6 +166,14 @@ describe("NULL ordering parity", () => {
     const [call] = findManyCalls("company");
     expect(call.args.orderBy[0]).toEqual({ watchedAt: { sort: "desc", nulls: "last" } });
   });
+
+  it("keeps undated blocked companies last", async () => {
+    await getCompanyList(1, 10, undefined, undefined, "blocked");
+    const [call] = findManyCalls("company");
+    expect(call.args.where).toMatchObject({ blockedAt: { not: null } });
+    expect(call.args.orderBy[0]).toEqual({ blockedAt: { sort: "desc", nulls: "last" } });
+    expect(lastKey(call.args.orderBy)).toEqual({ id: "desc" });
+  });
 });
 
 describe("pagination tiebreaker: every paged sort ends on id", () => {

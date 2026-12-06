@@ -321,6 +321,7 @@ export const COMPANY_SIZES = [
 ] as const;
 
 export const COMPANY_NOTES_MAX_LENGTH = 5000;
+export const COMPANY_BLOCK_REASON_MAX_LENGTH = 500;
 
 export const JOB_STATUSES = [
   { label: "New", value: "new" },

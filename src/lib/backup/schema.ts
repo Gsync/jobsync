@@ -22,7 +22,7 @@ const int = z.number().int();
 const optInt = z.number().int().nullable();
 const bool = z.boolean();
 
-// The watchlist columns are optional, not just nullable: a backup taken before
+// The watch and block columns are optional, not just nullable: a backup before
 // they existed has no such key, and undefined leaves Prisma on the default.
 const Company = z.object({
   id,
@@ -31,6 +31,8 @@ const Company = z.object({
   logoUrl: optStr,
   watched: z.boolean().optional(),
   watchedAt: optDt.optional(),
+  blockedAt: optDt.optional(),
+  blockReason: optStr.optional(),
   atsProvider: optStr.optional(),
   atsToken: optStr.optional(),
   atsHost: optStr.optional(),

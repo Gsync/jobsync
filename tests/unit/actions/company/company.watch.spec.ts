@@ -73,6 +73,26 @@ describe("watchBoardCompany", () => {
       data: { companyId: "existing-id", merged: false },
     });
     expect(prisma.company.create).not.toHaveBeenCalled();
+    expect(prisma.company.update).toHaveBeenCalledWith({
+      where: { id: "existing-id", createdBy: mockUser.id, blockedAt: null },
+      data: { watched: true, watchedAt: expect.any(Date) },
+    });
+  });
+
+  it.each([
+    { path: "linked board", byToken: true },
+    { path: "confirmed merge", byToken: false },
+  ])("refuses to watch a blocked company through a $path", async ({ byToken }) => {
+    const blocked = { id: "c1", label: "Acme", blockedAt: new Date() };
+    const findFirst = vi.mocked(prisma.company.findFirst);
+    if (!byToken) findFirst.mockResolvedValueOnce(null);
+    findFirst.mockResolvedValueOnce(blocked as never);
+
+    await expect(watchBoardCompany("greenhouse", board, { confirmMerge: true })).resolves.toEqual({
+      success: false,
+      message: "Acme is on your block list. Unblock it before watching it.",
+    });
+    expect(prisma.company.update).not.toHaveBeenCalled();
   });
 
   it("asks for confirmation before merging onto a namesake with no board", async () => {
@@ -191,14 +211,34 @@ describe("setCompanyWatched", () => {
       where: { id: "c1", createdBy: mockUser.id },
       data: { watched: false, watchedAt: null },
     });
+    expect(prisma.company.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("refuses to watch a blocked company", async () => {
+    vi.mocked(prisma.company.findFirst).mockResolvedValueOnce({
+      id: "c1",
+      label: "Acme",
+      blockedAt: new Date(),
+    } as never);
+
+    await expect(setCompanyWatched("c1", true)).resolves.toEqual({
+      success: false,
+      message: "Acme is on your block list. Unblock it before watching it.",
+    });
+    expect(prisma.company.update).not.toHaveBeenCalled();
   });
 
   it("stamps watchedAt when watching", async () => {
+    vi.mocked(prisma.company.findFirst).mockResolvedValueOnce({
+      label: "Acme",
+      blockedAt: null,
+    } as never);
     (prisma.company.update as any).mockResolvedValue({ id: "c1" });
 
     await setCompanyWatched("c1", true);
 
     const args = (prisma.company.update as any).mock.calls[0][0];
+    expect(args.where).toEqual({ id: "c1", createdBy: mockUser.id, blockedAt: null });
     expect(args.data.watched).toBe(true);
     expect(args.data.watchedAt).toBeInstanceOf(Date);
   });

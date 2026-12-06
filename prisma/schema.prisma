@@ -332,6 +332,10 @@ model Company {
   watched         Boolean          @default(false)
   watchedAt       DateTime?
 
+  // Block list — blocked means blockedAt is set
+  blockedAt       DateTime?
+  blockReason     String?
+
   // Board coordinates; atsHost is Lever-only
   atsProvider     String?
   atsToken        String?
