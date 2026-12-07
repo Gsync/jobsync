@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { defineSection } from "@/components/agent/sections/sectionEntry";
 import { AgentSections } from "@/components/agent/sections/AgentSections";
 import { MATCH_SECTIONS } from "@/components/agent/sections/matchSections";
 import { REVIEW_SECTIONS } from "@/components/agent/sections/reviewSections";
@@ -13,6 +14,33 @@ vi.mock("@/components/TipTapContentViewer", () => ({
 beforeEach(() => localStorage.clear());
 
 describe("AgentSections", () => {
+  const flaky = [
+    defineSection({
+      id: "kw",
+      headings: ["Keywords"],
+      parse: ({ markdown }: { markdown: string }) =>
+        markdown.endsWith("!") ? { markdown } : null,
+      Render: ({ value }: { value: { markdown: string } }) => (
+        <p data-testid="kw">{value.markdown}</p>
+      ),
+    }),
+  ];
+
+  it("keeps a matched section rendered while live when a partial line fails to parse", () => {
+    const { rerender } = render(<AgentSections body={"## Keywords\ndone!"} map={flaky} live />);
+    expect(screen.getByTestId("kw")).toHaveTextContent("done!");
+    const node = screen.getByTestId("kw");
+    rerender(<AgentSections body={"## Keywords\ndone! and mo"} map={flaky} live />);
+    expect(screen.getByTestId("kw")).toBe(node);
+  });
+
+  it("uses the fresh parse once the stream is over", () => {
+    const { rerender } = render(<AgentSections body={"## Keywords\ndone!"} map={flaky} live />);
+    rerender(<AgentSections body={"## Keywords\ndone! and mo"} map={flaky} />);
+    expect(screen.queryByTestId("kw")).not.toBeInTheDocument();
+    expect(screen.getByText("Keywords")).toBeInTheDocument();
+  });
+
   it("renders unknown headings and their bodies plain without an icon", () => {
     const { container } = render(<AgentSections body={"## Odd\nhello"} map={REVIEW_SECTIONS} />);
     const section = container.querySelector('[data-section="plain"]');

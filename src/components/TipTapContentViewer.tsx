@@ -3,12 +3,18 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect } from "react";
 import { richTextExtensions } from "./richTextExtensions";
 
-export const TipTapContentViewer = ({ content }: { content: string }) => {
+export const TipTapContentViewer = ({
+  content,
+  immediate,
+}: {
+  content: string;
+  immediate?: boolean;
+}) => {
   const editor = useEditor({
     extensions: richTextExtensions,
-    content: "",
+    content: immediate ? content : "",
     editable: false,
-    immediatelyRender: false,
+    immediatelyRender: !!immediate,
   });
   useEffect(() => {
     editor?.commands.setContent(content);
