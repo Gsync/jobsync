@@ -89,3 +89,51 @@ export function parsePairs(
   if (!out.some((b) => b.type === "pairs")) return null;
   return mergeProse(out);
 }
+
+export type PairPart = { text: string; strike: boolean };
+
+export function stripMarks(text: string): string {
+  return text.replace(/\*+/g, "");
+}
+
+const RESPELL_PREFIX = 4;
+
+function bare(word: string): string {
+  return word.toLowerCase().replace(/[^\p{L}\p{N}]+$/u, "");
+}
+
+function respells(word: string, targets: string[]): boolean {
+  const w = bare(word);
+  if (w.length < RESPELL_PREFIX) return false;
+  return targets.some(
+    (t) => t !== w && t.slice(0, RESPELL_PREFIX) === w.slice(0, RESPELL_PREFIX),
+  );
+}
+
+function joinParts(parts: PairPart[]): PairPart[] {
+  return parts.reduce<PairPart[]>((out, p) => {
+    const last = out[out.length - 1];
+    if (last?.strike === p.strike) return [...out.slice(0, -1), { ...last, text: last.text + p.text }];
+    return [...out, p];
+  }, []);
+}
+
+// Without bold, a short replacement strikes only the words it respells
+function respeltParts(before: string, after: string): PairPart[] {
+  const whole = [{ text: before, strike: true }];
+  const targets = after.split(/\s+/).filter(Boolean).map(bare);
+  const tokens = before.split(/(\s+)/);
+  const words = tokens.filter((t) => t.trim());
+  if (targets.length >= words.length) return whole;
+  const parts = tokens.map((text) => ({ text, strike: !!text.trim() && respells(text, targets) }));
+  return parts.some((p) => p.strike) ? joinParts(parts) : whole;
+}
+
+// A bolded span marks the wrong words; else respelt words or the whole text
+export function pairParts(before: string, after: string): PairPart[] {
+  const parts = before.split(/\*\*(.+?)\*\*/);
+  if (parts.length === 1) return respeltParts(stripMarks(before), stripMarks(after));
+  return parts
+    .map((text, i) => ({ text: stripMarks(text), strike: i % 2 === 1 }))
+    .filter((p) => p.text);
+}

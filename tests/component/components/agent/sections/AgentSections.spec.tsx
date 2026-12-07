@@ -49,6 +49,22 @@ describe("AgentSections", () => {
     expect(section?.querySelector("svg")).toBeNull();
   });
 
+  it("draws Grammar & Spelling Current/Suggested bullets as a before/after pair", () => {
+    const body = '## Grammar & Spelling\n- Current: "realised $85M"\n- Suggested: "realized $85M"';
+    const { container } = render(<AgentSections body={body} map={REVIEW_SECTIONS} />);
+    const section = container.querySelector('[data-section="grammar"]');
+    expect(section).toContainElement(screen.getByText("realised $85M"));
+    expect(section).toContainElement(screen.getByRole("img", { name: "Replace with" }));
+  });
+
+  it("strikes only the bolded words of a grammar correction", () => {
+    const body = '## Grammar & Spelling\n- "strategy for **organisations** scaling" → "organizations"';
+    render(<AgentSections body={body} map={REVIEW_SECTIONS} />);
+    expect(screen.getByText("organisations")).toHaveClass("line-through");
+    expect(screen.getByText(/strategy for/)).not.toHaveClass("line-through");
+    expect(screen.queryByText(/\*\*/)).toBeNull();
+  });
+
   it("renders the whole body plain when there are no headings", () => {
     const { container } = render(<AgentSections body={"hello\n\nworld"} map={REVIEW_SECTIONS} />);
     const section = container.querySelector('[data-section="plain"]');

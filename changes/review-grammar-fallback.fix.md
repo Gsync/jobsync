@@ -1,0 +1,1 @@
+Show the resume review's Grammar & Spelling issues as cards and its corrections as before-and-after rows instead of plain text, and strike out only the misspelt words in a correction instead of the whole phrase.

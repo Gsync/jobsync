@@ -14,7 +14,7 @@ import {
 
 const TITLE = /^\*\*(.+?)\*\*\s*[:.—–-]?\s*/;
 
-function cardOf(content: string): Card {
+export function cardOf(content: string): Card {
   const m = TITLE.exec(content);
   const title = m ? m[1].replace(/:$/, "").trim() : null;
   const markdown = m ? content.slice(m[0].length).trim() : content.trim();

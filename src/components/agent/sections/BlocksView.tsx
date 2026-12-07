@@ -1,22 +1,45 @@
 import { ArrowRight } from "lucide-react";
 import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { chipsFit } from "@/lib/agent/sections/groups";
+import { pairParts, stripMarks } from "@/lib/agent/sections/pairs";
 import { BADGE_COLORS } from "@/lib/badge-colors";
 import { cn } from "@/lib/utils";
 import type { PairLine, SectionBlock } from "@/models/agentSections.model";
 import { SECTION_TONE_CLASSES, SectionHeading } from "./SectionParts";
+
+function Before({ text, after }: { text: string; after: string }) {
+  const parts = pairParts(text, after);
+  if (parts.length === 1) {
+    return (
+      <span className={cn("rounded px-1.5 py-0.5 line-through", BADGE_COLORS.red)}>
+        {parts[0].text}
+      </span>
+    );
+  }
+  return (
+    <span className="rounded border px-1.5 py-0.5">
+      {parts.map(({ text, strike }, index) =>
+        strike ? (
+          <span key={index} className={cn("rounded px-0.5 line-through", BADGE_COLORS.red)}>
+            {text}
+          </span>
+        ) : (
+          text
+        ),
+      )}
+    </span>
+  );
+}
 
 function PairRows({ line }: { line: PairLine }) {
   return (
     <div className="space-y-1 text-sm">
       {line.pairs.map(({ before, after }, index) => (
         <div key={index} className="flex flex-wrap items-center gap-1.5">
-          <span className={cn("rounded px-1.5 py-0.5 line-through", BADGE_COLORS.red)}>
-            {before}
-          </span>
+          <Before text={before} after={after} />
           <ArrowRight role="img" aria-label="Replace with" className="size-3.5 text-muted-foreground" />
           <span className={cn("rounded px-1.5 py-0.5", BADGE_COLORS.emerald)}>
-            {after}
+            {stripMarks(after)}
           </span>
         </div>
       ))}

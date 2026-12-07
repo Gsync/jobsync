@@ -1,4 +1,4 @@
-import { findPairs, parsePairs } from "@/lib/agent/sections/pairs";
+import { findPairs, parsePairs, pairParts, stripMarks } from "@/lib/agent/sections/pairs";
 import { bodyOf } from "./bodyOf";
 
 describe("findPairs", () => {
@@ -76,5 +76,48 @@ describe("parsePairs non-pair bullets", () => {
       type: "prose",
       markdown: "- Consistent tense\n- Another note",
     });
+  });
+});
+
+describe("pairParts", () => {
+  it("strikes only the bolded words", () => {
+    expect(pairParts("cloud strategy for **organisations** scaling", "organizations")).toEqual([
+      { text: "cloud strategy for ", strike: false },
+      { text: "organisations", strike: true },
+      { text: " scaling", strike: false },
+    ]);
+  });
+
+  it("strikes the whole text without bold, minus stray marks", () => {
+    expect(pairParts("Led the **Snowflake service", "Led the Snowflake-style service")).toEqual([
+      { text: "Led the Snowflake service", strike: true },
+    ]);
+  });
+});
+
+describe("pairParts without bold", () => {
+  it("strikes only the respelt word of a longer phrase", () => {
+    expect(pairParts("driven organisational engineering standards", "organizational")).toEqual([
+      { text: "driven ", strike: false },
+      { text: "organisational", strike: true },
+      { text: " engineering standards", strike: false },
+    ]);
+    expect(pairParts("snapshot and restore optimisations,", "optimizations")).toEqual([
+      { text: "snapshot and restore ", strike: false },
+      { text: "optimisations,", strike: true },
+    ]);
+  });
+
+  it("strikes the whole phrase for a rewrite or no match", () => {
+    expect(pairParts("Helped with migration", "Led the migration")).toEqual([
+      { text: "Helped with migration", strike: true },
+    ]);
+    expect(pairParts("fixed teh bug", "the")).toEqual([{ text: "fixed teh bug", strike: true }]);
+  });
+});
+
+describe("stripMarks", () => {
+  it("drops emphasis markers", () => {
+    expect(stripMarks("**realized** … *annualized*")).toBe("realized … annualized");
   });
 });

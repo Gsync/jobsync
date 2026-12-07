@@ -1,4 +1,5 @@
 import { parseCards } from "@/lib/agent/sections/cards";
+import { parseGrammar } from "@/lib/agent/sections/grammar";
 import { parseGroups } from "@/lib/agent/sections/groups";
 import {
   REVIEW_ACHIEVEMENT_LABELS,
@@ -40,7 +41,7 @@ export const REVIEW_SECTIONS: readonly SectionEntry[] = [
   defineSection({
     id: "grammar",
     headings: ["Grammar & Spelling"],
-    parse: (body) => parsePairs(body, { plain: true }),
+    parse: parseGrammar,
     Render: BlocksView,
   }),
 ];
