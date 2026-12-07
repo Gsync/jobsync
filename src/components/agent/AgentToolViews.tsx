@@ -63,7 +63,7 @@ function addQuestionOutcome(output: unknown): AgentToolOutcome {
 type AgentToolView = {
   Result: ComponentType<{ output: unknown; input: Record<string, unknown> }>;
   Approval?: ComponentType<{ input: Record<string, unknown>; pastedText?: string }>;
-  Stream?: ComponentType<{ text: string }>;
+  Stream?: ComponentType<{ text: string; live?: boolean }>;
   outcome?: (output: unknown) => AgentToolOutcome;
 };
 

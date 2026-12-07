@@ -51,7 +51,9 @@ export function AgentToolPart(props: Props) {
   const toolName = getToolName(part);
   const reached = isAgentToolName(toolName) ? knownSteps(toolName, steps) : undefined;
   const Stream = isAgentToolName(toolName) ? AGENT_TOOL_VIEWS[toolName].Stream : undefined;
-  const stream = Stream && streamed ? <Stream text={streamed} /> : null;
+  const stream = Stream && streamed ? (
+    <Stream text={streamed} live={props.running && !props.stopped} />
+  ) : null;
   // Older progress records have the selected resume ID only in the result.
   const output = part.state === "output-available" ? part.output : undefined;
   const savedResumeId = output && typeof output === "object" &&

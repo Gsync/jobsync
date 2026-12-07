@@ -484,12 +484,12 @@ describe("AgentChatMessages", () => {
       rv1: "SCORES: overall=78 impact=72 clarity=81 ats=69\n\n## Summary\n\nSolid.",
     };
     chat.messages = [assistant([reviewRunning])];
-    render(<AgentChatMessages />);
+    const { container } = render(<AgentChatMessages />);
     expect(screen.getByText("Impact")).toBeInTheDocument();
     expect(screen.queryByText(/SCORES:/)).not.toBeInTheDocument();
-    expect(screen.getByTestId("tiptap-content").innerHTML).toContain(
-      "<h2>Summary</h2>",
-    );
+    const summary = container.querySelector('[data-section="summary"] [data-tone="info"]');
+    expect(summary).toContainElement(screen.getByRole("heading", { name: "Summary" }));
+    expect(summary).toContainElement(screen.getByText("Solid."));
   });
 
   it("shows the running card until the first review token arrives", () => {
