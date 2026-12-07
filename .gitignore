@@ -84,3 +84,7 @@ evals/agent-chat/tools*.json
 evals/*/_investigate-*
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Phoenix trace store (docker-compose.phoenix.yml) and Playwright scratch
+/phoenix-data/
+/.playwright/
