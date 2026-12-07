@@ -123,7 +123,7 @@ export function runChatTurn(input: {
           writer: progress.writer,
           nestedGuard,
         }));
-        const toolApproval = buildAgentToolApproval(pastedText);
+        const toolApproval = buildAgentToolApproval(pastedText, userId);
         // Every tool stays built, so history, direct runs and approvals keep them
         const activeTools = buildAgentActiveTools(messages.at(-1));
         const call = directCallFor(messages.at(-1));

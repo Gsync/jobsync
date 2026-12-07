@@ -31,6 +31,13 @@ const WATCHED_BOARD_SELECT = {
   atsProvider: true,
 } as const;
 
+function blockedWatchResult(label: string) {
+  return {
+    success: false as const,
+    message: `${label} is on your block list. Unblock it before watching it.`,
+  };
+}
+
 // Watches a board from the seed directory. Makes no network call: the name,
 // token and host all arrive from JSON the browse view already loaded.
 export const watchBoardCompany = async (
@@ -53,7 +60,7 @@ export const watchBoardCompany = async (
 
     const markWatched = async (id: string, withCoords: boolean) => {
       await prisma.company.update({
-        where: { id, createdBy: user.id },
+        where: { id, createdBy: user.id, blockedAt: null },
         data: {
           watched: true,
           watchedAt: new Date(),
@@ -70,6 +77,7 @@ export const watchBoardCompany = async (
       },
     });
     if (byToken) {
+      if (byToken.blockedAt) return blockedWatchResult(byToken.label);
       await markWatched(byToken.id, false);
       return { success: true, data: { companyId: byToken.id, merged: false } };
     }
@@ -79,6 +87,7 @@ export const watchBoardCompany = async (
     });
 
     if (byValue) {
+      if (byValue.blockedAt) return blockedWatchResult(byValue.label);
       if (byValue.atsToken) {
         return {
           success: false,
@@ -122,6 +131,7 @@ export const watchBoardCompany = async (
         },
       });
       if (raced) {
+        if (raced.blockedAt) return blockedWatchResult(raced.label);
         await markWatched(raced.id, false);
         return { success: true, data: { companyId: raced.id, merged: false } };
       }
@@ -129,6 +139,7 @@ export const watchBoardCompany = async (
       const namesake = await prisma.company.findFirst({
         where: { value, createdBy: user.id },
       });
+      if (namesake?.blockedAt) return blockedWatchResult(namesake.label);
       if (namesake && !namesake.atsToken) {
         if (!opts?.confirmMerge) {
           return {
@@ -160,8 +171,16 @@ export const setCompanyWatched = async (
   try {
     const user = await requireUser();
 
+    if (watched) {
+      const company = await prisma.company.findFirst({
+        where: { id: companyId, createdBy: user.id },
+        select: { label: true, blockedAt: true },
+      });
+      if (company?.blockedAt) return blockedWatchResult(company.label);
+    }
+
     const res = await prisma.company.update({
-      where: { id: companyId, createdBy: user.id },
+      where: { id: companyId, createdBy: user.id, blockedAt: watched ? null : undefined },
       data: { watched, watchedAt: watched ? new Date() : null },
     });
     return { success: true, data: res as unknown as Company };

@@ -65,6 +65,31 @@ describe("recordRunNotifications", () => {
     ]);
   });
 
+  it("lists skipped companies on the run row", async () => {
+    await recordRunNotifications("run-1", { ...base, companiesBlocked: ["Acme", "Globex"] });
+    expect(created()).toEqual([
+      expect.objectContaining({
+        kind: "run",
+        payload: expect.objectContaining({ companiesBlocked: ["Acme", "Globex"] }),
+      }),
+    ]);
+  });
+
+  it("records when every company was skipped", async () => {
+    await recordRunNotifications("run-1", {
+      ...base,
+      companiesBlocked: ["Acme"],
+      allCompaniesBlocked: true,
+    });
+    expect(created()[0].payload.allCompaniesBlocked).toBe(true);
+  });
+
+  it("writes no block keys when none were skipped", async () => {
+    await recordRunNotifications("run-1", { ...base, companiesBlocked: [] });
+    expect(created()[0].payload).not.toHaveProperty("companiesBlocked");
+    expect(created()[0].payload).not.toHaveProperty("allCompaniesBlocked");
+  });
+
   it("writes nothing for a cancelled run", async () => {
     await recordRunNotifications("run-1", { ...base, status: "cancelled" });
     expect(db.notification.create).not.toHaveBeenCalled();

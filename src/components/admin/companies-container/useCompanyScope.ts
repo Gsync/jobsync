@@ -7,6 +7,7 @@ import type { JobBoard } from "@/models/automation.model";
 export type CompanyScope =
   | "mine"
   | "watchlist"
+  | "blocked"
   | "board:greenhouse"
   | "board:lever"
   | "board:ashby";
@@ -14,6 +15,7 @@ export type CompanyScope =
 const SCOPES: CompanyScope[] = [
   "mine",
   "watchlist",
+  "blocked",
   "board:greenhouse",
   "board:lever",
   "board:ashby",

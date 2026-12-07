@@ -14,6 +14,7 @@ import {
 } from "@/actions/job.actions";
 import { getMockJobDetails, getMockJobsList } from "@/lib/mock.utils";
 import { EMPTY_JOB_FACETS } from "@/lib/jobs/jobFacets";
+import { companyBlockMessage, findCompanyBlockById } from "@/lib/jobs/companyBlock";
 import { JobResponse } from "@/models/job.model";
 import { getCurrentUser } from "@/utils/user.utils";
 import { resolveStageTypeForStatusId } from "@/lib/jobs/resolve";
@@ -89,6 +90,11 @@ vi.mock("@/lib/jobs/timeline", async (importOriginal) => ({
   changeJobStatus: vi.fn(),
 }));
 
+vi.mock("@/lib/jobs/companyBlock", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/jobs/companyBlock")>(),
+  findCompanyBlockById: vi.fn(),
+}));
+
 vi.mock("@/utils/user.utils", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -127,8 +133,10 @@ describe("jobActions", () => {
     "coverLetter",
     "tag",
   ];
+  const block = { company: "Acme", reason: "Rejected 3 times" };
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(findCompanyBlockById).mockResolvedValue(null);
     for (const model of refModels) {
       (prisma as any)[model].count.mockResolvedValue(1);
     }
@@ -1229,6 +1237,17 @@ describe("jobActions", () => {
     });
   });
   describe("addJob", () => {
+    it("refuses to add a job at a blocked company", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(mockUser as never);
+      vi.mocked(findCompanyBlockById).mockResolvedValue(block);
+
+      await expect(addJob(jobData)).resolves.toEqual({
+        success: false, message: companyBlockMessage(block),
+      });
+      expect(findCompanyBlockById).toHaveBeenCalledWith(jobData.company, mockUser.id);
+      expect(prisma.job.create).not.toHaveBeenCalled();
+    });
+
     it("should create a new job successfully", async () => {
       (getCurrentUser as any).mockResolvedValue(mockUser);
       (prisma.job.create as any).mockResolvedValue(jobData);
@@ -1434,6 +1453,19 @@ describe("jobActions", () => {
     };
     beforeEach(() => {
       (prisma.job as any).findFirst.mockResolvedValue(currentRefs);
+    });
+    it("still edits a job to a blocked company", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(mockUser as never);
+      vi.mocked(findCompanyBlockById).mockResolvedValue(block);
+      vi.mocked(changeJobStatus).mockResolvedValue(jobData as never);
+
+      const result = await updateJob({ ...jobData, company: "blocked-company" });
+
+      expect(result.success).toBe(true);
+      expect(changeJobStatus).toHaveBeenCalledWith(expect.objectContaining({
+        jobFields: expect.objectContaining({ companyId: "blocked-company" }),
+      }));
+      expect(findCompanyBlockById).not.toHaveBeenCalled();
     });
     it("does not re-check ids the job already holds", async () => {
       (getCurrentUser as any).mockResolvedValue(mockUser);

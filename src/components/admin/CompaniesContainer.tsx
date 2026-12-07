@@ -31,7 +31,7 @@ function CompaniesContainer() {
   const [editCompany, setEditCompany] = useState(null);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
 
-  const listScope = scope === "watchlist" ? "watchlist" : "mine";
+  const listScope = scope === "watchlist" || scope === "blocked" ? scope : "mine";
   const list = useCompaniesList(listScope, searchTerm, !provider);
   const browse = useBoardsBrowse(provider, searchTerm);
 

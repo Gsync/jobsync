@@ -43,7 +43,7 @@ export const V1_REQUESTS: {
   },
 ];
 
-type ResponseName = "created" | "duplicate" | "validationError" | "rateLimited"
+type ResponseName = "created" | "duplicate" | "blocked" | "validationError" | "rateLimited"
   | "unauthorized" | "forbidden" | "ping";
 
 export const V1_RESPONSES: Record<ResponseName, { status: number; fields: Record<string, FieldType> }> = {
@@ -56,6 +56,13 @@ export const V1_RESPONSES: Record<ResponseName, { status: number; fields: Record
     fields: {
       created: "boolean", duplicateOf: "object", "duplicateOf.id": "string",
       "duplicateOf.title": "string", "duplicateOf.company": "string", jobPath: "string",
+    },
+  },
+  blocked: {
+    status: 400,
+    fields: {
+      error: "string", issues: "array", "issues[].path": "string", "issues[].message": "string",
+      blocked: "object", "blocked.company": "string", "blocked.reason": "string",
     },
   },
   validationError: {

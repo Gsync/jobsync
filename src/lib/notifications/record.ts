@@ -56,6 +56,12 @@ export async function recordRunNotifications(
         belowThreshold: Math.max(0, data.jobsProcessed - data.jobsMatched),
         boardsFailed: boards.length,
         aiError,
+        ...(data.companiesBlocked?.length
+          ? {
+              companiesBlocked: data.companiesBlocked,
+              allCompaniesBlocked: data.allCompaniesBlocked,
+            }
+          : {}),
       };
       await db.notification.create({
         data: { ...base, kind: "run", payload: JSON.stringify(payload) },

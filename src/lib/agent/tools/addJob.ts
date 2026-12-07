@@ -3,6 +3,7 @@ import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_TOOL_DESCRIPTIONS } from "@/lib/agent/prompt";
 import { AgentAddJobParseSchema, AgentAddJobPasteTurnSchema, AgentAddJobSchema } from "@/models/agent.schema";
 import { createJobFromNames } from "@/lib/jobs/createJobFromNames";
+import { findCompanyBlock } from "@/lib/jobs/companyBlock";
 import { JobResolutionError } from "@/lib/jobs/resolve";
 import { log } from "@/lib/telemetry";
 import { sanitizeString } from "@/lib/postgresText";
@@ -25,19 +26,23 @@ function failed(validationError: string, displayError?: string): AgentAddJobResu
 }
 
 /**
- * Approval is asked for every call that could write, and skipped only for one
- * that execute is already certain to reject. The card renders before execute
- * runs, so a doomed call otherwise spends a Confirm and the retry spends a
- * second one — the user confirms the same job twice. This stays in lockstep
- * with the jobDescription check in execute below: widening it to any other
- * condition would let a write reach the database unapproved. The chat route
- * maps it to a toolApproval status.
+ * Keep this description check in sync with execute so the user only confirms
+ * once, after the model has supplied the posting.
  */
 export function addJobNeedsApproval(
   input: { jobDescription?: string },
   pastedText?: string,
 ): boolean {
   return Boolean(pastedText ?? input.jobDescription);
+}
+
+export async function addJobNeedsApprovalForUser(
+  input: { company?: string; jobDescription?: string },
+  pastedText?: string,
+  userId?: string,
+): Promise<boolean> {
+  if (!addJobNeedsApproval(input, pastedText)) return false;
+  return !(userId && input.company && await findCompanyBlock(input.company, userId));
 }
 
 /**
@@ -97,6 +102,7 @@ export function buildAddJobTool({
           created: result.created,
           jobId: result.jobId,
           duplicateOf: result.duplicateOf,
+          ...(result.companyBlock && { companyBlock: result.companyBlock }),
           resolutions: result.resolutions,
           descriptionSource: pastedText ? "pasted" : "model",
           descriptionChars: jobDescription.length,

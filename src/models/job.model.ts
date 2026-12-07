@@ -94,6 +94,11 @@ export interface JobTitle {
   };
 }
 
+export interface CompanyBlock {
+  company: string;
+  reason: string;
+}
+
 export interface Company {
   id: string;
   label: string;
@@ -102,6 +107,8 @@ export interface Company {
   logoUrl?: string;
   watched?: boolean;
   watchedAt?: Date | null;
+  blockedAt?: Date | null;
+  blockReason?: string | null;
   atsProvider?: JobBoard | null;
   atsToken?: string | null;
   atsHost?: LeverHost | null;

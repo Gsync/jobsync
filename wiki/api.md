@@ -61,11 +61,13 @@ Values are trimmed, and a blank optional field counts as left out. The response 
 |---|---|
 | `201` | Saved; the body has `jobId` and `jobPath` |
 | `409` | Already saved; `duplicateOf` names the existing job |
-| `400` | A field is invalid; `issues` names it |
+| `400` | A field is invalid or the company is blocked |
 | `401` | The token is missing, wrong or expired |
 | `403` | The token lacks the `jobs:write` scope |
 | `429` | Rate limit reached |
 | `500` | Something else failed; try again |
+
+A company on your block list returns `400` with a `blocked` object containing `company` and `reason`, plus an issue on `company`.
 
 `jobPath` is a path such as `/dashboard/myjobs/<id>`. Join it to your own JobSync address to open the job.
 

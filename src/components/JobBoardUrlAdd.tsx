@@ -11,7 +11,7 @@ interface JobBoardUrlAddProps {
   provider: JobBoard;
   placeholder: string;
   disabled: boolean;
-  onResolved: (company: LeverCompany) => void;
+  onResolved: (company: LeverCompany) => void | Promise<void>;
 }
 
 // Adds a board by pasting its ATS board URL or token, for boards the seeded
@@ -32,7 +32,7 @@ export function JobBoardUrlAdd({
     try {
       const result = await resolveAtsBoard(provider, urlInput);
       if (result.success) {
-        onResolved({
+        await onResolved({
           name: result.name,
           token: result.token,
           ...(result.host ? { host: result.host } : {}),
@@ -57,7 +57,7 @@ export function JobBoardUrlAdd({
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              resolveUrl();
+              if (!isResolving) resolveUrl();
             }
           }}
         />

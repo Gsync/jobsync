@@ -12,7 +12,7 @@ export const getCompanyList = async (
   limit: number = APP_CONSTANTS.RECORDS_PER_PAGE,
   countBy?: string,
   search?: string,
-  scope: "mine" | "watchlist" = "mine",
+  scope: "mine" | "watchlist" | "blocked" = "mine",
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
@@ -28,6 +28,8 @@ export const getCompanyList = async (
         logoUrl: true,
         watched: true,
         watchedAt: true,
+        blockedAt: true,
+        blockReason: true,
         atsProvider: true,
         atsToken: true,
         atsHost: true,
@@ -48,7 +50,15 @@ export const getCompanyList = async (
               { label: "asc" },
             ],
           }
-        : {}),
+        : scope === "blocked"
+          ? {
+              extraWhere: { blockedAt: { not: null } },
+              orderBy: [
+                { blockedAt: { sort: "desc", nulls: "last" } },
+                { label: "asc" },
+              ],
+            }
+          : {}),
       searchFields: ["label", "atsToken"],
       page,
       limit,

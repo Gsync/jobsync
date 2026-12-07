@@ -34,6 +34,33 @@ describe("manifest schema", () => {
 });
 
 describe("data schema", () => {
+  it("restores a company from an older backup as not blocked", () => {
+    const parsed = BackupDataSchema.parse({
+      Company: [{ id: "c1", label: "Acme", value: "acme", logoUrl: null }],
+    });
+    expect(parsed.Company[0]).not.toHaveProperty("blockedAt");
+    expect(parsed.Company[0]).not.toHaveProperty("blockReason");
+  });
+
+  it("keeps a company's block through a backup", () => {
+    const parsed = BackupDataSchema.parse({
+      Company: [
+        {
+          id: "c1",
+          label: "Acme",
+          value: "acme",
+          logoUrl: null,
+          blockedAt: "2026-12-01T00:00:00.000Z",
+          blockReason: "Rejected 3 times",
+        },
+      ],
+    });
+    expect(parsed.Company[0]).toMatchObject({
+      blockedAt: new Date("2026-12-01T00:00:00.000Z"),
+      blockReason: "Rejected 3 times",
+    });
+  });
+
   it("defaults every model group to an empty array", () => {
     const parsed = BackupDataSchema.parse({});
     for (const model of INSERT_ORDER) {

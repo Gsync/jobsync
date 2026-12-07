@@ -55,6 +55,10 @@ vi.mock("@/lib/notifications/record", () => ({
   recordRunNotifications: vi.fn(),
 }));
 
+vi.mock("@/lib/jobs/companyBlock", () => ({ findBlockedBoards: vi.fn() }));
+vi.mock("@/lib/scraper/utils", { spy: true });
+vi.mock("@/lib/scraper/ats/pipeline", { spy: true });
+
 vi.mock("@/lib/ai", async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, getModel: vi.fn().mockResolvedValue({}) };
@@ -70,6 +74,10 @@ import { searchGreenhouseJobs } from "@/lib/scraper/greenhouse";
 import { searchLeverJobs } from "@/lib/scraper/lever";
 import { generateText } from "ai";
 import { recordRunNotifications } from "@/lib/notifications/record";
+import { findBlockedBoards } from "@/lib/jobs/companyBlock";
+import { automationLogger } from "@/lib/automation-logger";
+import { dedupeJobs } from "@/lib/scraper/utils";
+import { runAtsPipeline } from "@/lib/scraper/ats/pipeline";
 import type { Automation } from "@/models/automation.model";
 
 function makeJob(title: string, description = "", extra = {}) {
@@ -114,6 +122,7 @@ describe("runAutomation (lever)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetMetricsForTests();
+    vi.mocked(findBlockedBoards).mockResolvedValue({ boards: new Map(), byName: new Map() });
 
     (prisma.automationRun.create as any).mockResolvedValue({ id: "run1" });
     (prisma.automationRun.update as any).mockResolvedValue({
@@ -335,6 +344,99 @@ describe("runAutomation (lever)", () => {
 
     const createArg = (prisma.job.create as any).mock.calls[0][0];
     expect("tags" in createArg.data).toBe(false);
+  });
+
+  describe("blocked companies", () => {
+    const acme = { name: "Acme", token: "acme" };
+    const globex = { name: "Globex", token: "globex" };
+    const acmeBlock = { company: "Acme", reason: "Rejected 3 times" };
+    const withCompanies = (companies: { name: string; token: string }[]) => ({
+      ...leverAutomation,
+      sourceConfig: JSON.stringify({ lever: { companies, targetTitles: ["Frontend Engineer"] } }),
+    });
+
+    beforeEach(() => {
+      vi.mocked(searchLeverJobs).mockResolvedValue({ jobs: [], errors: [] });
+      vi.mocked(findBlockedBoards).mockResolvedValue({
+        boards: new Map([["acme", acmeBlock]]),
+        byName: new Map([["acme", acmeBlock]]),
+      });
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("skips a blocked board before fetching", async () => {
+      const log = vi.spyOn(automationLogger, "log");
+      await runAutomation(withCompanies([acme, globex]));
+
+      expect(findBlockedBoards).toHaveBeenCalledWith("user1", "lever", [acme, globex]);
+      expect(searchLeverJobs).toHaveBeenCalledWith([globex]);
+      expect(log).toHaveBeenCalledWith(
+        "auto-lever", "info", "[Lever] Skipped Acme — on your block list: Rejected 3 times",
+      );
+      expect(recordRunNotifications).toHaveBeenCalledWith(
+        "run1", expect.objectContaining({ companiesBlocked: ["Acme"] }),
+      );
+    });
+
+    it("completes without fetching when every board is blocked", async () => {
+      const result = await runAutomation(withCompanies([acme]));
+
+      expect(searchLeverJobs).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ status: "completed", jobsSearched: 0, jobsSaved: 0 });
+      expect(recordRunNotifications).toHaveBeenCalledWith(
+        "run1", expect.objectContaining({ companiesBlocked: ["Acme"], allCompaniesBlocked: true }),
+      );
+    });
+
+    it("counts unreachable boards against the boards fetched", async () => {
+      vi.mocked(searchLeverJobs).mockResolvedValue({
+        jobs: [], errors: [{ token: "globex", reason: "Board 'globex' timed out" }],
+      });
+      const result = await runAutomation(withCompanies([acme, globex, { name: "Beta", token: "beta" }]));
+
+      expect(result.errorMessage).toBe("1 of 2 boards unreachable");
+    });
+
+    it("drops a blocked employer's jobs from an allowed board and logs it once", async () => {
+      const log = vi.spyOn(automationLogger, "log");
+      const allowed = makeJob("Frontend Engineer", "React", { company: "Globex" });
+      vi.mocked(searchLeverJobs).mockResolvedValue({
+        jobs: [
+          makeJob("Frontend Engineer", "React", { company: "Acme, Inc." }),
+          makeJob("Frontend Engineer", "React", { company: "ACME" }),
+          allowed,
+        ],
+        errors: [],
+      });
+      const result = await runAutomation(withCompanies([globex]));
+
+      expect(result.jobsSearched).toBe(1);
+      expect(dedupeJobs).toHaveBeenCalledWith([allowed], expect.any(Map));
+      expect(runAtsPipeline).toHaveBeenCalledWith(
+        [allowed], expect.anything(), expect.anything(), expect.objectContaining({ corpus: [allowed] }),
+      );
+      expect(log.mock.calls.filter(([, , message]) => message.includes("Skipped Acme"))).toEqual([
+        ["auto-lever", "info", "[Lever] Skipped Acme — on your block list: Rejected 3 times"],
+      ]);
+      expect(recordRunNotifications).toHaveBeenCalledWith(
+        "run1", expect.objectContaining({ companiesBlocked: ["Acme"] }),
+      );
+    });
+
+    it("fetches the saved board again after unblocking it", async () => {
+      const automation = withCompanies([acme, globex]);
+
+      await runAutomation(automation);
+      vi.mocked(findBlockedBoards).mockResolvedValue({ boards: new Map(), byName: new Map() });
+      await runAutomation(automation);
+
+      expect(searchLeverJobs).toHaveBeenNthCalledWith(1, [globex]);
+      expect(searchLeverJobs).toHaveBeenNthCalledWith(2, [acme, globex]);
+      for (const [update] of vi.mocked(prisma.automation.update).mock.calls) {
+        expect(update.data).not.toHaveProperty("sourceConfig");
+      }
+    });
   });
 
   describe("board failures", () => {

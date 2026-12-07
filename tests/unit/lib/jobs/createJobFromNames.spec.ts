@@ -1,5 +1,7 @@
 import { createJobFromNames } from "@/lib/jobs/createJobFromNames";
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
+import { companyBlockMessage, findCompanyBlock } from "@/lib/jobs/companyBlock";
+import { findExistingJobByUrl } from "@/lib/jobs/jobDedupe";
 import {
   findCompany,
   findJobTitle,
@@ -28,6 +30,13 @@ vi.mock("@/lib/jobs/createJobRecord", () => ({
   createJobRecord: vi.fn(),
 }));
 
+vi.mock("@/lib/jobs/companyBlock", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/jobs/companyBlock")>(),
+  findCompanyBlock: vi.fn(),
+}));
+
+vi.mock("@/lib/jobs/jobDedupe", { spy: true });
+
 vi.mock("@/lib/jobs/resolve", () => ({
   findCompany: vi.fn(),
   findJobTitle: vi.fn(),
@@ -49,9 +58,11 @@ const baseInput = {
 
 describe("createJobFromNames", () => {
   const userId = "user-1";
+  const block = { company: "Acme", reason: "Rejected 3 times" };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(findCompanyBlock).mockResolvedValue(null);
     (findCompany as any).mockResolvedValue({ id: "company-1", label: "Acme", created: false });
     (findJobTitle as any).mockResolvedValue({ id: "title-1", label: "Engineer", created: false });
     (resolveCompany as any).mockResolvedValue({ id: "company-1", label: "Acme", created: true });
@@ -65,6 +76,43 @@ describe("createJobFromNames", () => {
     (prisma.job.findFirst as any).mockResolvedValue(null);
     (prisma.job.findMany as any).mockResolvedValue([]);
     (createJobRecord as any).mockResolvedValue({ id: "job-1" });
+  });
+
+  it("refuses a blocked company and creates nothing", async () => {
+    vi.mocked(findCompanyBlock).mockResolvedValue(block);
+    const onStep = vi.fn();
+    const result = await createJobFromNames({
+      ...baseInput, location: "Toronto", source: "Board", tags: ["React"], allowDuplicate: true,
+    }, userId, onStep);
+
+    expect(result).toEqual({
+      created: false, companyBlock: block, resolutions: [], message: companyBlockMessage(block),
+    });
+    expect(findCompanyBlock).toHaveBeenCalledWith("Acme", userId);
+    expect(resolveCompany).not.toHaveBeenCalled();
+    expect(resolveJobTitle).not.toHaveBeenCalled();
+    expect(resolveLocation).not.toHaveBeenCalled();
+    expect(resolveJobSource).not.toHaveBeenCalled();
+    expect(resolveTags).not.toHaveBeenCalled();
+    expect(createJobRecord).not.toHaveBeenCalled();
+    expect(resolveJobStatus).not.toHaveBeenCalled();
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it("reports blocked before duplicate", async () => {
+    vi.mocked(findCompanyBlock).mockResolvedValue(block);
+    const jobUrl = "https://example.com/job/1";
+    vi.mocked(prisma.job.findMany).mockResolvedValue([{
+      id: "existing-job", jobUrl, createdVia: null,
+      Status: { value: "applied" }, JobTitle: { label: "Engineer" },
+      Company: { label: "Acme" }, Location: null,
+    }] as never);
+
+    const result = await createJobFromNames({ ...baseInput, jobUrl }, userId);
+
+    expect(result.companyBlock).toEqual(block);
+    expect(result).not.toHaveProperty("duplicateOf");
+    expect(findExistingJobByUrl).not.toHaveBeenCalled();
   });
 
   it("defaults dueDate to 3 days from now when omitted", async () => {
@@ -90,10 +138,11 @@ describe("createJobFromNames", () => {
     );
   });
 
-  it("creates a job and reports matched/created resolutions in the message", async () => {
+  it("adds normally when the company is not blocked", async () => {
     const result = await createJobFromNames(baseInput, userId);
 
     expect(result.created).toBe(true);
+    expect(findCompanyBlock).toHaveBeenCalledWith("Acme", userId);
     expect(result.jobId).toBe("job-1");
     expect(result.message).toBe("Created Acme; Created Engineer. Job created (id: job-1).");
     expect(createJobRecord).toHaveBeenCalledWith(

@@ -66,11 +66,19 @@ export function describeNotification(n: NotificationItem) {
   if (p.belowThreshold > 0) parts.push(`${p.belowThreshold} below match threshold`);
   if (p.boardsFailed > 0) parts.push(`${plural(p.boardsFailed, "board")} failed`);
   if (p.aiError) parts.push("AI unavailable, rest saved without analysis");
+  const companiesBlocked = p.companiesBlocked ?? [];
+  const names = companiesBlocked.join(", ");
+  if (companiesBlocked.length) {
+    const n = companiesBlocked.length;
+    parts.push(`${n} blocked ${n === 1 ? "company" : "companies"} skipped: ${names}`);
+  }
   return {
     icon: "run" as const,
     title: `${name} finished`,
     lead: p.jobsSaved > 0 ? `${plural(p.jobsSaved, "job")} saved` : "No new jobs",
-    detail: parts.join(" · "),
+    detail: p.allCompaniesBlocked
+      ? ` · All companies skipped — on your block list: ${names}`
+      : parts.join(" · "),
     hint: null,
     link:
       p.jobsSaved > 0

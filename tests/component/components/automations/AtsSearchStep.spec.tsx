@@ -12,6 +12,7 @@ vi.mock("@/actions/atsCompany.actions", () => ({
 }));
 
 vi.mock("@/actions/company.actions", () => ({
+  getBlockedBoardTokens: vi.fn().mockResolvedValue({ success: true, data: {} }),
   getWatchedBoards: vi.fn().mockResolvedValue([
     { id: "1", name: "Acme", token: "acme", provider: "greenhouse" },
     { id: "2", name: "Beta", token: "beta", provider: "greenhouse" },

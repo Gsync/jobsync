@@ -20,3 +20,10 @@ export {
   setCompanyWatched,
   getWatchedBoards,
 } from "./company/watch";
+
+export {
+  blockCompany,
+  editCompanyBlockReason,
+  unblockCompany,
+  getBlockedBoardTokens,
+} from "./company/block";

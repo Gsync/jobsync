@@ -22,6 +22,21 @@ export function AddJobResult({
     );
   }
 
+  if (output.companyBlock) {
+    const { company, reason } = output.companyBlock;
+    return (
+      <div className="text-sm">
+        <p>Not added: {company} is on your block list ({reason}).</p>
+        <Link
+          className="text-xs underline"
+          href="/dashboard/admin?tab=companies&scope=blocked"
+        >
+          Manage your block list
+        </Link>
+      </div>
+    );
+  }
+
   if (output.duplicateOf) {
     return (
       <div className="text-sm">

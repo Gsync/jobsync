@@ -7,7 +7,7 @@ import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import type { Company } from "@/models/job.model";
 
 export function useCompaniesList(
-  scope: "mine" | "watchlist",
+  scope: "mine" | "watchlist" | "blocked",
   searchTerm: string,
   active: boolean,
 ) {

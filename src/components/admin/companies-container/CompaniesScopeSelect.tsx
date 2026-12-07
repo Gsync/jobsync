@@ -53,6 +53,7 @@ export function CompaniesScopeSelect({ scope, onScopeChange }: Props) {
           <SelectLabel>Library</SelectLabel>
           <SelectItem value="mine">My Companies</SelectItem>
           <SelectItem value="watchlist">Watchlist</SelectItem>
+          <SelectItem value="blocked">Blocked</SelectItem>
         </SelectGroup>
         <SelectGroup>
           <SelectLabel>Browse boards</SelectLabel>
