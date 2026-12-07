@@ -4,7 +4,13 @@ import type { LabelRule } from "@/models/agentSections.model";
 export const REVIEW_ACHIEVEMENT_LABELS: readonly LabelRule[] = [
   { names: ["quantified well", "quantified", "well quantified"], tone: "good" },
   {
-    names: ["needs metrics", "need metrics", "vague", "unquantified"],
+    names: [
+      "needs metrics",
+      "need metrics",
+      "vague",
+      "unquantified",
+      "vague statements needing metrics",
+    ],
     tone: "partial",
   },
 ];
@@ -52,7 +58,7 @@ export const MATCH_KEYWORD_LABELS: readonly LabelRule[] = [
   { names: ["found", "present", "matched"], tone: "good" },
   { names: ["missing"], tone: "missing" },
   {
-    names: ["phrases to add", "add verbatim", "exact phrases"],
+    names: ["phrases to add", "add verbatim", "exact phrases", "exact phrases to add"],
     tone: "info",
   },
 ];
@@ -66,12 +72,21 @@ function normalise(candidate: string): string {
     .toLowerCase();
 }
 
+// "ATS view found" ends in the known label "found"
+function findBySuffix(key: string, rules: readonly LabelRule[]) {
+  const words = key.split(/\s+/);
+  if (words.length > 4 || words.some((w) => /^(no|not|none)$/.test(w))) return null;
+  const last = words[words.length - 1];
+  return rules.find((r) => r.names.includes(last)) ?? null;
+}
+
 export function findLabel(
   candidate: string,
   rules: readonly LabelRule[],
 ): LabelRule | null {
   const key = normalise(candidate);
-  return rules.find((r) => r.names.includes(key)) ?? null;
+  const exact = rules.find((r) => r.names.includes(key));
+  return exact ?? findBySuffix(key, rules);
 }
 
 export function labelText(candidate: string): string {

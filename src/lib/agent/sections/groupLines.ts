@@ -4,6 +4,7 @@ import type {
   MdToken,
 } from "@/models/agentSections.model";
 import { findPairs } from "./pairs";
+import { chipsFit } from "./chips";
 import { findLabel, labelText } from "./labels";
 import { inlineText, plainOf } from "./inline";
 
@@ -83,8 +84,21 @@ function remainderItems(rest: string): string[] {
   return left === "" ? quoted : [text];
 }
 
-export function itemsOf(rest: string, plain?: boolean): GroupItem[] {
-  const items = remainderItems(rest).map((m) => makeItem(m, plain));
+// A sentence is not a phrase list: keep it whole instead of cutting at commas
+function keepSentence(rest: string, parts: string[]): string[] {
+  const phrases = parts.map((p) => ({ text: p }));
+  const sentence = parts.length > 1 && !chipsFit(phrases);
+  return sentence && !rest.match(QUOTED) ? [rest.trim()] : parts;
+}
+
+export function itemsOf(
+  rest: string,
+  plain?: boolean,
+  sentences?: boolean,
+): GroupItem[] {
+  const parts = remainderItems(rest);
+  const kept = sentences ? keepSentence(rest, parts) : parts;
+  const items = kept.map((m) => makeItem(m, plain));
   const none = items.length === 1 && NONE_ITEM.test(items[0].text);
   return none ? [] : items;
 }

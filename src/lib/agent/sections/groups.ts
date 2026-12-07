@@ -15,30 +15,28 @@ import {
 import {
   isList,
   isParagraph,
+  listEntries,
   listItems,
   mergeProse,
   sliceBlock,
   topBlocks,
 } from "./inline";
 
-export const CHIP_MAX_WORDS = 4;
-export const CHIP_MAX_CHARS = 32;
+export { CHIP_MAX_CHARS, CHIP_MAX_WORDS, chipsFit } from "./chips";
 
 type Options = { unlabelledTone?: SectionTone; plainPairs?: boolean };
 type Group = Extract<SectionBlock, { type: "group" }>;
 
-export function chipsFit(items: readonly { text: string }[]): boolean {
-  if (items.length === 0) return false;
-  return items.every(
-    (i) =>
-      i.text.split(/\s+/).filter(Boolean).length <= CHIP_MAX_WORDS &&
-      i.text.length <= CHIP_MAX_CHARS,
-  );
-}
-
 // A label line after a list item's first line was folded in by markdown
-function hasGluedLabel(blocks: MdToken[][], rules: readonly LabelRule[]) {
-  return blocks.filter(isList).some((b) =>
+function hasGluedLabel(
+  blocks: MdToken[][],
+  rules: readonly LabelRule[],
+  options: Options,
+) {
+  return blocks
+    .filter(isList)
+    .filter((b) => !listGroups(b, rules, options))
+    .some((b) =>
     b
       .filter((t) => t.type === "inline")
       .some((t) =>
@@ -48,6 +46,32 @@ function hasGluedLabel(blocks: MdToken[][], rules: readonly LabelRule[]) {
           .some((l) => readLabel(l, rules)),
       ),
   );
+}
+
+// Every item of a list is a label line, e.g. "- **Present**: A, B"
+function listGroups(
+  block: MdToken[],
+  rules: readonly LabelRule[],
+  options: Options,
+): Group[] | null {
+  const entries = listEntries(block);
+  if (!entries) return null;
+  const groups: Group[] = [];
+  for (const { inline, nested } of entries) {
+    const para = readParagraph(inline.content, rules);
+    if (para.kind !== "labels") return null;
+    const sub = nested ? listItems(nested) : [];
+    if (!sub) return null;
+    const subItems = itemsOfList(sub, options.plainPairs);
+    for (const [n, line] of para.lines.entries()) {
+      const last = n === para.lines.length - 1;
+      const blank = line.rest.trim() === "";
+      if (blank && !(last && subItems.length)) return null;
+      const own = blank ? [] : itemsOf(line.rest, options.plainPairs, true);
+      groups.push(groupOf(line, last ? [...own, ...subItems] : own));
+    }
+  }
+  return groups;
 }
 
 function groupOf(line: LabelLine, items: Group["items"]): Group {
@@ -101,10 +125,15 @@ export function parseGroups(
   options: Options = {},
 ): SectionBlock[] | null {
   const blocks = topBlocks(body.tokens);
-  if (hasGluedLabel(blocks, rules)) return null;
+  if (hasGluedLabel(blocks, rules, options)) return null;
   const out: SectionBlock[] = [];
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
+    const fromList = isList(block) ? listGroups(block, rules, options) : null;
+    if (fromList) {
+      out.push(...fromList);
+      continue;
+    }
     const para = isParagraph(block) ? readParagraph(block[1].content, rules) : null;
     if (para?.kind === "invalid") return null;
     if (para?.kind !== "labels") {

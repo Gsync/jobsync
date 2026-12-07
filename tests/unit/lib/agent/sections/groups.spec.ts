@@ -7,6 +7,7 @@ import {
   MATCH_SKILL_LABELS,
   REVIEW_ACHIEVEMENT_LABELS,
   REVIEW_KEYWORD_LABELS,
+  REVIEW_VERB_LABELS,
 } from "@/lib/agent/sections/labels";
 import type { GroupItem, SectionBlock } from "@/models/agentSections.model";
 import { bodyOf } from "./bodyOf";
@@ -155,5 +156,105 @@ describe("chipsFit", () => {
   });
   it("false for no items", () => {
     expect(chipsFit([])).toBe(false);
+  });
+});
+
+describe("regressions from the browser check", () => {
+  const item = (text: string): GroupItem => ({ text, markdown: text, pairs: null });
+  const groups = (blocks: SectionBlock[] | null) =>
+    (blocks ?? []).filter((b) => b.type === "group") as Extract<
+      SectionBlock,
+      { type: "group" }
+    >[];
+
+  it("a lone & does not count as a word for chips", () => {
+    expect(chipsFit([item("Code review & quality assurance")])).toBe(true);
+    expect(chipsFit([item("one two three four five")])).toBe(false);
+  });
+
+  it("labels at the start of list items become groups", () => {
+    const md =
+      '- **Quantified Well**: "cut p99 by 78%," "saved $85M."\n- **Needs Metrics**: None found in the main sections.';
+    const g = groups(parseGroups(bodyOf(md), REVIEW_ACHIEVEMENT_LABELS));
+    expect(g.map((x) => [x.label, x.tone])).toEqual([
+      ["Quantified Well", "good"],
+      ["Needs Metrics", "partial"],
+    ]);
+    expect(g[0].items).toHaveLength(2);
+    expect(g[1].items.map((i) => i.text)).toEqual([
+      "None found in the main sections",
+    ]);
+  });
+
+  it("a sentence after a list-item label stays one item", () => {
+    const md = "- **Missing**: While strong, it lacks details (e.g., Kubernetes), or AI keywords.";
+    const g = groups(parseGroups(bodyOf(md), REVIEW_KEYWORD_LABELS));
+    expect(g[0].items).toHaveLength(1);
+    expect(g[0].items[0].text).toContain("or AI keywords");
+  });
+
+  it("a short list after a list-item label still splits into phrases", () => {
+    const md = "- **Present**: AWS, GCP, LibErasure (implied, partly)";
+    const g = groups(parseGroups(bodyOf(md), REVIEW_KEYWORD_LABELS));
+    expect(g[0].items.map((i) => i.text)).toEqual([
+      "AWS",
+      "GCP",
+      "LibErasure (implied, partly)",
+    ]);
+  });
+
+  it("labels ending in a known label are recognised", () => {
+    const md =
+      '- **ATS view found**: AWS, REST. **Key keywords missing**: None critical. **Exact phrases to add**: "Design REST APIs"';
+    const g = groups(parseGroups(bodyOf(md), MATCH_KEYWORD_LABELS));
+    expect(g.map((x) => x.tone)).toEqual(["good", "missing", "info"]);
+    expect(g[0].items.map((i) => i.text)).toEqual(["AWS", "REST"]);
+  });
+
+  it("a negated label is not matched by its last word", () => {
+    const md = "- **Not found**: X";
+    expect(parseGroups(bodyOf(md), MATCH_KEYWORD_LABELS)).toBeNull();
+  });
+
+  it("a plain unlabelled list is still one neutral group", () => {
+    const g = groups(
+      parseGroups(bodyOf("- React\n- Vue"), MATCH_KEYWORD_LABELS, {
+        unlabelledTone: "neutral",
+      }),
+    );
+    expect(g).toHaveLength(1);
+    expect(g[0].label).toBe("");
+  });
+});
+
+describe("list items with a nested sub-list", () => {
+  const groups = (blocks: SectionBlock[] | null) =>
+    (blocks ?? []).filter((b) => b.type === "group") as Extract<
+      SectionBlock,
+      { type: "group" }
+    >[];
+
+  it("an empty label takes its nested bullets as items", () => {
+    const md =
+      '- **Quantified Well**:\n  - "cut costs by 38%"\n  - "saved $85M"\n- **Vague Statements Needing Metrics**: None found.';
+    const g = groups(parseGroups(bodyOf(md), REVIEW_ACHIEVEMENT_LABELS));
+    expect(g.map((x) => x.tone)).toEqual(["good", "partial"]);
+    expect(g[0].items.map((i) => i.text)).toEqual([
+      '"cut costs by 38%"',
+      '"saved $85M"',
+    ]);
+  });
+
+  it("a nested note under a labelled item stays in the group", () => {
+    const md =
+      '- **Weak Phrasing**: Minimal.\n  - *Fix*: Change "Responsible for" to "Owned".';
+    const g = groups(parseGroups(bodyOf(md), REVIEW_VERB_LABELS));
+    expect(g[0].items).toHaveLength(2);
+    expect(g[0].items[1].text).toContain("Owned");
+  });
+
+  it("a bare None under a list-item label is an empty group", () => {
+    const g = groups(parseGroups(bodyOf("- **Weak**: None"), REVIEW_VERB_LABELS));
+    expect(g[0].items).toEqual([]);
   });
 });

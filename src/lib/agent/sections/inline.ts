@@ -74,6 +74,29 @@ export function listItems(block: MdToken[]): MdToken[] | null {
   return items;
 }
 
+export type ListEntry = { inline: MdToken; nested: MdToken[] | null };
+
+// Items shaped paragraph or paragraph + one sub-list; null for anything else
+export function listEntries(block: MdToken[]): ListEntry[] | null {
+  const level = block[0].level + 1;
+  const entries: ListEntry[] = [];
+  let i = 1;
+  while (i < block.length - 1) {
+    if (block[i].type !== "list_item_open") return null;
+    const close = block.findIndex(
+      (t, n) => n > i && t.type === "list_item_close" && t.level === level,
+    );
+    const inner = block.slice(i + 1, close);
+    const head = inner.slice(0, 3).map((t) => t.type);
+    if (head.join() !== "paragraph_open,inline,paragraph_close") return null;
+    const rest = inner.slice(3);
+    if (rest.length > 0 && !isList(rest)) return null;
+    entries.push({ inline: inner[1], nested: rest.length ? rest : null });
+    i = close + 1;
+  }
+  return entries;
+}
+
 export function mergeProse<T extends { type: string }>(blocks: T[]): T[] {
   const out: T[] = [];
   for (const b of blocks) {
