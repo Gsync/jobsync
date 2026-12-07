@@ -59,9 +59,14 @@ export function findPairs(text: string, options?: Options): PairLine | null {
   return options?.plain ? plainPair(text.trim()) : null;
 }
 
-function lineBlock(markdown: string, options?: Options): SectionBlock {
+function lineBlock(
+  markdown: string,
+  options?: Options,
+  bullet = false,
+): SectionBlock {
   const line = findPairs(markdown, options);
-  return line ? { type: "pairs", line } : { type: "prose", markdown };
+  if (line) return { type: "pairs", line };
+  return { type: "prose", markdown: bullet ? `- ${markdown}` : markdown };
 }
 
 export function parsePairs(
@@ -72,7 +77,7 @@ export function parsePairs(
   for (const block of topBlocks(body.tokens)) {
     const items = isList(block) ? listItems(block) : null;
     if (items) {
-      items.forEach((i) => out.push(lineBlock(i.content, options)));
+      items.forEach((i) => out.push(lineBlock(i.content, options, true)));
     } else if (isParagraph(block)) {
       block[1].content
         .split("\n")

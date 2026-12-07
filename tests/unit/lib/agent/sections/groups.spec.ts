@@ -258,3 +258,10 @@ describe("list items with a nested sub-list", () => {
     expect(g[0].items).toEqual([]);
   });
 });
+
+describe("hedged labels", () => {
+  it("Partially met is partial, not met", () => {
+    const out = parseGroups(bodyOf("**Partially met**\n- A"), MATCH_REQUIREMENT_LABELS);
+    expect(out?.[0]).toMatchObject({ tone: "partial" });
+  });
+});

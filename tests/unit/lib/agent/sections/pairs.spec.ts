@@ -66,3 +66,15 @@ describe("parsePairs", () => {
     ).not.toBeNull();
   });
 });
+
+describe("parsePairs non-pair bullets", () => {
+  it("keeps plain list items as a list", () => {
+    const out = parsePairs(
+      bodyOf('- "a" -> "b"\n- Consistent tense\n- Another note'),
+    );
+    expect(out?.[1]).toEqual({
+      type: "prose",
+      markdown: "- Consistent tense\n- Another note",
+    });
+  });
+});

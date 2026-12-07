@@ -43,7 +43,7 @@ export const REVIEW_VERB_LABELS: readonly LabelRule[] = [
 
 export const MATCH_REQUIREMENT_LABELS: readonly LabelRule[] = [
   { names: ["met"], tone: "good" },
-  { names: ["partial"], tone: "partial" },
+  { names: ["partial", "partially met", "partly met"], tone: "partial" },
   { names: ["missing"], tone: "missing" },
 ];
 
@@ -75,7 +75,7 @@ function normalise(candidate: string): string {
 // "ATS view found" ends in the known label "found"
 function findBySuffix(key: string, rules: readonly LabelRule[]) {
   const words = key.split(/\s+/);
-  if (words.length > 4 || words.some((w) => /^(no|not|none)$/.test(w))) return null;
+  if (words.length > 4 || words.some((w) => /^(no|not|none|partially|partly|mostly|somewhat|barely)$/.test(w))) return null;
   const last = words[words.length - 1];
   return rules.find((r) => r.names.includes(last)) ?? null;
 }

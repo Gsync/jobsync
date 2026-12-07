@@ -1,14 +1,10 @@
 import type { DealBreakers, SectionBody } from "@/models/agentSections.model";
-import { inlineText } from "./inline";
 
-const NONE = /^(none|no deal[- ]?breakers?( identified)?)[.!]?$/i;
+const NONE =
+  /^(none|no( known)? deal[- ]?breakers?)( (found|identified|detected))?[.!]?$/i;
 
 export function parseDealBreakers(body: SectionBody): DealBreakers {
-  const { tokens } = body;
-  const single =
-    tokens.length === 3 &&
-    tokens[0].type === "paragraph_open" &&
-    tokens[1].type === "inline";
-  const none = single && NONE.test(inlineText(tokens[1]).trim());
+  const text = body.markdown.replace(/^\s*[-*]\s+/, "").replace(/\*/g, "");
+  const none = !text.includes("\n") && NONE.test(text.trim());
   return { none, markdown: body.markdown };
 }

@@ -100,7 +100,6 @@ function paragraphGroups(
 }
 
 function unlabelled(
-  body: SectionBody,
   blocks: MdToken[][],
   options: Options,
 ): SectionBlock[] | null {
@@ -146,5 +145,5 @@ export function parseGroups(
     if (built.usedList) i++;
   }
   if (out.some((b) => b.type === "group")) return mergeProse(out);
-  return unlabelled(body, blocks, options);
+  return unlabelled(blocks, options);
 }

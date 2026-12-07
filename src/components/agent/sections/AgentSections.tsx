@@ -8,13 +8,21 @@ import type { SectionEntry } from "./sectionEntry";
 
 // A remounted section paints empty for a frame; the floor keeps the list from
 // shrinking mid-stream so stick-to-bottom has nothing to clamp.
-function useHeightFloor(floor: boolean) {
+function useHeightFloor(floor: boolean, length: number) {
   const ref = useRef<HTMLDivElement>(null);
+  const lengthRef = useRef(length);
+  useLayoutEffect(() => {
+    lengthRef.current = length;
+  }, [length]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !floor) return;
     let max = 0;
+    let seen = lengthRef.current;
     const observer = new ResizeObserver(() => {
+      // A shorter body means a restarted stream: drop the old floor
+      if (lengthRef.current < seen) max = 0;
+      seen = lengthRef.current;
       max = Math.max(max, el.scrollHeight);
       el.style.minHeight = `${max}px`;
     });
@@ -60,7 +68,7 @@ export function AgentSections({
   const parsed = useMemo(() => parseSections(body, map), [body, map]);
   const sections = useStickyMatches(parsed, live);
   const hasContent = sections.some(({ heading, markdown }) => heading || markdown);
-  const ref = useHeightFloor(!!live && hasContent);
+  const ref = useHeightFloor(!!live && hasContent, body.length);
   if (!hasContent) return null;
 
   return (
