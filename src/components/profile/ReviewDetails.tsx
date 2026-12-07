@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import MarkdownIt from "markdown-it";
+import { useState } from "react";
 import { format } from "date-fns";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,13 +12,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { TipTapContentViewer } from "@/components/TipTapContentViewer";
 import { AgentReviewScoreCard } from "@/components/agent/AgentReviewScoreCard";
+import { AgentSections } from "@/components/agent/sections/AgentSections";
+import { REVIEW_SECTIONS } from "@/components/agent/sections/reviewSections";
 import type { ResumeReviewData } from "@/models/ai.schemas";
-
-// html:false escapes any raw HTML in the model output; TipTapContentViewer
-// further strips unrecognized tags, so the rendered review is safe.
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true });
 
 interface ReviewDetailsProps {
   reviewData: ResumeReviewData | null;
@@ -27,10 +23,10 @@ interface ReviewDetailsProps {
 
 export function ReviewDetails({ reviewData }: ReviewDetailsProps) {
   const [expanded, setExpanded] = useState(false);
-  const body = reviewData?.body;
-  const html = useMemo(() => (body ? md.render(body) : ""), [body]);
 
   if (!reviewData) return null;
+
+  const { body } = reviewData;
 
   return (
     <Collapsible open={expanded} onOpenChange={setExpanded}>
@@ -72,9 +68,9 @@ export function ReviewDetails({ reviewData }: ReviewDetailsProps) {
       </CollapsibleTrigger>
 
       <CollapsibleContent>
-        {html && (
-          <div className="mt-3 text-sm leading-relaxed [&_p]:mt-2 [&_ul]:mt-2 [&_ol]:mt-2 [&_h2]:mt-4 [&_h2]:font-semibold">
-            <TipTapContentViewer content={html} />
+        {body?.trim() && (
+          <div className="mt-3">
+            <AgentSections body={body} map={REVIEW_SECTIONS} />
           </div>
         )}
       </CollapsibleContent>

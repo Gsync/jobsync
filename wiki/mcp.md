@@ -95,7 +95,7 @@ For a match, add a job through the agent with the full posting text and make sur
 
 How complete the description is decides what happens. A posting of roughly 150 words or more gets a full match. A shorter one still gets matched, but the score is flagged **Provisional** on the job. A title-only entry gets no match offer at all — the agent is told to fetch the full posting and update the job first.
 
-For a resume review, ask your agent to review your resume. It reviews your **default** resume only, and needs one with enough content to work from; the result appears on that resume in the app.
+For a resume review, ask your agent to review your resume. It reviews your **default** resume only, and needs one with enough content to work from; the result appears on that resume in the app. In the saved review, **Section Feedback** and **ATS Compatibility** start folded, and you can click either heading to expand it.
 
 Both are two-step flows, so a match or review is saved only if your agent completes the second call. If it stops after the first, the job or resume simply has no result attached — nothing is half-written.
 

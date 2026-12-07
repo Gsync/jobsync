@@ -1,16 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
-import MarkdownIt from "markdown-it";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
-import { TipTapContentViewer } from "@/components/TipTapContentViewer";
+import { AgentSections } from "@/components/agent/sections/AgentSections";
+import { MATCH_SECTIONS } from "@/components/agent/sections/matchSections";
 import type { JobMatchData } from "@/models/ai.schemas";
-
-// html:false escapes any raw HTML in the model output; TipTapContentViewer
-// further strips unrecognized tags, so the rendered analysis is safe.
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true });
 
 // Legacy matches saved before the markdown refactor have a structured `summary`
 // instead of a `body`. Show what we can rather than rendering blank.
@@ -24,10 +19,9 @@ interface MatchDetailsProps {
 }
 
 export function MatchDetails({ matchData, discoveredAt }: MatchDetailsProps) {
-  const body = matchData?.body;
-  const html = useMemo(() => (body ? md.render(body) : ""), [body]);
-
   if (!matchData) return null;
+
+  const { body } = matchData;
 
   return (
     <div className="space-y-3">
@@ -48,10 +42,8 @@ export function MatchDetails({ matchData, discoveredAt }: MatchDetailsProps) {
           )}
       </div>
 
-      {html ? (
-        <div className="text-sm leading-relaxed [&_p]:mt-2 [&_ul]:mt-2 [&_ol]:mt-2 [&_h2]:mt-4 [&_h2]:font-semibold">
-          <TipTapContentViewer content={html} />
-        </div>
+      {body?.trim() ? (
+        <AgentSections body={body} map={MATCH_SECTIONS} />
       ) : matchData.summary ? (
         <div className="space-y-2">
           <p className="text-sm">{matchData.summary}</p>

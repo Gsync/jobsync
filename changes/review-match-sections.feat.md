@@ -1,1 +1,1 @@
-Show AI resume reviews and job matches in chat section by section, with a summary callout, coloured keyword and skill chips, before-and-after corrections and folded reference sections.
+Show AI resume reviews and job matches section by section in chat and in saved results, with a summary callout, coloured keyword and skill chips, before-and-after corrections and folded reference sections.
