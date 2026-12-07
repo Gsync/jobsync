@@ -57,6 +57,16 @@ it("does not return boardErrors in the RunnerResult", async () => {
   expect(result).not.toHaveProperty("boardErrors");
 });
 
+it("does not store or return block fields on the run", async () => {
+  const withBlocks = { ...data, companiesBlocked: ["Acme"], allCompaniesBlocked: true };
+  const result = await finalizeRun("run-1", withBlocks);
+  expect(recordRunNotifications).toHaveBeenCalledWith("run-1", withBlocks);
+  for (const key of ["companiesBlocked", "allCompaniesBlocked"]) {
+    expect(db.automationRun.update.mock.calls[0][0].data).not.toHaveProperty(key);
+    expect(result).not.toHaveProperty(key);
+  }
+});
+
 describe("next run hour", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });

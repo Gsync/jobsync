@@ -4,7 +4,7 @@ import {
   groupByDay,
   isErrorNotification,
 } from "@/components/notifications/notificationDisplay";
-import type { NotificationItem } from "@/models/notification.model";
+import type { NotificationItem, RunPayload } from "@/models/notification.model";
 
 const auto = { id: "a-1", name: "Remote Frontend" };
 const at = new Date("2026-09-26T10:42:00");
@@ -38,6 +38,33 @@ describe("describeNotification", () => {
       hint: null,
       link: { label: "Review 12 new jobs", href: "/dashboard/automations/a-1?tab=jobs" },
     });
+  });
+
+  it("reads an older run payload as none skipped", () => {
+    expect(describeNotification(item({})).detail).toBe(" · 38 scanned · 26 below match threshold");
+  });
+
+  it("names skipped companies", () => {
+    const payload = { ...item({}).payload as RunPayload, companiesBlocked: ["Acme", "Globex"] };
+    expect(describeNotification(item({ payload })).detail).toContain(
+      "2 blocked companies skipped: Acme, Globex",
+    );
+  });
+
+  it("says when every company was skipped", () => {
+    const payload: RunPayload = {
+      status: "completed",
+      jobsSearched: 0,
+      jobsSaved: 0,
+      belowThreshold: 0,
+      boardsFailed: 0,
+      aiError: null,
+      companiesBlocked: ["Acme"],
+      allCompaniesBlocked: true,
+    };
+    expect(describeNotification(item({ payload })).detail).toBe(
+      " · All companies skipped — on your block list: Acme",
+    );
   });
 
   it("run with no saves has no link", () => {

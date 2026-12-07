@@ -18,6 +18,8 @@ export interface FinalizeData {
   // Forwarded to notifications only; not persisted on AutomationRun.
   boardErrors?: BoardFailure[];
   aiError?: string;
+  companiesBlocked?: string[];
+  allCompaniesBlocked?: boolean;
 }
 
 export async function finalizeRun(
@@ -27,7 +29,13 @@ export async function finalizeRun(
   // Before the terminal update: the run watcher refreshes the bell the
   // moment it sees a terminal status.
   await recordRunNotifications(runId, data);
-  const { boardErrors: _boardErrors, aiError: _aiError, ...result } = data;
+  const {
+    boardErrors: _boardErrors,
+    aiError: _aiError,
+    companiesBlocked: _companiesBlocked,
+    allCompaniesBlocked: _allCompaniesBlocked,
+    ...result
+  } = data;
   const run = await db.automationRun.update({
     where: { id: runId },
     data: {

@@ -15,7 +15,7 @@ vi.mock("@/generated/prisma/client", () => {
     job: { findMany: vi.fn(), create: vi.fn() },
     jobTitle: { findUnique: vi.fn(), create: vi.fn() },
     location: { findUnique: vi.fn(), create: vi.fn() },
-    company: { findUnique: vi.fn(), create: vi.fn() },
+    company: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn(), create: vi.fn() },
     jobSource: { findUnique: vi.fn(), create: vi.fn() },
     jobStatus: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
     // A saved job gets its first timeline stage here too (initialTimelineForNewJob).

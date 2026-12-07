@@ -8,6 +8,8 @@ import { runAtsPipeline } from "../ats/pipeline";
 import type { ScoredJob } from "../ats/pipeline";
 import { dedupeJobs } from "../utils";
 import { getExistingJobDedupeMap } from "@/lib/jobs/jobDedupe";
+import { findBlockedBoards } from "@/lib/jobs/companyBlock";
+import { companyMatchValue } from "@/lib/jobs/resolve";
 import { automationLogger } from "@/lib/automation-logger";
 import { log } from "@/lib/telemetry";
 import type { BoardFailure, RunnerResult, ResumeWithSections } from "./types";
@@ -49,13 +51,53 @@ export async function runAtsRun(
   }
 
   try {
+    const blocked = await findBlockedBoards(automation.userId, automation.jobBoard, config.companies);
+    signal?.throwIfAborted();
+    const skippedNames = new Set<string>();
+    const logSkip = (name: string, reason: string) => {
+      if (skippedNames.has(name)) return;
+      skippedNames.add(name);
+      automationLogger.log(automation.id, "info", `${label} Skipped ${name} — on your block list: ${reason}`);
+    };
+    const companies = config.companies.filter((company) => {
+      const block = blocked.boards.get(company.token);
+      if (!block) return true;
+      logSkip(company.name, block.reason);
+      return false;
+    });
+
+    if (companies.length === 0) {
+      automationLogger.log(
+        automation.id,
+        "info",
+        `${label} All ${config.companies.length} companies are on your block list — nothing to fetch`,
+      );
+      automationLogger.endRun(automation.id);
+      return await finalizeRun(runId, {
+        status: "completed",
+        jobsSearched: 0,
+        jobsDeduplicated: 0,
+        jobsProcessed: 0,
+        jobsMatched: 0,
+        jobsSaved: 0,
+        companiesBlocked: [...skippedNames],
+        allCompaniesBlocked: true,
+      });
+    }
+
     automationLogger.log(
       automation.id,
       "info",
-      `${label} Fetching ${config.companies.length} companies...`,
+      `${label} Fetching ${companies.length} companies...`,
     );
 
-    const { jobs, errors } = await provider.search(config.companies);
+    const { jobs: fetchedJobs, errors } = await provider.search(companies);
+    const jobs = fetchedJobs.filter((job) => {
+      const block = blocked.byName.get(companyMatchValue(job.company));
+      if (!block) return true;
+      logSkip(block.company, block.reason);
+      return false;
+    });
 
     for (const err of errors) {
       automationLogger.log(
@@ -65,13 +107,13 @@ export async function runAtsRun(
       );
     }
 
-    const nameByToken = new Map(config.companies.map((c) => [c.token, c.name]));
+    const nameByToken = new Map(companies.map((c) => [c.token, c.name]));
     const boardErrors: BoardFailure[] = errors.map((e) => ({
       token: e.token,
       name: nameByToken.get(e.token) ?? e.token,
       reason: e.reason,
     }));
-    const total = config.companies.length;
+    const total = companies.length;
 
     if (errors.length > 0 && errors.length === total) {
       const message = `All ${total} boards unreachable`;
@@ -98,13 +140,14 @@ export async function runAtsRun(
       errorMessage: [aiError, boardNote].filter(Boolean).join("; ") || undefined,
       aiError: aiError ?? undefined,
       boardErrors,
+      ...(skippedNames.size ? { companiesBlocked: [...skippedNames] } : {}),
     });
 
     const jobsSearched = jobs.length;
     automationLogger.log(
       automation.id,
       "success",
-      `${label} Fetched ${jobsSearched} jobs across ${config.companies.length} boards`,
+      `${label} Fetched ${jobsSearched} jobs across ${total} boards`,
       { jobsSearched },
     );
 

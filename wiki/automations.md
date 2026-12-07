@@ -36,7 +36,9 @@ If you have built a watchlist, the company picker in step 2 shows a **Watched** 
 
 ## Which companies can I track, and how many?
 
-Up to **25 companies** per automation. In the Search step, open the company picker and type a name — JobSync searches an indexed directory of known Greenhouse, Lever and Ashby boards for that provider and you tick the ones you want. The count next to the label shows how many of your 25 slots are used.
+Up to **25 companies** per automation. In the Search step, type a name to find and select indexed boards for the chosen provider (Greenhouse, Lever or Ashby). The picker shows how many slots you’ve used.
+
+Unblock companies before adding them.
 
 If a company is not in the directory, add it by hand: paste its board URL (for example `https://boards.greenhouse.io/acme` or `https://jobs.lever.co/acme`) or just its board token into the field below the picker, and press **+**. JobSync resolves it, checks the board really exists, and adds it as a chip. Remove any company with the **×** on its chip.
 
@@ -107,5 +109,7 @@ If an automation shows **Resume missing**, the resume it matched against was del
 The bell in the header tells you: it shows a count of unread notifications, red when something failed. The same count appears on **Notifications** in the account menu.
 
 Every finished run posts a summary of what it found, with a link to any new jobs; cancelled runs post nothing. A company board that could not be reached (removed, timed out or rate-limited) gets its own row, which comes back after each run until you fix it — **Edit watchlist** opens the automation's editor. If every board fails, the run is marked failed.
+
+Runs keep blocked boards in the automation, log why they were skipped, and list them in the notification.
 
 The **×** in the bell only hides a row, and **Clear all** hides every row at once; the Notifications page (**View all notifications**, or the account menu) still lists it. On the page, **×** and **Clear read** delete for good, after asking you to confirm. Notifications are kept for 30 days.

@@ -15,6 +15,8 @@ export interface RunPayload {
   belowThreshold: number;
   boardsFailed: number;
   aiError: string | null;
+  companiesBlocked?: string[];
+  allCompaniesBlocked?: boolean;
 }
 
 export interface BoardFailurePayload {

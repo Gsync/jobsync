@@ -1,6 +1,8 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { X, Loader2, ChevronsUpDown, ExternalLink, Check } from "lucide-react";
+import { getBlockedBoardTokens } from "@/actions/company.actions";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,9 +23,10 @@ import { APP_CONSTANTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { JobBoard, LeverCompany } from "@/models/automation.model";
 import { companyBoardUrl } from "@/lib/atsBoardUrl";
-import { toastInfo } from "@/lib/toast";
+import { toastError, toastInfo } from "@/lib/toast";
 import { PROVIDER_META } from "./types";
 import { useAtsCompanySearch } from "./useAtsCompanySearch";
+import { useBlockedBoards } from "./useBlockedBoards";
 import { useWatchedBoards } from "./useWatchedBoards";
 import { JobBoardUrlAdd } from "@/components/JobBoardUrlAdd";
 
@@ -59,9 +62,17 @@ export function CompanyPicker({
   const { watched } = useWatchedBoards(provider, open);
   const resultTokens = new Set(results.map((r) => r.token));
   const watchedOnly = watched.filter((w) => !resultTokens.has(w.token));
+  const { reasons, checking } = useBlockedBoards(provider, open ? [...watchedOnly, ...results] : []);
+  const addTarget = useRef<Pick<CompanyPickerProps, "provider" | "onAdd"> | null>(null);
+  useLayoutEffect(() => {
+    addTarget.current = { provider, onAdd };
+    return () => {
+      addTarget.current = null;
+    };
+  }, [provider, onAdd]);
 
   const addAllWatched = () => {
-    const skipped = onAddMany(watched);
+    const skipped = onAddMany(watched.filter((board) => !Object.hasOwn(reasons, board.token)));
     if (skipped > 0) {
       toastInfo(
         `Added what fits — ${skipped} skipped at the ${APP_CONSTANTS.ATS_MAX_COMPANIES}-company limit.`,
@@ -72,9 +83,24 @@ export function CompanyPicker({
   const toggleCompany = (company: LeverCompany) => {
     if (companies.some((c) => c.token === company.token)) {
       onRemove(company.token);
-    } else {
+    } else if (!checking && !Object.hasOwn(reasons, company.token)) {
       onAdd(company);
     }
+  };
+
+  const addByUrl = async (company: LeverCompany) => {
+    const result = await getBlockedBoardTokens(provider, [company]).catch(() => null);
+    const target = addTarget.current;
+    if (target?.provider !== provider) return;
+    if (!result?.success) {
+      toastError(result?.message ?? "Failed to find blocked boards.");
+      return;
+    }
+    if (Object.hasOwn(result.data, company.token)) {
+      toastError(`${company.name} is on your block list: ${result.data[company.token]}`);
+      return;
+    }
+    target.onAdd(company);
   };
 
   return (
@@ -133,7 +159,7 @@ export function CompanyPicker({
                 </span>
                 <button
                   type="button"
-                  disabled={atLimit}
+                  disabled={atLimit || checking}
                   onClick={addAllWatched}
                   className="text-xs text-primary hover:underline disabled:opacity-50"
                 >
@@ -159,11 +185,14 @@ export function CompanyPicker({
                     const selected = companies.some(
                       (sel) => sel.token === c.token,
                     );
+                    const blocked = Object.hasOwn(reasons, c.token);
                     return (
                       <CommandItem
                         key={`watched-${c.token}`}
                         value={`watched-${c.token}`}
-                        disabled={!selected && atLimit}
+                        disabled={!selected && (atLimit || checking || blocked)}
+                        title={blocked ? reasons[c.token] : undefined}
+                        className={blocked ? "data-[disabled=true]:pointer-events-auto" : undefined}
                         onSelect={() => toggleCompany(c)}
                       >
                         <Check
@@ -176,6 +205,7 @@ export function CompanyPicker({
                         <span className="ml-2 text-xs text-muted-foreground">
                           {c.token}
                         </span>
+                        {blocked && <Badge variant="secondary">Blocked</Badge>}
                       </CommandItem>
                     );
                   })}
@@ -186,11 +216,14 @@ export function CompanyPicker({
                   const selected = companies.some(
                     (sel) => sel.token === c.token,
                   );
+                  const blocked = Object.hasOwn(reasons, c.token);
                   return (
                     <CommandItem
                       key={c.token}
                       value={c.token}
-                      disabled={!selected && atLimit}
+                      disabled={!selected && (atLimit || checking || blocked)}
+                      title={blocked ? reasons[c.token] : undefined}
+                      className={blocked ? "data-[disabled=true]:pointer-events-auto" : undefined}
                       onSelect={() => toggleCompany(c)}
                     >
                       <Check
@@ -203,6 +236,7 @@ export function CompanyPicker({
                       <span className="ml-2 text-xs text-muted-foreground">
                         {c.token}
                       </span>
+                      {blocked && <Badge variant="secondary">Blocked</Badge>}
                       <a
                         href={companyBoardUrl(provider, c)}
                         target="_blank"
@@ -247,7 +281,7 @@ export function CompanyPicker({
         provider={provider}
         placeholder={meta.urlHint}
         disabled={atLimit}
-        onResolved={onAdd}
+        onResolved={addByUrl}
       />
       <p className="text-sm text-muted-foreground">
         Select {meta.label} companies to monitor their job boards for new
