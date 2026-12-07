@@ -17,3 +17,24 @@ export type ParsedSection<E extends SectionMatcher> = {
   entry: E | null;
   value: unknown;
 };
+
+export type SectionTone = "good" | "partial" | "missing" | "info" | "neutral";
+export type LabelRule = { names: readonly string[]; tone: SectionTone };
+export type Pair = { before: string; after: string };
+export type PairLine = { pairs: Pair[]; rest: string };
+export type GroupItem = {
+  text: string;
+  markdown: string;
+  pairs: PairLine | null;
+};
+export type Card = {
+  title: string | null;
+  markdown: string;
+  pairs: PairLine | null;
+};
+export type SectionBlock =
+  | { type: "prose"; markdown: string }
+  | { type: "group"; label: string; tone: SectionTone; items: GroupItem[] }
+  | { type: "pairs"; line: PairLine }
+  | { type: "cards"; cards: Card[] };
+export type DealBreakers = { none: boolean; markdown: string };
