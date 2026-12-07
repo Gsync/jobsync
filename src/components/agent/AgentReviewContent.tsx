@@ -1,7 +1,8 @@
 "use client";
 
-import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { AgentReviewScoreCard } from "@/components/agent/AgentReviewScoreCard";
+import { AgentSections } from "@/components/agent/sections/AgentSections";
+import { REVIEW_SECTIONS } from "@/components/agent/sections/reviewSections";
 import type { ResumeScores } from "@/models/ai.schemas";
 
 // One renderer for both phases of a review: the transient token stream while
@@ -10,14 +11,16 @@ import type { ResumeScores } from "@/models/ai.schemas";
 export function AgentReviewContent({
   scores,
   body,
+  live,
 }: {
   scores?: ResumeScores;
   body: string;
+  live?: boolean;
 }) {
   return (
     <>
       {scores && <AgentReviewScoreCard scores={scores} />}
-      <AgentMarkdown text={body} />
+      <AgentSections body={body} map={REVIEW_SECTIONS} live={live} />
     </>
   );
 }

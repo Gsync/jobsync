@@ -3,7 +3,9 @@ import { AgentToolPart } from "@/components/agent/AgentToolPart";
 
 vi.mock("@/components/agent/AgentChatProvider", () => ({ useAgentChat: vi.fn() }));
 vi.mock("@/components/agent/AgentNestedStream", () => ({
-  ReviewResumeStream: ({ text }: { text: string }) => <div data-testid="stream">{text}</div>,
+  ReviewResumeStream: ({ text, live }: { text: string; live?: boolean }) => (
+    <div data-testid="stream" data-live={String(Boolean(live))}>{text}</div>
+  ),
   MatchJobStream: () => null,
   CoverLetterStream: () => null,
 }));
@@ -90,6 +92,21 @@ describe("AgentToolPart", () => {
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;
     expect(before.compareDocumentPosition(stream) & follows).toBeTruthy();
     expect(stream.compareDocumentPosition(after) & follows).toBeTruthy();
+  });
+
+  it("passes live while running and clears it when stopped or timed out", () => {
+    const toolProps = { part: part(), streamed: "x", onRespond: vi.fn() };
+    const { rerender } = render(<AgentToolPart {...toolProps} running />);
+    expect(screen.getByTestId("stream")).toHaveAttribute("data-live", "true");
+
+    rerender(<AgentToolPart {...toolProps} running stopped="interrupted" />);
+    expect(screen.getByTestId("stream")).toHaveAttribute("data-live", "false");
+
+    rerender(<AgentToolPart {...toolProps} running stopped="timedOut" />);
+    expect(screen.getByTestId("stream")).toHaveAttribute("data-live", "false");
+
+    rerender(<AgentToolPart {...toolProps} running={false} />);
+    expect(screen.getByTestId("stream")).toHaveAttribute("data-live", "false");
   });
 
   it.each(["live", "saved"])("links only the resume title in a %s progress step", (phase) => {

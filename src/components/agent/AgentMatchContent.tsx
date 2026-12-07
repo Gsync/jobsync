@@ -1,7 +1,8 @@
 "use client";
 
-import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { AgentMatchScoreCard } from "@/components/agent/AgentMatchScoreCard";
+import { AgentSections } from "@/components/agent/sections/AgentSections";
+import { MATCH_SECTIONS } from "@/components/agent/sections/matchSections";
 import type { JobMatchScores } from "@/models/ai.schemas";
 
 // One renderer for both phases of a match: the transient token stream while
@@ -10,14 +11,16 @@ import type { JobMatchScores } from "@/models/ai.schemas";
 export function AgentMatchContent({
   scores,
   body,
+  live,
 }: {
   scores?: JobMatchScores;
   body: string;
+  live?: boolean;
 }) {
   return (
     <>
       {scores && <AgentMatchScoreCard scores={scores} />}
-      <AgentMarkdown text={body} />
+      <AgentSections body={body} map={MATCH_SECTIONS} live={live} />
     </>
   );
 }

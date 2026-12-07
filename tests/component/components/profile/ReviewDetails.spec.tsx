@@ -67,4 +67,28 @@ describe("ReviewDetails", () => {
     );
     expect(screen.getByText("Hide full review")).toBeInTheDocument();
   });
+
+  it("a markdown link in the body shows its URL as text", () => {
+    render(
+      <ReviewDetails
+        reviewData={{ ...reviewData, body: "## Summary\nSee [x](http://evil.example/p)." }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show full review" }));
+
+    expect(screen.getByText(/http:\/\/evil\.example\/p/)).toBeInTheDocument();
+  });
+
+  it("Section Feedback stays folded inside the expanded review", () => {
+    render(
+      <ReviewDetails
+        reviewData={{ ...reviewData, body: "## Section Feedback\nGeneric." }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show full review" }));
+
+    expect(screen.queryByText("Generic.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Section Feedback" }));
+    expect(screen.getByText("Generic.")).toBeInTheDocument();
+  });
 });

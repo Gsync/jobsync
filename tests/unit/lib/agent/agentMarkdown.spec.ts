@@ -1,4 +1,4 @@
-import { renderAgentMarkdown } from "@/lib/agent/markdown";
+import { parseAgentMarkdown, renderAgentMarkdown } from "@/lib/agent/markdown";
 
 describe("renderAgentMarkdown", () => {
   it("renders headings, lists and bold", () => {
@@ -44,5 +44,18 @@ describe("renderAgentMarkdown", () => {
 
   it("returns an empty string for empty input", () => {
     expect(renderAgentMarkdown("")).toBe("");
+  });
+});
+
+describe("parseAgentMarkdown", () => {
+  it("never produces a link or image token", () => {
+    const tokens = parseAgentMarkdown(
+      "[x](https://e.x) ![i](https://e.x/a.png) https://e.x",
+    );
+    const all = tokens.flatMap((t) => [t, ...(t.children ?? [])]);
+    expect(
+      all.some((t) => t.type === "link_open" || t.type === "image"),
+    ).toBe(false);
+    expect(all.map((t) => t.content).join(" ")).toContain("https://e.x");
   });
 });
