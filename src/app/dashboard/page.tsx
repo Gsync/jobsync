@@ -15,7 +15,7 @@ import ActivityCalendar from "@/components/dashboard/ActivityCalendar";
 import DailyGoalsCalendar from "@/components/dashboard/DailyGoalsCalendar";
 import JobsActivityCard from "@/components/dashboard/JobsActivityCard";
 import JobsApplied from "@/components/dashboard/JobsAppliedCard";
-import RecentCardToggle from "@/components/dashboard/RecentCardToggle";
+import { RecentActivitiesCard, RecentJobsCard } from "@/components/dashboard/RecentCards";
 import WeeklyBarChartToggle from "@/components/dashboard/WeeklyBarChartToggle";
 
 import { Metadata } from "next";
@@ -86,16 +86,15 @@ export default async function Dashboard() {
             dataByYear={activityCalendarData}
           />
         </div>
+        <RecentActivitiesCard activities={recentActivities} />
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="mt-2 flex min-w-0 flex-col gap-2 @3xl/main:mt-0">
         <DailyGoalsCalendar
           today={today}
           initialData={dailyGoals.success ? dailyGoals.data : null}
           initialStreaks={goalStreaks.success ? goalStreaks.data : null}
         />
-      </div>
-      <div className="w-full col-span-3">
-        <RecentCardToggle jobs={recentJobs} activities={recentActivities} />
+        <RecentJobsCard jobs={recentJobs} />
       </div>
     </>
   );

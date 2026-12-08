@@ -1,13 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import RecentCardToggle from "@/components/dashboard/RecentCardToggle";
+import { RecentActivitiesCard } from "@/components/dashboard/RecentCards";
 import { useActivity } from "@/context/ActivityContext";
 
 vi.mock("@/context/ActivityContext", () => ({
   useActivity: vi.fn(),
 }));
 
-describe("RecentCardToggle - Start Activity", () => {
+describe("RecentActivitiesCard - Start Activity", () => {
   const user = userEvent.setup();
   const mockStartActivity = vi.fn();
   const mockStopActivity = vi.fn();
@@ -23,17 +23,11 @@ describe("RecentCardToggle - Start Activity", () => {
   ];
 
   const renderComponent = () => {
-    render(<RecentCardToggle jobs={[]} activities={activities} />);
-  };
-
-  const switchToActivitiesTab = async () => {
-    await user.click(screen.getByRole("button", { name: "Activities" }));
+    render(<RecentActivitiesCard activities={activities} />);
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // usePersistedTabIndex persists the tab; clearAllMocks does not reset it.
-    localStorage.clear();
   });
 
   it("starts the activity directly when nothing is currently in progress", async () => {
@@ -44,7 +38,6 @@ describe("RecentCardToggle - Start Activity", () => {
     });
 
     renderComponent();
-    await switchToActivitiesTab();
 
     await user.click(screen.getByTitle("Start Activity"));
 
@@ -60,7 +53,6 @@ describe("RecentCardToggle - Start Activity", () => {
     });
 
     renderComponent();
-    await switchToActivitiesTab();
 
     await user.click(screen.getByTitle("Start Activity"));
 
@@ -78,7 +70,6 @@ describe("RecentCardToggle - Start Activity", () => {
     });
 
     renderComponent();
-    await switchToActivitiesTab();
 
     await user.click(screen.getByTitle("Start Activity"));
 

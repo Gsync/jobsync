@@ -155,6 +155,9 @@ test.describe("Dashboard page", () => {
     await expect(
       page.getByRole("heading", { name: "Recent Jobs", exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Recent Activities", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: jobText })).toBeVisible();
 
     await expect(
@@ -209,7 +212,7 @@ test.describe("Dashboard page", () => {
     await expect(wizard).not.toBeVisible();
   });
 
-  test("should toggle the recent, weekly, jobs and activities cards", async ({
+  test("should toggle the weekly chart and the jobs and activity summary", async ({
     page,
   }) => {
     const jobsActivityToggle = page.getByTestId("jobs-activity-toggle-group");
@@ -217,12 +220,6 @@ test.describe("Dashboard page", () => {
     await expect(
       jobsActivityToggle.getByRole("button", { name: "30d" }),
     ).toHaveClass(/bg-primary/);
-
-    const recentToggle = page.getByTestId("recent-card-toggle-group");
-    await recentToggle.getByRole("button", { name: "Activities" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Recent Activities", exact: true }),
-    ).toBeVisible();
 
     const weeklyToggle = page.getByTestId("weekly-chart-toggle-group");
     await weeklyToggle.getByRole("button", { name: "Activities" }).click();
@@ -265,10 +262,6 @@ test.describe("Dashboard page", () => {
     await stopRunningActivity(page);
 
     await navigateToDashboard(page);
-    await page
-      .getByTestId("recent-card-toggle-group")
-      .getByRole("button", { name: "Activities" })
-      .click();
     await expect(page.getByText(taskTitle, { exact: true })).not.toBeVisible();
   });
 
@@ -281,10 +274,6 @@ test.describe("Dashboard page", () => {
     await createCompletedActivity(page, activityName, activityType, cleanup);
 
     await navigateToDashboard(page);
-    await page
-      .getByTestId("recent-card-toggle-group")
-      .getByRole("button", { name: "Activities" })
-      .click();
 
     const activityRow = page
       .getByTestId("recent-activity-row")
