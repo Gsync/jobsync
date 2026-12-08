@@ -87,6 +87,16 @@ The script must be able to reach your JobSync instance. A JobSync running on you
 
 It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate; the ping endpoint does not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.
 
+## How do I read a job and its description through the API?
+
+This endpoint exists only in the [anishTPM/jobsync](https://github.com/anishTPM/jobsync) fork. `GET /api/v1/jobs/{id}` returns one of your jobs by its JobSync id, including the full job description. It uses the same access token, the same `jobs:write` scope, the same error shapes and the same rate limit as `POST /api/v1/jobs`, and each call counts once.
+
+```bash
+curl -i http://localhost:3737/api/v1/jobs/<jobId> -H "Authorization: Bearer <token>"
+```
+
+A `200` answer has `job` and `jobPath`. `job` holds `id`, `jobTitle`, `company`, `location`, `status`, `jobUrl`, `source`, `jobType`, `workplaceType`, `salaryRange`, `jobDescription` (as stored, which can be HTML), `applied`, `appliedDate`, `createdAt` and `tags`. Missing values are `null`. A job that doesn't exist or isn't yours answers `404`; `401`, `403`, `429` and `500` mean the same as for adding a job.
+
 ## What does this fork's Tasks API add?
 
 These endpoints exist only in the [anishTPM/jobsync](https://github.com/anishTPM/jobsync) fork. They use the same access token, the same `jobs:write` scope, the same error shapes and the same rate limit as `/api/v1/jobs`: every authenticated call counts once, a batch included.

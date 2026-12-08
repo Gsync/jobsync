@@ -188,3 +188,22 @@ export type ApiV1Task = {
   createdAt: string;
   updatedAt: string;
 };
+
+// Fork addition (anishTPM): GET /api/v1/jobs/{id} response body's `job`.
+export type ApiV1Job = {
+  id: string;
+  jobTitle: string;
+  company: string;
+  location: string | null;
+  status: string;
+  jobUrl: string | null;
+  source: string | null;
+  jobType: string;
+  workplaceType: string | null;
+  salaryRange: string | null;
+  jobDescription: string;
+  applied: boolean;
+  appliedDate: string | null;
+  createdAt: string;
+  tags: string[];
+};

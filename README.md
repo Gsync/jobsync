@@ -9,6 +9,7 @@
 | **Bulk Analyze** | On an automation's detail page, AI-match every discovered job that hasn't been analysed yet, one at a time | `src/actions/automation/bulkAnalyze.ts`, discovered-jobs list |
 | **MCP `set_job_status` tool** | Change the status of any job you own from an MCP client (stock `update_job` only touches jobs created over MCP) | `src/lib/mcp/tools/setJobStatus.ts` |
 | **`appliedDate` in MCP `list_jobs`** | Each listed job also returns its applied date | `src/lib/mcp/tools/listJobs.ts` |
+| **Read a job (REST)** | `GET /api/v1/jobs/{id}` returns one of your jobs with its full description, with the same token, scope, errors and rate limit as the jobs API | `src/app/api/v1/jobs/[id]/route.ts`, [wiki/api.md → read a job](./wiki/api.md#how-do-i-read-a-job-and-its-description-through-the-api) |
 | **Tasks REST API** | `GET/POST /api/v1/tasks`, `PATCH /api/v1/tasks/{id}` and `PUT /api/v1/tasks/batch` (upsert up to 200 tasks by your own `externalKey`), with the same token, scopes, errors and rate limit as the jobs API. Adds a nullable `Task.externalKey` column (migration `20261203000000_task_external_key`) | `src/app/api/v1/tasks/`, [wiki/api.md → Tasks API](./wiki/api.md#what-does-this-forks-tasks-api-add) |
 
 Upgrading: merge the next upstream release tag into a branch, resolve the files above, run the tests, then update `main`. Branch `legacy-v1.1.19` keeps the pre-1.2 fork.
