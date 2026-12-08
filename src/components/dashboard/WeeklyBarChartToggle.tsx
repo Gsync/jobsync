@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { ResponsiveBar } from "@nivo/bar";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { cn } from "@/lib/utils";
+import { chartTheme } from "@/lib/chartTheme";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { usePersistedTabIndex } from "@/hooks/usePersistedTabIndex";
 import {
@@ -84,9 +85,20 @@ export default function WeeklyBarChartToggle({
         ),
       )
     : undefined;
+  // At most five whole-number ticks, so the grid stays sparse.
+  const tickStep = Math.max(1, Math.ceil((maxValue ?? 0) / 4));
   const intTickValues = isJobsChart
-    ? Array.from({ length: (maxValue as number) + 1 }, (_, i) => i)
+    ? Array.from(
+        { length: Math.floor((maxValue as number) / tickStep) + 1 },
+        (_, i) => i * tickStep,
+      )
     : undefined;
+  const isStacked = current.groupMode === "stacked";
+  const otherLabel = otherBucketLabel(
+    current.keys.filter((key) => key !== OTHER_SLICE_ID),
+  );
+  const seriesLabel = (key: string) =>
+    key === OTHER_SLICE_ID ? otherLabel : key;
 
   const totalHours =
     current.label === "Activities"
@@ -103,9 +115,9 @@ export default function WeeklyBarChartToggle({
       : null;
 
   return (
-    <Card className="mb-2 @3xl/main:mb-0">
+    <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-2 mb-1 mt-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <CardTitle className="text-lg text-green-700 dark:text-green-600 truncate">
               Weekly {current.label}
@@ -138,9 +150,21 @@ export default function WeeklyBarChartToggle({
             ))}
           </div>
         </div>
+        <div className="flex min-h-4 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {isStacked &&
+            current.keys.map((key) => (
+              <span key={key} className="flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ background: activityColors.get(key) }}
+                />
+                {seriesLabel(key)}
+              </span>
+            ))}
+        </div>
       </CardHeader>
 
-      <CardContent className="h-[240px] p-3 pt-1">
+      <CardContent className="p-3 pt-1">
         <div className="h-[200px]">
           <ResponsiveBar
             data={roundedData}
@@ -148,47 +172,33 @@ export default function WeeklyBarChartToggle({
             indexBy="day"
             margin={{
               top: 20,
-              right: 10,
-              bottom: 40,
-              left: 45,
+              right: 8,
+              bottom: 28,
+              left: 32,
             }}
             padding={0.6}
             groupMode={current.groupMode}
             colors={
-              current.groupMode === "stacked"
+              isStacked
                 ? (bar) => activityColors.get(String(bar.id)) ?? "#94a3b8"
                 : "#2a7ef0"
             }
-            enableTotals={current.groupMode === "stacked" ? true : false}
+            enableTotals={isStacked}
             valueFormat={(value) =>
               current.label === "Activities"
                 ? value.toFixed(1)
                 : value.toFixed(0)
             }
-            theme={{
-              text: {
-                fill: "#9ca3af",
-              },
-              tooltip: {
-                container: {
-                  background: "#1e293b",
-                  color: "#fff",
-                },
-              },
-            }}
+            theme={chartTheme(theme)}
             axisTop={null}
             axisRight={null}
             enableGridX={false}
-            enableGridY={false}
-            enableLabel={true}
-            labelSkipHeight={1}
-            labelTextColor={{
-              from: "color",
-              modifiers: [["darker", 1.6]],
-            }}
+            enableGridY
+            gridYValues={intTickValues ?? 4}
+            enableLabel={false}
             axisBottom={{
-              tickSize: 5,
-              tickPadding: 5,
+              tickSize: 0,
+              tickPadding: 8,
               tickRotation: 0,
               legendPosition: "middle",
               legendOffset: 32,
@@ -198,14 +208,11 @@ export default function WeeklyBarChartToggle({
                 : undefined,
             }}
             axisLeft={{
-              tickSize: 5,
-              tickPadding: 5,
+              tickSize: 0,
+              tickPadding: 8,
               tickRotation: 0,
-              legend: current.axisLeftLegend,
-              legendPosition: "middle",
-              legendOffset: -40,
               truncateTickAt: 0,
-              tickValues: intTickValues,
+              tickValues: intTickValues ?? 4,
             }}
             motionConfig="gentle"
             tooltip={({ id, value, indexValue, color, data }) => (
@@ -238,11 +245,7 @@ export default function WeeklyBarChartToggle({
                         .replace(/\(.*\)/, "")
                         .trim()
                         .replace(/\b\w/g, (c) => c.toUpperCase())
-                    : String(id) === OTHER_SLICE_ID
-                      ? otherBucketLabel(
-                          current.keys.filter((key) => key !== OTHER_SLICE_ID),
-                        )
-                      : String(id)}
+                    : seriesLabel(String(id))}
                 :{" "}
                 <strong>
                   {current.label === "Activities"

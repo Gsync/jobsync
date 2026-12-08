@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { ResponsiveBar } from "@nivo/bar";
 import { format, parseISO } from "date-fns";
 import type { AiUsageSummary } from "@/models/aiUsage.model";
+import { chartTheme } from "@/lib/chartTheme";
 import {
   FALLBACK_PROVIDER_COLOR,
   PROVIDER_COLORS,
@@ -76,13 +77,7 @@ export default function DailyTokensChart({
           tooltipLabel={(bar) =>
             `${providerLabel(String(bar.id))} · ${format(parseISO(String(bar.indexValue)), "MMM d")}`
           }
-          theme={{
-            text: { fill: "#94A3B8" },
-            grid: {
-              line: { stroke: theme === "dark" ? "#1E293B" : "#E2E8F0" },
-            },
-            tooltip: { container: { background: "#1E293B", color: "#FFFFFF" } },
-          }}
+          theme={chartTheme(theme)}
         />
       </div>
     </section>
