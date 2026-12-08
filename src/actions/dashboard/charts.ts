@@ -1,23 +1,31 @@
 import prisma from "@/lib/db";
-import { getLast7Days } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { OTHER_SLICE_ID } from "@/components/dashboard/jobsActivityChart";
 import { requireUser } from "../shared";
-import { getLocalDayRange, roundToTenth } from "./shared";
+import { getLocalDayRange, roundToTenth, sumRoundedHours } from "./shared";
 
-export const getActivityDataForPeriod = async (): Promise<{
+// Each local day from start, oldest first, as yyyy-MM-dd
+const daysFrom = (start: Date, days: number) =>
+  Array.from({ length: days }, (_, i) =>
+    format(addDays(start, i), "yyyy-MM-dd"),
+  );
+
+export const getActivityDataForPeriod = async (
+  days = 7,
+): Promise<{
   data: any[];
   keys: string[];
+  totalHours: number;
 }> => {
   try {
     const user = await requireUser();
-    // Use local time for date range to match grouping and getLast7Days
-    const { start: sevenDaysAgo, end: today } = getLocalDayRange(6);
+    // Use local time for date range to match grouping by local day
+    const { start: periodStart, end: today } = getLocalDayRange(days - 1);
     const activities = await prisma.activity.findMany({
       where: {
         userId: user.id,
         startTime: {
-          gte: sevenDaysAgo,
+          gte: periodStart,
           lte: today,
         },
       },
@@ -51,7 +59,7 @@ export const getActivityDataForPeriod = async (): Promise<{
       return acc;
     }, {});
 
-    // Cap to the top 3 activity types by total weekly hours, matching the
+    // Cap to the top 3 activity types by total period hours, matching the
     // donut card's ranking, and fold the rest into "Other" per day.
     const totalsByLabel: Record<string, number> = {};
     for (const dayTotals of Object.values(groupedData) as Record<
@@ -71,8 +79,7 @@ export const getActivityDataForPeriod = async (): Promise<{
     );
     const keys = hasOther ? [...topLabels, OTHER_SLICE_ID] : topLabels;
 
-    const last7Days = getLast7Days("yyyy-MM-dd");
-    const data = last7Days.map((dateStr) => {
+    const data = daysFrom(periodStart, days).map((dateStr) => {
       const dayTotals: Record<string, number> = groupedData[dateStr] || {};
       const entry: Record<string, any> = {
         day: format(parseISO(dateStr), "EEE, MMM d"),
@@ -98,7 +105,10 @@ export const getActivityDataForPeriod = async (): Promise<{
       return entry;
     });
 
-    return { data, keys };
+    // Same rule as the Jobs & Activity card, so the two totals agree
+    const totalHours = sumRoundedHours(Object.values(totalsByLabel));
+
+    return { data, keys, totalHours };
   } catch (error) {
     const msg = "Failed to fetch activities data.";
     console.error(msg, error);
@@ -106,11 +116,13 @@ export const getActivityDataForPeriod = async (): Promise<{
   }
 };
 
-export const getJobsActivityForPeriod = async (): Promise<any | undefined> => {
+export const getJobsActivityForPeriod = async (
+  days = 7,
+): Promise<any | undefined> => {
   try {
     const user = await requireUser();
-    // Use local time for date range to match grouping and getLast7Days
-    const { start: sevenDaysAgo, end: today } = getLocalDayRange(6);
+    // Use local time for date range to match grouping by local day
+    const { start: periodStart, end: today } = getLocalDayRange(days - 1);
     const jobData = await prisma.job.groupBy({
       by: "appliedDate",
       _count: {
@@ -120,7 +132,7 @@ export const getJobsActivityForPeriod = async (): Promise<any | undefined> => {
         userId: user.id,
         applied: true,
         appliedDate: {
-          gte: sevenDaysAgo,
+          gte: periodStart,
           lte: today,
         },
       },
@@ -135,10 +147,8 @@ export const getJobsActivityForPeriod = async (): Promise<any | undefined> => {
       acc[date] = (acc[date] || 0) + post._count._all;
       return acc;
     }, {});
-    // Get the last 7 days in local time
-    const last7Days = getLast7Days("yyyy-MM-dd");
     // Map to ensure all dates are represented with a count of 0 if necessary
-    const result = last7Days.map((dateStr) => ({
+    const result = daysFrom(periodStart, days).map((dateStr) => ({
       day: format(parseISO(dateStr), "EEE, MMM d"),
       value: groupedPosts[dateStr] || 0,
     }));

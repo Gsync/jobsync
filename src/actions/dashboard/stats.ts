@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { calculatePercentageDifference } from "@/lib/utils";
 import { requireUser } from "../shared";
-import { getLocalDayRange, roundToTenth } from "./shared";
+import { getLocalDayRange, roundToTenth, sumRoundedHours } from "./shared";
 
 export interface TopActivityType {
   label: string;
@@ -80,14 +80,12 @@ export const getJobsActivitySummary = async (
       .map(({ label, hours }) => ({ label, hours: roundToTenth(hours) }));
     // Summed from the same rounded values as otherActivities so the donut's
     // "Other" slice and its tooltip breakdown never disagree.
-    const otherHours = roundToTenth(
-      otherActivities.reduce((sum, entry) => sum + entry.hours, 0),
+    const otherHours = sumRoundedHours(
+      otherActivities.map((entry) => entry.hours),
     );
     // Totalled from the rounded parts so the number in the donut's
     // center always equals the legend beside it.
-    const totalHours = roundToTenth(
-      topActivities.reduce((sum, entry) => sum + entry.hours, 0) + otherHours,
-    );
+    const totalHours = sumRoundedHours(sorted.map((entry) => entry.hours));
 
     const jobsTrend =
       calculatePercentageDifference(priorJobs, jobsApplied) ?? 0;

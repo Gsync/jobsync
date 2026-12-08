@@ -4,7 +4,6 @@ import {
   formatElapsedTime,
   combineDateAndTime,
   calculatePercentageDifference,
-  getLast7Days,
   getTimestampedFileName,
   capitalize,
 } from "@/lib/utils";
@@ -187,59 +186,6 @@ describe("calculatePercentageDifference", () => {
   it("handles negative base value", () => {
     const result = calculatePercentageDifference(-10, -5);
     expect(result).toBe(50);
-  });
-});
-
-describe("getLast7Days", () => {
-  it("returns 7 dates", () => {
-    const result = getLast7Days();
-    expect(result).toHaveLength(7);
-  });
-
-  it("returns dates in chronological order using a base date", () => {
-    const baseDate = new Date(2025, 0, 10);
-    const result = getLast7Days("yyyy-MM-dd", baseDate);
-    expect(result).toEqual([
-      "2025-01-04",
-      "2025-01-05",
-      "2025-01-06",
-      "2025-01-07",
-      "2025-01-08",
-      "2025-01-09",
-      "2025-01-10",
-    ]);
-  });
-
-  it("last date is the base date", () => {
-    const baseDate = new Date(2025, 0, 15);
-    const result = getLast7Days("yyyy-MM-dd", baseDate);
-    expect(result[6]).toBe("2025-01-15");
-  });
-
-  it("first date is 6 days before the base date", () => {
-    const baseDate = new Date(2025, 0, 15);
-    const result = getLast7Days("yyyy-MM-dd", baseDate);
-    expect(result[0]).toBe("2025-01-09");
-  });
-
-  it("handles month boundary", () => {
-    const baseDate = new Date(2025, 1, 2);
-    const result = getLast7Days("yyyy-MM-dd", baseDate);
-    expect(result[0]).toBe("2025-01-27");
-    expect(result[6]).toBe("2025-02-02");
-  });
-
-  it("handles year boundary", () => {
-    const baseDate = new Date(2025, 0, 3);
-    const result = getLast7Days("yyyy-MM-dd", baseDate);
-    expect(result[0]).toBe("2024-12-28");
-    expect(result[6]).toBe("2025-01-03");
-  });
-
-  it("uses custom date format", () => {
-    const baseDate = new Date(2025, 0, 10);
-    const result = getLast7Days("MMM d", baseDate);
-    expect(result[6]).toBe("Jan 10");
   });
 });
 

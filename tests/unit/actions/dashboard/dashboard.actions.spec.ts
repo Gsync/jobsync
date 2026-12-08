@@ -5,6 +5,7 @@ import {
   getJobsActivityForPeriod,
   getActivityCalendarData,
 } from "@/actions/dashboard.actions";
+import { format } from "date-fns";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { getCurrentUser } from "@/utils/user.utils";
 import { PrismaClient } from "@/generated/prisma/client";
@@ -166,6 +167,23 @@ describe("Dashboard Actions", () => {
       });
     });
 
+    it("covers the last 30 local days, ending today, when asked for 30", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.activity.findMany as any).mockResolvedValue([]);
+
+      const result = await getActivityDataForPeriod(30);
+
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - 29);
+      expect(result.data.length).toBe(30);
+      expect(result.data[0].day).toBe(format(start, "EEE, MMM d"));
+      expect(result.data[29].day).toBe(format(new Date(), "EEE, MMM d"));
+      expect(
+        (prisma.activity.findMany as any).mock.calls[0][0].where.startTime.gte,
+      ).toEqual(start);
+    });
+
     it("caps to the top three types and attaches a breakdown to the Other bucket", async () => {
       (getCurrentUser as any).mockResolvedValue(mockUser);
       const today = new Date();
@@ -287,6 +305,29 @@ describe("Dashboard Actions", () => {
       result.forEach((item: any) => {
         expect(item.value).toBe(0);
       });
+    });
+
+    it("covers the last 30 local days, ending today, when asked for 30", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      const today = new Date();
+      (prisma.job.groupBy as any).mockResolvedValue([
+        { appliedDate: today, _count: { _all: 2 } },
+      ]);
+
+      const result = await getJobsActivityForPeriod(30);
+
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - 29);
+      expect(result.length).toBe(30);
+      expect(result[0].day).toBe(format(start, "EEE, MMM d"));
+      expect(result[29]).toEqual({
+        day: format(today, "EEE, MMM d"),
+        value: 2,
+      });
+      expect(
+        (prisma.job.groupBy as any).mock.calls[0][0].where.appliedDate.gte,
+      ).toEqual(start);
     });
   });
 
@@ -428,6 +469,25 @@ describe("Dashboard Actions", () => {
       ]);
       expect(result.otherHours).toBe(3);
       expect(result.totalHours).toBe(21);
+    });
+
+    it("reports the same totalHours as the weekly chart for the same activities", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      // 21 min = 0.35h, which rounds up to 0.4h per type: 0.8h, not 0.7h
+      const rows = activityRows([
+        ["A", 21],
+        ["B", 21],
+      ]);
+      (prisma.$transaction as any).mockResolvedValue([0, 0, rows]);
+      (prisma.activity.findMany as any).mockResolvedValue(
+        rows.map((row) => ({ ...row, startTime: new Date() })),
+      );
+
+      const summary = await getJobsActivitySummary(7);
+      const chart = await getActivityDataForPeriod(7);
+
+      expect(summary.totalHours).toBe(0.8);
+      expect(chart.totalHours).toBe(0.8);
     });
 
     it("makes totalHours equal the sum of the values it reports", async () => {

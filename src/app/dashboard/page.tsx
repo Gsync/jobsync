@@ -24,6 +24,26 @@ export const metadata: Metadata = {
   title: "Dashboard",
 };
 
+const weeklyCharts = (
+  jobsData: any[],
+  activities: { data: any[]; keys: string[]; totalHours: number },
+) => [
+  {
+    label: "Jobs",
+    data: jobsData,
+    keys: ["value"],
+    axisLeftLegend: "JOBS APPLIED",
+  },
+  {
+    label: "Activities",
+    data: activities.data,
+    keys: activities.keys,
+    groupMode: "stacked" as const,
+    axisLeftLegend: "TIME SPENT (Hours)",
+    totalHours: activities.totalHours,
+  },
+];
+
 export default async function Dashboard() {
   // Server-computed so server and browser agree on "today"
   const today = format(new Date(), "yyyy-MM-dd");
@@ -34,6 +54,8 @@ export default async function Dashboard() {
     recentActivities,
     weeklyData,
     activitiesData,
+    monthlyData,
+    monthlyActivitiesData,
     activityCalendarData,
     dailyGoals,
     goalStreaks,
@@ -44,6 +66,8 @@ export default async function Dashboard() {
     getRecentActivities(),
     getJobsActivityForPeriod(),
     getActivityDataForPeriod(),
+    getJobsActivityForPeriod(30),
+    getActivityDataForPeriod(30),
     getActivityCalendarData(),
     getDailyGoalValues(today.slice(0, 7)),
     getGoalStreaks(),
@@ -63,19 +87,16 @@ export default async function Dashboard() {
             />
           </div>
           <WeeklyBarChartToggle
-            charts={[
+            ranges={[
               {
-                label: "Jobs",
-                data: weeklyData,
-                keys: ["value"],
-                axisLeftLegend: "JOBS APPLIED",
+                label: "7d",
+                title: "Weekly",
+                charts: weeklyCharts(weeklyData, activitiesData),
               },
               {
-                label: "Activities",
-                data: activitiesData.data,
-                keys: activitiesData.keys,
-                groupMode: "stacked",
-                axisLeftLegend: "TIME SPENT (Hours)",
+                label: "30d",
+                title: "Monthly",
+                charts: weeklyCharts(monthlyData, monthlyActivitiesData),
               },
             ]}
           />

@@ -46,6 +46,7 @@ export const APP_CONSTANTS = {
   INTERSECTION_OBSERVER_THRESHOLD: 0.1,
   SIDEBAR_STORAGE_KEY: "sidebar-expanded",
   DASHBOARD_WEEKLY_CHART_STORAGE_KEY: "dashboard-weekly-chart-tab",
+  DASHBOARD_WEEKLY_CHART_RANGE_STORAGE_KEY: "dashboard-weekly-chart-range",
   DASHBOARD_JOBS_ACTIVITY_STORAGE_KEY: "dashboard-jobs-activity-tab",
   LAST_JOB_LOCATION_STORAGE_KEY: "last-job-location",
   LAST_JOB_SOURCE_STORAGE_KEY: "last-job-source",
