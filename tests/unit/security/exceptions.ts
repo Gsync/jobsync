@@ -41,6 +41,8 @@ const V1_JOBS = "src/app/api/v1/jobs/route.ts";
 const V1_TASKS = "src/app/api/v1/tasks/route.ts";
 const V1_TASK = "src/app/api/v1/tasks/[id]/route.ts";
 const V1_TASKS_BATCH = "src/app/api/v1/tasks/batch/route.ts";
+// Fork addition (read a job): same PAT auth, through guard() in src/lib/apiV1/tasks.ts
+const V1_JOB = "src/app/api/v1/jobs/[id]/route.ts";
 
 export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
@@ -109,6 +111,20 @@ export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
     file: V1_JOBS,
     target: "/api/v1/jobs",
+    check: "proxy-coverage",
+    category: "alternate-auth",
+    reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
+  },
+  {
+    file: V1_JOB,
+    target: "GET",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through guard() → authenticateApiV1 (src/lib/apiV1/tasks.ts)",
+  },
+  {
+    file: V1_JOB,
+    target: "/api/v1/jobs/test-id",
     check: "proxy-coverage",
     category: "alternate-auth",
     reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
