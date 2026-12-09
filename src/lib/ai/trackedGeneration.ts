@@ -2,6 +2,7 @@ import "server-only";
 
 import { generateText, type FinishReason, type LanguageModel, type LanguageModelUsage } from "ai";
 import { startAiCall } from "@/lib/aiUsage/tracker";
+import { rateGateEnabled } from "@/lib/ai/rateGate";
 import { genAiRequestAttrs, genAiResponseAttrs, withSpan, type Surface } from "@/lib/telemetry";
 import type { AiUsageFeature } from "@/models/aiUsage.model";
 
@@ -38,6 +39,10 @@ export async function runTrackedGeneration(input: {
         prompt,
         temperature,
         abortSignal,
+        // Fork: with the rate gate on, its fetch already retries 429s at the
+        // provider's reset time; the SDK's own quick retries would only spend
+        // more of the minute's allowance.
+        ...(rateGateEnabled() && { maxRetries: 0 }),
         providerOptions: {
           ...(ai.numCtx !== undefined && { ollama: { options: { num_ctx: ai.numCtx } } }),
           openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },

@@ -114,6 +114,12 @@ export const APP_CONSTANTS = {
   // Ollama runs sequentially since it serializes on the GPU).
   AUTOMATION_MATCH_CONCURRENCY: 3,
 
+  // Fork: requests-per-minute gate for hosted models (src/lib/ai/rateGate.ts).
+  // The limit itself comes from the AI_RPM_LIMIT env var; unset means off.
+  AI_RATE_LIMIT_WINDOW_MS: 60_000,
+  AI_RATE_LIMIT_MAX_RETRIES: 3, // 429 retries after the provider's reset time
+  AI_RATE_LIMIT_MAX_WAIT_MS: 120_000, // longest single wait for a reset
+
   // Delay between sequential bulk-analyze calls from the automation detail
   // Discovered Jobs list. One at a time keeps load predictable for hosted
   // providers and avoids GPU contention on local Ollama.

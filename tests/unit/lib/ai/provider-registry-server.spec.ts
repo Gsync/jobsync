@@ -125,6 +125,7 @@ describe("PROVIDER_FACTORIES – openrouter", () => {
     expect(createOpenAI).toHaveBeenCalledWith({
       apiKey: "sk-or-apikey",
       baseURL: "https://openrouter.ai/api/v1",
+      fetch: expect.any(Function),
     });
     expect(mockChainFn).toHaveBeenCalledWith("openai/gpt-4o");
     expect(result).toBe(mockModelInstance);
@@ -183,6 +184,7 @@ describe("OpenAI-compatible server", () => {
     expect(createOpenAICompatible).toHaveBeenCalledWith({
       name: "openai-compatible", baseURL: base + "/v1", apiKey: key,
       includeUsage: true, supportsStructuredOutputs: true,
+      fetch: expect.any(Function),
     });
     const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe(base + "/v1/chat/completions");

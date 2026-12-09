@@ -11,6 +11,7 @@
 | **`appliedDate` in MCP `list_jobs`** | Each listed job also returns its applied date | `src/lib/mcp/tools/listJobs.ts` |
 | **Clone automation** | **Clone** on an automation (list menu and detail page) opens the wizard filled with all its settings: board, companies, titles, keywords, locations, resume, threshold. The name gets " (copy)" and the run time moves to the next free slot; run history and discovered jobs aren't copied. Saving creates a new automation | `src/components/automations/automation-wizard/useWizardForm.ts` (`cloneFrom`), `AutomationList.tsx`, `AutomationDetailHeader.tsx` |
 | **20-minute run times** | Daily run time is picked in 20-minute slots (00:00, 00:20, 00:40 …), so three automations can run each hour; still one automation per slot. Adds `Automation.scheduleMinute` (migration `20261209000000_automation_schedule_minute`, existing automations keep :00); the scheduler ticks at :00, :20 and :40 | `src/lib/scraper/schedule.ts`, `automation-wizard/StepSchedule.tsx`, `SCHEDULER_CONSTANTS.CRON_EXPRESSION` |
+| **AI rate limit (requests per minute)** | Set `AI_RPM_LIMIT` (e.g. `8` for a free tier of 10 a minute) and every hosted model request waits its turn in one shared queue: automations, job analysis, chat, resume import. Chat and analysis go ahead of automation scoring, which keeps one slot of each minute free for them. A 429 is retried up to 3 times once the provider says the limit resets (`Retry-After`, reset headers or "resets at …" in the error), and the whole queue pauses until then. Unset = no gate. In memory, for one app container | `src/lib/ai/rateGate.ts`, `provider-registry.server.ts` (`fetch: rateLimitedFetch()`), `automation-run/match.ts` |
 | **Read a job (REST)** | `GET /api/v1/jobs/{id}` returns one of your jobs with its full description, with the same token, scope, errors and rate limit as the jobs API | `src/app/api/v1/jobs/[id]/route.ts`, [wiki/api.md → read a job](./wiki/api.md#how-do-i-read-a-job-and-its-description-through-the-api) |
 | **Tasks REST API** | `GET/POST /api/v1/tasks`, `PATCH /api/v1/tasks/{id}` and `PUT /api/v1/tasks/batch` (upsert up to 200 tasks by your own `externalKey`), with the same token, scopes, errors and rate limit as the jobs API. Adds a nullable `Task.externalKey` column (migration `20261203000000_task_external_key`) | `src/app/api/v1/tasks/`, [wiki/api.md → Tasks API](./wiki/api.md#what-does-this-forks-tasks-api-add) |
 
@@ -102,6 +103,45 @@ Environment variables are set in a `.env` file beside `docker-compose.yml` (copy
 | `NEXTAUTH_URL` | The address you open JobSync at. Defaults to `http://localhost:3737`; on a homelab server, use the server's IP or hostname. |
 | `MCP_ENABLED` | Set to `false` to turn off the [MCP server](#mcp-server-ai-agent-integration). Enabled by default. |
 | `DATABASE_URL` | Leave unset to use the bundled Postgres. To use your own, set it to your server's address and also set `BUNDLED_DB=0`; without it an unused bundled database container still starts. The bundled image includes the `pgvector` extension, which an upcoming release uses for knowledge base and resume embeddings; your own server will need it then too. `sslmode=require` verifies the server's certificate; for a self-signed one, use `?uselibpqcompat=true&sslmode=require`. See [Upgrading to Postgres](https://github.com/Gsync/jobsync/wiki/Upgrading-To-Postgres). |
+| `AI_RPM_LIMIT` | Fork. Requests-per-minute cap for hosted models (free tiers such as "10 requests a minute"). Set it a little below the provider's limit, e.g. `8`. Unset or `0` = no cap. See [Rate-limited AI models](#rate-limited-ai-models-fork). |
+
+### Rate-limited AI models (fork)
+
+Some hosted models, especially free tiers, allow only a few requests a minute (for example `class_rate_limit: … 10 requests per minute`). Without a cap, an automation run scores up to 10 jobs back to back, and the run fails with `AI_APICallError` once the minute's allowance is used. `AI_RPM_LIMIT` keeps the same model and makes JobSync pace itself:
+
+- Every hosted model request (automation scoring, job analysis, chat, resume import) waits its turn in one shared queue, at most `AI_RPM_LIMIT` per 60 seconds.
+- Chat and job analysis go ahead of automation scoring, which always leaves one request of each minute free for them.
+- If the provider still answers 429 (for example because another app uses the same account), the request waits until the reset the provider gives (`Retry-After`, `x-ratelimit-reset-requests`, or "resets at …" in the error; otherwise a full minute) and retries, up to 3 times. The whole queue pauses during that wait.
+- Local models (Ollama) are not affected.
+
+**Setup**
+
+1. Find your provider's per-minute limit (it is usually in the rate-limit error itself).
+2. In the `.env` beside `docker-compose.yml`, add a value a little below it:
+
+   ```sh
+   AI_RPM_LIMIT=8
+   ```
+
+3. Recreate the app container so it reads the new value:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   If you build from source (as this fork's deploys do), rebuild instead: `docker compose up -d --build`.
+
+4. Check it took effect:
+
+   ```sh
+   docker exec <app-container> printenv AI_RPM_LIMIT
+   ```
+
+5. Run an automation (**Run now**). Its jobs are now scored one at a time; with a limit of 8, ten jobs take about 75 seconds. If the provider's limit is hit anyway, the server log shows `[AI] Provider rate limit hit; waiting for reset` instead of a failed run.
+
+To remove the cap, delete the line (or set `AI_RPM_LIMIT=0`) and recreate the container.
+
+Notes: the queue lives in memory, which suits a single app container; several replicas would each get the full limit. If the provider also has a daily cap, this does not get around it; lower **Jobs analyzed per run** in the automation instead.
 
 ### Updating
 
@@ -331,6 +371,7 @@ Connect LM Studio, oMLX, llama.cpp, vLLM or any other server that speaks the Ope
 
 - Save the server's base URL under **Settings > API Keys > OpenAI-compatible** (from Docker, use `http://host.docker.internal:<port>`)
 - If the server requires a key, set `OPENAI_COMPATIBLE_API_KEY` alongside its matching base URL
+- If it is a hosted service with a requests-per-minute limit, set `AI_RPM_LIMIT` ([Rate-limited AI models](#rate-limited-ai-models-fork))
 - Select **OpenAI-compatible** as the provider and choose a model; load it with at least 16k context for chat
 - Details: [Getting Started](https://github.com/Gsync/jobsync/wiki/Getting-Started)
 

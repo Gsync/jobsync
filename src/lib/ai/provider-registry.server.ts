@@ -7,6 +7,7 @@ import { createOllama } from "ollama-ai-provider-v2";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { rateLimitedFetch } from "@/lib/ai/rateGate";
 
 export function openaiCompatibleV1Url(baseUrl: string): string {
   const url = baseUrl.replace(/\/+$/, "");
@@ -38,19 +39,20 @@ export const PROVIDER_FACTORIES: Record<
     const provider = createOpenAICompatible({
       name: "openai-compatible", baseURL, apiKey: openaiCompatibleApiKey(baseURL),
       includeUsage: true, supportsStructuredOutputs: true,
+      fetch: rateLimitedFetch(),
     });
     return wrapLanguageModel({
       model: provider.chatModel(model),
       middleware: extractReasoningMiddleware({ tagName: "think" }),
     });
   },
-  openai: (apiKey, model) => createOpenAI({ apiKey })(model),
+  openai: (apiKey, model) => createOpenAI({ apiKey, fetch: rateLimitedFetch() })(model),
   openrouter: (apiKey, model) =>
-    createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1" }).chat(model),
-  deepseek: (apiKey, model) => createDeepSeek({ apiKey })(model),
+    createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1", fetch: rateLimitedFetch() }).chat(model),
+  deepseek: (apiKey, model) => createDeepSeek({ apiKey, fetch: rateLimitedFetch() })(model),
   ollama: (baseURL, model) =>
     createOllama({ baseURL: baseURL + "/api" })(model),
-  gemini: (apiKey, model) => createGoogleGenerativeAI({ apiKey })(model),
+  gemini: (apiKey, model) => createGoogleGenerativeAI({ apiKey, fetch: rateLimitedFetch() })(model),
 };
 
 export const PROVIDER_VERIFIERS: Record<
