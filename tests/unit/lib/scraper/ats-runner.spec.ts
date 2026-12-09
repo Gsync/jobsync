@@ -97,6 +97,7 @@ const leverAutomation: Automation = {
   resumeId: "resume1",
   matchThreshold: 80,
   scheduleHour: 8,
+  scheduleMinute: 0,
   nextRunAt: null,
   lastRunAt: null,
   status: "active",

@@ -2,7 +2,7 @@
 
 import db from "@/lib/db";
 import { requireUser } from "../shared";
-import { calculateNextRunAt } from "@/lib/scraper/schedule";
+import { calculateNextRunAt, formatRunTime } from "@/lib/scraper/schedule";
 import {
   CreateAutomationSchema,
   UpdateAutomationSchema,
@@ -33,16 +33,15 @@ export async function createAutomation(input: CreateAutomationInput): Promise<{
       };
     }
 
+    const scheduleMinute = validated.scheduleMinute ?? 0;
     const scheduleClash = await db.automation.findFirst({
-      where: { userId: user.id, scheduleHour: validated.scheduleHour },
+      where: { userId: user.id, scheduleHour: validated.scheduleHour, scheduleMinute },
       select: { id: true },
     });
     if (scheduleClash) {
       return {
         success: false,
-        message: `Another automation already runs at ${validated.scheduleHour
-          .toString()
-          .padStart(2, "0")}:00. Please choose a different time.`,
+        message: `Another automation already runs at ${formatRunTime(validated.scheduleHour, scheduleMinute)}. Please choose a different time.`,
       };
     }
 
@@ -60,7 +59,7 @@ export async function createAutomation(input: CreateAutomationInput): Promise<{
       };
     }
 
-    const nextRunAt = calculateNextRunAt(validated.scheduleHour);
+    const nextRunAt = calculateNextRunAt(validated.scheduleHour, scheduleMinute);
 
     const automation = await db.automation.create({
       data: {
@@ -75,6 +74,7 @@ export async function createAutomation(input: CreateAutomationInput): Promise<{
         resumeId: validated.resumeId,
         matchThreshold: validated.matchThreshold,
         scheduleHour: validated.scheduleHour,
+        scheduleMinute,
         nextRunAt,
         status: "active",
       },
@@ -151,11 +151,14 @@ export async function updateAutomation(
       updateData.location = validated.location ?? "";
     }
 
-    if (validated.scheduleHour !== undefined) {
+    if (validated.scheduleHour !== undefined || validated.scheduleMinute !== undefined) {
+      const scheduleHour = validated.scheduleHour ?? existing.scheduleHour;
+      const scheduleMinute = validated.scheduleMinute ?? existing.scheduleMinute;
       const scheduleClash = await db.automation.findFirst({
         where: {
           userId: user.id,
-          scheduleHour: validated.scheduleHour,
+          scheduleHour,
+          scheduleMinute,
           id: { not: id },
         },
         select: { id: true },
@@ -163,12 +166,10 @@ export async function updateAutomation(
       if (scheduleClash) {
         return {
           success: false,
-          message: `Another automation already runs at ${validated.scheduleHour
-            .toString()
-            .padStart(2, "0")}:00. Please choose a different time.`,
+          message: `Another automation already runs at ${formatRunTime(scheduleHour, scheduleMinute)}. Please choose a different time.`,
         };
       }
-      updateData.nextRunAt = calculateNextRunAt(validated.scheduleHour);
+      updateData.nextRunAt = calculateNextRunAt(scheduleHour, scheduleMinute);
     }
 
     const automation = await db.automation.update({
@@ -271,7 +272,7 @@ export async function resumeAutomation(id: string): Promise<{
       return { success: false, message: "Automation not found" };
     }
 
-    const nextRunAt = calculateNextRunAt(automation.scheduleHour);
+    const nextRunAt = calculateNextRunAt(automation.scheduleHour, automation.scheduleMinute);
 
     const updated = await db.automation.update({
       where: { id },

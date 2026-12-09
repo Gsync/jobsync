@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRunTime } from "@/lib/scraper/schedule";
 import { APP_CONSTANTS } from "@/lib/constants";
 import type { CreateAutomationInput } from "@/models/automation.schema";
 import type { AtsConfigValue } from "../AtsSearchStep";
@@ -78,7 +79,7 @@ export function StepReview({
         <span className="text-muted-foreground">Schedule</span>
         <span className="font-medium">
           Daily at{" "}
-          {(formValues.scheduleHour ?? 8).toString().padStart(2, "0")}:00
+          {formatRunTime(formValues.scheduleHour ?? 8, formValues.scheduleMinute ?? 0)}
         </span>
       </div>
     </div>

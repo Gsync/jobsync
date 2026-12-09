@@ -574,6 +574,8 @@ model Automation {
   matchThreshold Int    @default(80)
 
   scheduleHour Int
+  // Fork addition: run-time slot inside the hour (0, 20 or 40), so three automations fit in an hour
+  scheduleMinute Int @default(0)
   nextRunAt    DateTime?
   lastRunAt    DateTime?
 

@@ -31,6 +31,7 @@ export function AutomationContainer({ resumes }: AutomationContainerProps) {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [editAutomation, setEditAutomation] =
     useState<AutomationWithResume | null>(null);
+  const [cloneFrom, setCloneFrom] = useState<AutomationWithResume | null>(null);
   const [deepLinkHandled, setDeepLinkHandled] = useState(false);
 
   const applyAutomations = useCallback(
@@ -71,7 +72,14 @@ export function AutomationContainer({ resumes }: AutomationContainerProps) {
   }, [deepLinked, router, searchParams]);
 
   const handleEdit = (automation: AutomationWithResume) => {
+    setCloneFrom(null);
     setEditAutomation(automation);
+    setWizardOpen(true);
+  };
+
+  const handleClone = (automation: AutomationWithResume) => {
+    setEditAutomation(null);
+    setCloneFrom(automation);
     setWizardOpen(true);
   };
 
@@ -79,6 +87,7 @@ export function AutomationContainer({ resumes }: AutomationContainerProps) {
     setWizardOpen(open);
     if (!open) {
       setEditAutomation(null);
+      setCloneFrom(null);
     }
   };
 
@@ -108,6 +117,7 @@ export function AutomationContainer({ resumes }: AutomationContainerProps) {
             <AutomationList
               automations={automations}
               onEdit={handleEdit}
+              onClone={handleClone}
               onRefresh={loadAutomations}
             />
           )}
@@ -121,6 +131,7 @@ export function AutomationContainer({ resumes }: AutomationContainerProps) {
         automations={automations}
         onSuccess={handleSuccess}
         editAutomation={editAutomation}
+        cloneFrom={cloneFrom}
       />
     </>
   );

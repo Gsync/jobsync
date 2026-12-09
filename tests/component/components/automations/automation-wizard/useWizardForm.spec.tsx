@@ -24,6 +24,7 @@ const automation: AutomationWithResume = {
   resumeId: "00000000-0000-4000-8000-000000000001",
   matchThreshold: 75,
   scheduleHour: 12,
+  scheduleMinute: 0,
   nextRunAt: null,
   lastRunAt: null,
   status: "active",

@@ -184,6 +184,8 @@ const Automation = z.object({
   resumeId: id,
   matchThreshold: int,
   scheduleHour: int,
+  // Fork addition; backups made before it have no minute and run on the hour.
+  scheduleMinute: int.optional(),
   nextRunAt: optDt,
   lastRunAt: optDt,
   status: str,

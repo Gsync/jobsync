@@ -51,10 +51,11 @@ describe("reapStaleRuns", () => {
 describe("scheduler pruning", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("24e7baff: prunes once a day at 03:00, not on every hourly automation tick", async () => {
+  it("24e7baff: prunes once a day at 03:00, not on every automation tick", async () => {
     startScheduler();
     const jobs = vi.mocked(cron.schedule).mock.calls;
-    const hourly = jobs.find(([expression]) => expression === "0 * * * *");
+    // Fork: automations tick every 20 minutes (20-minute run-time slots)
+    const hourly = jobs.find(([expression]) => expression === "0,20,40 * * * *");
     const daily = jobs.find(([expression]) => expression === "0 3 * * *");
     expect(hourly).toBeDefined();
     expect(daily).toBeDefined();

@@ -32,8 +32,9 @@ interface AutomationWizardProps {
   onOpenChange: (open: boolean) => void;
   resumes: WizardResume[];
   automations: AutomationWithResume[];
-  onSuccess: () => void;
+  onSuccess: (saved?: AutomationWithResume) => void;
   editAutomation?: AutomationWithResume | null;
+  cloneFrom?: AutomationWithResume | null;
 }
 
 export function AutomationWizard({
@@ -43,6 +44,7 @@ export function AutomationWizard({
   automations,
   onSuccess,
   editAutomation,
+  cloneFrom,
 }: AutomationWizardProps) {
   const {
     form,
@@ -51,7 +53,7 @@ export function AutomationWizard({
     isSubmitting,
     atsKey,
     atsConfig,
-    takenHours,
+    takenSlots,
     canGoNext,
     nextStep,
     prevStep,
@@ -63,6 +65,7 @@ export function AutomationWizard({
     automations,
     onSuccess,
     editAutomation,
+    cloneFrom,
   });
 
   const selectedResume = resumes.find((r) => r.id === formValues.resumeId);
@@ -72,11 +75,18 @@ export function AutomationWizard({
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {editAutomation ? "Edit Automation" : "Create Automation"}
+            {editAutomation ? "Edit Automation" : cloneFrom ? "Clone Automation" : "Create Automation"}
           </DialogTitle>
           <DialogDescription>
             Step {step + 1} of {STEPS.length}: {STEPS[step].description}
           </DialogDescription>
+          {cloneFrom && !editAutomation && step === 0 && (
+            <p className="text-xs text-muted-foreground">
+              A copy of “{cloneFrom.name}”. Its name and run time were changed
+              (each run time can hold one automation); run history and
+              discovered jobs aren&apos;t copied.
+            </p>
+          )}
         </DialogHeader>
 
         <div className="flex justify-center gap-1 mb-4">
@@ -138,7 +148,7 @@ export function AutomationWizard({
               </div>
 
               <div className={step === 4 ? "space-y-4" : "hidden"}>
-                <StepSchedule form={form} takenHours={takenHours} />
+                <StepSchedule form={form} takenSlots={takenSlots} />
               </div>
 
               <div className={step === 5 ? "space-y-4" : "hidden"}>

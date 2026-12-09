@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRunTime } from "@/lib/scraper/schedule";
 import { useState } from "react";
 import { format } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,6 +29,7 @@ import {
   Pause,
   Play,
   Pencil,
+  Copy,
   Trash2,
   Clock,
   FileText,
@@ -47,12 +49,14 @@ import Link from "next/link";
 interface AutomationListProps {
   automations: AutomationWithResume[];
   onEdit: (automation: AutomationWithResume) => void;
+  onClone?: (automation: AutomationWithResume) => void;
   onRefresh: () => void;
 }
 
 export function AutomationList({
   automations,
   onEdit,
+  onClone,
   onRefresh,
 }: AutomationListProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -250,7 +254,7 @@ export function AutomationList({
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
                     <span>
-                      {automation.scheduleHour.toString().padStart(2, "0")}:00
+                      {formatRunTime(automation.scheduleHour, automation.scheduleMinute ?? 0)}{" "}
                       daily
                     </span>
                   </div>
@@ -308,6 +312,12 @@ export function AutomationList({
                         <Pencil className="h-4 w-4 mr-2" />
                         Edit
                       </DropdownMenuItem>
+                      {onClone && (
+                        <DropdownMenuItem onClick={() => onClone(automation)}>
+                          <Copy className="h-4 w-4 mr-2" />
+                          Clone
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuSeparator />
                     </>
                   )}

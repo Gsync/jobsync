@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRunTime } from "@/lib/scraper/schedule";
 import Link from "next/link";
 import { format } from "date-fns";
 import { AlertTriangle, Clock, FileText, Loader2 } from "lucide-react";
@@ -59,7 +60,7 @@ export function AutomationSummaryCard({
             <p className="text-sm text-muted-foreground">Schedule</p>
             <p className="text-sm font-medium flex items-center gap-1">
               <Clock className="h-4 w-4" />
-              {automation.scheduleHour.toString().padStart(2, "0")}:00 daily
+              {formatRunTime(automation.scheduleHour, automation.scheduleMinute ?? 0)} daily
             </p>
           </div>
           <div>

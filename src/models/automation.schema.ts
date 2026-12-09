@@ -17,6 +17,13 @@ export const AutomationRunStatusSchema = z.enum([
   "rate_limited",
 ]);
 
+// Fork addition: the minute of a 20-minute run-time slot.
+export const ScheduleMinuteSchema = z
+  .number()
+  .int()
+  .refine((m) => [0, 20, 40].includes(m), "Run time must be on :00, :20 or :40")
+  .optional();
+
 export const DiscoveryStatusSchema = z.enum(["new", "accepted", "dismissed"]);
 
 export const GreenhouseCompanySchema = z.object({
@@ -82,6 +89,7 @@ export const CreateAutomationSchema = z
     resumeId: z.uuid({ error: invalidResume }),
     matchThreshold: z.number().min(0).max(100),
     scheduleHour: z.number().min(0).max(23),
+    scheduleMinute: ScheduleMinuteSchema,
   })
   .superRefine((data, ctx) => {
     const companies = data.sourceConfig?.[data.jobBoard]?.companies ?? [];
@@ -104,6 +112,7 @@ export const UpdateAutomationSchema = z
     resumeId: z.uuid({ error: invalidResume }).optional(),
     matchThreshold: z.number().min(0).max(100).optional(),
     scheduleHour: z.number().min(0).max(23).optional(),
+    scheduleMinute: ScheduleMinuteSchema,
   })
   .superRefine((data, ctx) => {
     if (!data.jobBoard) return;

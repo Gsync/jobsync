@@ -91,6 +91,7 @@ export function AutomationDetailContainer({
 
   const [jobsBusy, setJobsBusy] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -141,6 +142,7 @@ export function AutomationDetailContainer({
         jobsBusy={jobsBusy}
         onRefresh={() => loadData(true)}
         onEdit={() => setWizardOpen(true)}
+        onClone={() => setCloneOpen(true)}
         onDelete={() => setDeleteConfirmOpen(true)}
         onPauseResume={handlePauseResume}
         onAbort={() => setAbortConfirmOpen(true)}
@@ -227,6 +229,19 @@ export function AutomationDetailContainer({
         onSuccess={() => loadData()}
         editAutomation={automation}
       />
+
+      {cloneOpen && (
+        <AutomationWizard
+          open={cloneOpen}
+          onOpenChange={setCloneOpen}
+          resumes={resumes}
+          automations={allAutomations}
+          onSuccess={(saved) => {
+            if (saved?.id) router.push(`/dashboard/automations/${saved.id}`);
+          }}
+          cloneFrom={automation}
+        />
+      )}
     </div>
   );
 }

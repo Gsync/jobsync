@@ -17,16 +17,27 @@ import type { AtsConfigValue } from "../AtsSearchStep";
 import {
   EMPTY_ATS,
   STEPS,
+  nextFreeSlot,
   parseEditSourceConfig,
+  slotKey,
   type AtsKey,
 } from "./wizardConfig";
+import { formatRunTime } from "@/lib/scraper/schedule";
 
 interface UseWizardFormArgs {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   automations: AutomationWithResume[];
-  onSuccess: () => void;
+  onSuccess: (saved?: AutomationWithResume) => void;
   editAutomation?: AutomationWithResume | null;
+  // Fork addition: open the wizard filled from this automation and save it as a new one.
+  cloneFrom?: AutomationWithResume | null;
+}
+
+// Name of a clone: "<name> (copy)", kept within the 100-character limit.
+export function cloneName(name: string): string {
+  const suffix = " (copy)";
+  return name.slice(0, 100 - suffix.length) + suffix;
 }
 
 export function useWizardForm({
@@ -35,48 +46,58 @@ export function useWizardForm({
   automations,
   onSuccess,
   editAutomation,
+  cloneFrom,
 }: UseWizardFormArgs) {
+  // Hours already claimed by the user's other automations: one automation per
+  // 20-minute slot, so the schedule step rejects a taken slot.
+  const takenSlots = new Set(
+    automations
+      .filter((a) => a.id !== editAutomation?.id)
+      .map((a) => slotKey(a.scheduleHour, a.scheduleMinute ?? 0)),
+  );
+  // What a clone can't keep: its name (gets " (copy)") and its run-time slot
+  // (moves to the next free one). Run history and discovered jobs stay with the original.
+  const source = editAutomation ?? cloneFrom ?? null;
+  const cloneSlot = cloneFrom
+    ? nextFreeSlot(cloneFrom.scheduleHour, cloneFrom.scheduleMinute ?? 0, takenSlots)
+    : null;
+  const initialValues = (): CreateAutomationInput => ({
+    name: cloneFrom ? cloneName(cloneFrom.name) : (source?.name ?? ""),
+    jobBoard: (source?.jobBoard as JobBoard) ?? "greenhouse",
+    keywords: source?.keywords ?? "",
+    location: source?.location ?? "",
+    sourceConfig: parseEditSourceConfig(source?.sourceConfig),
+    resumeId: source?.resumeId ?? "",
+    matchThreshold: source?.matchThreshold ?? 80,
+    scheduleHour: cloneSlot?.hour ?? source?.scheduleHour ?? 8,
+    scheduleMinute: cloneSlot?.minute ?? source?.scheduleMinute ?? 0,
+  });
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [previousInputs, setPreviousInputs] = useState({ open, editAutomation });
+  const [previousInputs, setPreviousInputs] = useState({ open, editAutomation, cloneFrom });
 
   if (
     previousInputs.open !== open ||
-    previousInputs.editAutomation !== editAutomation
+    previousInputs.editAutomation !== editAutomation ||
+    previousInputs.cloneFrom !== cloneFrom
   ) {
-    setPreviousInputs({ open, editAutomation });
+    setPreviousInputs({ open, editAutomation, cloneFrom });
     if (open) setStep(0);
   }
 
   const form = useForm<CreateAutomationInput>({
     resolver: zodResolver(CreateAutomationSchema),
     mode: "onChange",
-    defaultValues: {
-      name: editAutomation?.name ?? "",
-      jobBoard: (editAutomation?.jobBoard as JobBoard) ?? "greenhouse",
-      keywords: editAutomation?.keywords ?? "",
-      location: editAutomation?.location ?? "",
-      sourceConfig: parseEditSourceConfig(editAutomation?.sourceConfig),
-      resumeId: editAutomation?.resumeId ?? "",
-      matchThreshold: editAutomation?.matchThreshold ?? 80,
-      scheduleHour: editAutomation?.scheduleHour ?? 8,
-    },
+    defaultValues: initialValues(),
   });
 
   useEffect(() => {
     if (open) {
-      form.reset({
-        name: editAutomation?.name ?? "",
-        jobBoard: (editAutomation?.jobBoard as JobBoard) ?? "greenhouse",
-        keywords: editAutomation?.keywords ?? "",
-        location: editAutomation?.location ?? "",
-        sourceConfig: parseEditSourceConfig(editAutomation?.sourceConfig),
-        resumeId: editAutomation?.resumeId ?? "",
-        matchThreshold: editAutomation?.matchThreshold ?? 80,
-        scheduleHour: editAutomation?.scheduleHour ?? 8,
-      });
+      form.reset(initialValues());
     }
-  }, [open, editAutomation, form]);
+    // initialValues reads only these inputs; the slot is fixed when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editAutomation, cloneFrom, form]);
 
   const [
     name,
@@ -87,6 +108,7 @@ export function useWizardForm({
     resumeId,
     matchThreshold,
     scheduleHour,
+    scheduleMinute,
   ] = useWatch({
     control: form.control,
     name: [
@@ -98,6 +120,7 @@ export function useWizardForm({
       "resumeId",
       "matchThreshold",
       "scheduleHour",
+      "scheduleMinute",
     ],
   });
   const formValues: CreateAutomationInput = {
@@ -109,6 +132,7 @@ export function useWizardForm({
     resumeId,
     matchThreshold,
     scheduleHour,
+    scheduleMinute,
   };
 
   const onSubmit = async (data: CreateAutomationInput) => {
@@ -123,12 +147,12 @@ export function useWizardForm({
           editAutomation
             ? "Your automation has been updated successfully."
             : "Your automation has been created and will run at the scheduled time.",
-          editAutomation ? "Automation updated" : "Automation created",
+          editAutomation ? "Automation updated" : cloneFrom ? "Automation cloned" : "Automation created",
         );
         form.reset();
         setStep(0);
         onOpenChange(false);
-        onSuccess();
+        onSuccess(result.data);
       } else {
         toastError(result.message || "Something went wrong");
       }
@@ -159,22 +183,14 @@ export function useWizardForm({
     }
   };
 
-  // Hours already claimed by the user's other automations. Only one automation
-  // may run per hourly slot, so the schedule step rejects a taken hour.
-  const takenHours = new Set(
-    automations
-      .filter((a) => a.id !== editAutomation?.id)
-      .map((a) => a.scheduleHour),
-  );
-
   const nextStep = () => {
-    if (step === 4 && takenHours.has(formValues.scheduleHour)) {
+    const minute = formValues.scheduleMinute ?? 0;
+    if (step === 4 && takenSlots.has(slotKey(formValues.scheduleHour, minute))) {
       form.setError("scheduleHour", {
-        message: `Another automation already runs at ${(
-          formValues.scheduleHour ?? 8
-        )
-          .toString()
-          .padStart(2, "0")}:00. Please choose a different time.`,
+        message: `Another automation already runs at ${formatRunTime(
+          formValues.scheduleHour ?? 8,
+          minute,
+        )}. Please choose a different time.`,
       });
       return;
     }
@@ -202,7 +218,7 @@ export function useWizardForm({
     isSubmitting,
     atsKey,
     atsConfig,
-    takenHours,
+    takenSlots,
     canGoNext,
     nextStep,
     prevStep,

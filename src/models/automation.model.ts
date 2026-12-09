@@ -83,6 +83,7 @@ export interface Automation {
   resumeId: string;
   matchThreshold: number;
   scheduleHour: number;
+  scheduleMinute: number;
   nextRunAt: Date | null;
   lastRunAt: Date | null;
   status: AutomationStatus;

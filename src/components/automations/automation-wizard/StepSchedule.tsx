@@ -17,14 +17,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import type { CreateAutomationInput } from "@/models/automation.schema";
-import { HOURS } from "./wizardConfig";
+import { RUN_SLOTS, slotKey } from "./wizardConfig";
 
 export function StepSchedule({
   form,
-  takenHours,
+  takenSlots,
 }: {
   form: UseFormReturn<CreateAutomationInput>;
-  takenHours: Set<number>;
+  takenSlots: Set<string>;
 }) {
   return (
     <FormField
@@ -35,10 +35,13 @@ export function StepSchedule({
           <FormLabel>Daily Run Time</FormLabel>
           <Select
             onValueChange={(val) => {
-              field.onChange(parseInt(val));
+              const slot = RUN_SLOTS.find((s) => s.value === val);
+              if (!slot) return;
+              field.onChange(slot.hour);
+              form.setValue("scheduleMinute", slot.minute);
               form.clearErrors("scheduleHour");
             }}
-            value={field.value.toString()}
+            value={slotKey(field.value, form.getValues("scheduleMinute") ?? 0)}
           >
             <FormControl>
               <SelectTrigger>
@@ -46,10 +49,10 @@ export function StepSchedule({
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              {HOURS.map((hour) => (
-                <SelectItem key={hour.value} value={hour.value.toString()}>
-                  {hour.label}
-                  {takenHours.has(hour.value) && (
+              {RUN_SLOTS.map((slot) => (
+                <SelectItem key={slot.value} value={slot.value}>
+                  {slot.label}
+                  {takenSlots.has(slot.value) && (
                     <span className="ml-2 text-xs text-muted-foreground">
                       In use
                     </span>
@@ -59,7 +62,8 @@ export function StepSchedule({
             </SelectContent>
           </Select>
           <FormDescription>
-            The automation will run daily at this time (server timezone)
+            The automation will run daily at this time (server timezone). Times
+            are 20 minutes apart, so three automations can run each hour.
           </FormDescription>
           <FormMessage />
         </FormItem>

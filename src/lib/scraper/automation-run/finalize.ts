@@ -43,18 +43,15 @@ export async function finalizeRun(
     },
   });
 
+  const slot = await db.automation.findUnique({
+    where: { id: run.automationId },
+    select: { scheduleHour: true, scheduleMinute: true },
+  });
   await db.automation.update({
     where: { id: run.automationId },
     data: {
       lastRunAt: new Date(),
-      nextRunAt: calculateNextRunAt(
-        (
-          await db.automation.findUnique({
-            where: { id: run.automationId },
-            select: { scheduleHour: true },
-          })
-        )?.scheduleHour ?? 8,
-      ),
+      nextRunAt: calculateNextRunAt(slot?.scheduleHour ?? 8, slot?.scheduleMinute ?? 0),
     },
   });
 
