@@ -75,7 +75,7 @@ Click the ⚙ button (Set goals) at the bottom right of the Daily Goals calendar
 
 ## What is each area of the sidebar for?
 
-- **Dashboard** — summary cards: application counts, recent jobs below the Goal Calendar, recent activities below the Activity Calendar, weekly charts, and a quick-add card for the six kinds of record you create most.
+- **Dashboard** — summary cards: application counts, recent jobs with status counts and match scores below the Goal Calendar, recent activities with a 7-day summary below the Activity Calendar, weekly charts, and a quick-add card for the six kinds of record you create most.
 - **Jobs** — every job you are tracking, plus jobs discovered by automations.
 - **Interviews** — every interview round across your jobs in one list, with filters and outcomes.
 - **Automations** — scheduled searches that pull new postings in and score them against your resume.

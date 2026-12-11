@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import {
   getActivityCalendarData,
   getActivityDataForPeriod,
+  getActivityWeekSummary,
   getJobsActivityForPeriod,
   getJobsActivitySummary,
   getRecentActivities,
@@ -15,7 +16,8 @@ import ActivityCalendar from "@/components/dashboard/ActivityCalendar";
 import DailyGoalsCalendar from "@/components/dashboard/DailyGoalsCalendar";
 import JobsActivityCard from "@/components/dashboard/JobsActivityCard";
 import JobsApplied from "@/components/dashboard/JobsAppliedCard";
-import { RecentActivitiesCard, RecentJobsCard } from "@/components/dashboard/RecentCards";
+import { RecentActivitiesCard } from "@/components/dashboard/RecentActivitiesCard";
+import { RecentJobsCard } from "@/components/dashboard/RecentJobsCard";
 import WeeklyBarChartToggle from "@/components/dashboard/WeeklyBarChartToggle";
 
 import { Metadata } from "next";
@@ -52,6 +54,7 @@ export default async function Dashboard() {
     summary30Days,
     recentJobs,
     recentActivities,
+    activityWeek,
     weeklyData,
     activitiesData,
     monthlyData,
@@ -64,6 +67,7 @@ export default async function Dashboard() {
     getJobsActivitySummary(30),
     getRecentJobs(),
     getRecentActivities(),
+    getActivityWeekSummary(),
     getJobsActivityForPeriod(),
     getActivityDataForPeriod(),
     getJobsActivityForPeriod(30),
@@ -107,15 +111,22 @@ export default async function Dashboard() {
             dataByYear={activityCalendarData}
           />
         </div>
-        <RecentActivitiesCard activities={recentActivities} />
+        <RecentActivitiesCard
+          activities={recentActivities}
+          summary={activityWeek}
+          today={today}
+        />
       </div>
-      <div className="mt-2 flex min-w-0 flex-col gap-2 @3xl/main:mt-0">
+      <div className="mt-2 flex min-w-0 flex-col gap-2 @3xl/main:mt-0 @3xl/main:self-stretch">
         <DailyGoalsCalendar
           today={today}
           initialData={dailyGoals.success ? dailyGoals.data : null}
           initialStreaks={goalStreaks.success ? goalStreaks.data : null}
         />
-        <RecentJobsCard jobs={recentJobs} />
+        {/* The absolute card keeps the job list from setting the row height */}
+        <div className="h-[900px] @3xl/main:relative @3xl/main:h-auto @3xl/main:min-h-64 @3xl/main:flex-1">
+          <RecentJobsCard jobs={recentJobs} today={today} />
+        </div>
       </div>
     </>
   );

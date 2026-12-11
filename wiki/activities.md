@@ -59,7 +59,7 @@ On the Activities page, the **Duration** column shows each activity's worked tim
 
 - **Jobs & Activity** — hours by activity type over the last 7 or 30 days.
 - **Weekly Activities** — pick **Activities** on the weekly chart for hours per day over the last seven days, stacked by type. Pick **30d** for the last 30 days (Monthly Activities); on a phone-sized screen the chart always shows seven days.
-- **Recent Activities** — find your last ten activities below the Activity Calendar, grouped by the day they ended.
+- **Recent Activities** — below the Activity Calendar, see a summary of the last 7 days (time, sessions and the type you spent most on) and your last ten activities, grouped by the day they started.
 - **Activity Calendar** — hover a day for its hours of activity. The colour of each day reflects jobs applied, not hours.
 
 The charts put an activity on the day it started, so one that runs past midnight counts toward the earlier day.

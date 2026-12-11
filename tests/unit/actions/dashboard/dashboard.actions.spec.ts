@@ -4,7 +4,10 @@ import {
   getActivityDataForPeriod,
   getJobsActivityForPeriod,
   getActivityCalendarData,
+  getRecentActivities,
+  getActivityWeekSummary,
 } from "@/actions/dashboard.actions";
+import { UNANALYZED_MATCH_MARKER } from "@/lib/ai/jobMatch/matchResult";
 import { format } from "date-fns";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { getCurrentUser } from "@/utils/user.utils";
@@ -66,12 +69,15 @@ describe("Dashboard Actions", () => {
           userId: mockUser.id,
           applied: true,
         },
-        include: {
-          JobSource: true,
-          JobTitle: true,
-          Company: true,
-          Status: true,
-          Location: true,
+        select: {
+          id: true,
+          appliedDate: true,
+          salaryRange: true,
+          matchScore: true,
+          matchData: true,
+          JobTitle: { select: { label: true } },
+          Company: { select: { id: true, label: true, logoUrl: true } },
+          Status: { select: { label: true, value: true } },
         },
         orderBy: [
           { appliedDate: { sort: "desc", nulls: "last" } },
@@ -107,6 +113,77 @@ describe("Dashboard Actions", () => {
       const result = await getRecentJobs();
 
       expect(result).toEqual([]);
+    });
+  });
+
+  it("nulls the score of an unanalyzed recent job and keeps a real 0", async () => {
+    (getCurrentUser as any).mockResolvedValue(mockUser);
+    (prisma.job.findMany as any).mockResolvedValue([
+      {
+        id: "unanalyzed",
+        matchScore: 40,
+        matchData: `{${UNANALYZED_MATCH_MARKER}}`,
+      },
+      { id: "analyzed", matchScore: 0, matchData: "{}" },
+    ]);
+
+    expect(await getRecentJobs()).toEqual([
+      { id: "unanalyzed", matchScore: null },
+      { id: "analyzed", matchScore: 0 },
+    ]);
+  });
+
+  it("reads the last ten finished activities by start time", async () => {
+    (getCurrentUser as any).mockResolvedValue(mockUser);
+    (prisma.activity.findMany as any).mockResolvedValue([]);
+
+    await getRecentActivities();
+
+    expect(prisma.activity.findMany).toHaveBeenCalledWith({
+      where: { userId: mockUser.id, endTime: { not: null } },
+      include: { activityType: true, task: { select: { title: true } } },
+      orderBy: [{ startTime: "desc" }, { id: "desc" }],
+      take: APP_CONSTANTS.RECENT_NUM_JOBS_ACTIVITIES,
+    });
+  });
+
+  describe("getActivityWeekSummary", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("reads this week and the week before, owned and finished only", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-10T12:00"));
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.$transaction as any).mockResolvedValue([[], []]);
+
+      await getActivityWeekSummary();
+
+      const [current, prior] = (prisma.activity.findMany as any).mock.calls.map(
+        ([args]: [any]) => args,
+      );
+      expect(current.where).toEqual({
+        userId: mockUser.id,
+        endTime: { not: null },
+        startTime: {
+          gte: new Date("2026-12-04T00:00"),
+          lte: new Date("2026-12-10T23:59:59.999"),
+        },
+      });
+      expect(current.orderBy).toEqual([{ startTime: "desc" }, { id: "desc" }]);
+      expect(prior.where).toEqual({
+        userId: mockUser.id,
+        endTime: { not: null },
+        startTime: {
+          gte: new Date("2026-11-27T00:00"),
+          lt: new Date("2026-12-04T00:00"),
+        },
+      });
+    });
+
+    it("rejects when unauthenticated", async () => {
+      (getCurrentUser as any).mockResolvedValue(null);
+
+      await expect(getActivityWeekSummary()).rejects.toThrow("Not authenticated");
     });
   });
 

@@ -6,7 +6,11 @@
 export { getJobsActivitySummary } from "./dashboard/stats";
 export type { TopActivityType, JobsActivitySummary } from "./dashboard/stats";
 
-export { getRecentJobs, getRecentActivities } from "./dashboard/recent";
+export {
+  getRecentJobs,
+  getRecentActivities,
+  getActivityWeekSummary,
+} from "./dashboard/recent";
 
 export {
   getActivityDataForPeriod,

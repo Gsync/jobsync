@@ -14,7 +14,7 @@ import { getCoverLetterList } from "@/actions/coverLetter.actions";
 import { getContactRoleList } from "@/actions/contactRole.actions";
 import { getJobStageTypeList } from "@/actions/jobStageType.actions";
 import { getJobsList, getJobsIterator } from "@/actions/job/queries";
-import { getRecentJobs } from "@/actions/dashboard/recent";
+import { getRecentActivities, getRecentJobs } from "@/actions/dashboard/recent";
 import { getCompanyList } from "@/actions/company/queries";
 import { handleListJobs } from "@/lib/mcp/tools/listJobs";
 import prisma from "@/lib/db";
@@ -158,6 +158,13 @@ describe("NULL ordering parity", () => {
     await getRecentJobs();
     const [call] = findManyCalls("job");
     expect(call.args.orderBy[0]).toEqual({ appliedDate: { sort: "desc", nulls: "last" } });
+    expect(lastKey(call.args.orderBy)).toEqual({ id: "desc" });
+  });
+
+  it("orders Recent Activities by start time", async () => {
+    await getRecentActivities();
+    const [call] = findManyCalls("activity");
+    expect(call.args.orderBy[0]).toEqual({ startTime: "desc" });
     expect(lastKey(call.args.orderBy)).toEqual({ id: "desc" });
   });
 
