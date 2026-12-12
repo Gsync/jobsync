@@ -1,6 +1,7 @@
 "use client";
 
 import { RecentCardShell } from "./RecentCardShell";
+import { CircularScore } from "@/components/CircularScore";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getJobStatusBadgeColor } from "@/lib/badge-colors";
@@ -55,18 +56,13 @@ function JobMark({ job }: { job: RecentJob }) {
   }
 
   return (
-    <span
+    <div
       role="img"
       aria-label={`${job.matchScore}% match`}
-      className="flex size-11 shrink-0 items-center justify-center rounded-full [--ring-track:#e2e8f0] dark:[--ring-track:#334155]"
-      style={{
-        background: `conic-gradient(#22c55e ${job.matchScore}%, var(--ring-track) 0)`,
-      }}
+      className="flex size-11 shrink-0 items-center justify-center"
     >
-      <span className="flex size-9 items-center justify-center rounded-full bg-card text-xs font-semibold tabular-nums">
-        {job.matchScore}%
-      </span>
-    </span>
+      <CircularScore score={job.matchScore} size="sm" animate={false} />
+    </div>
   );
 }
 
