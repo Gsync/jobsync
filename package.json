@@ -116,7 +116,7 @@
     "picomatch": ">=2.3.2",
     "defu": ">=6.1.5",
     "effect": ">=3.20.0",
-    "vite": ">=8.0.16",
+    "vite": "~8.1.7",
     "linkify-it": ">=5.0.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "sharp": "0.35.5"
