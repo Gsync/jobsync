@@ -32,7 +32,7 @@ function QuestionsSidebar({
   return (
     <div
       className={cn(
-        "relative border-r py-4 hidden md:flex flex-col h-full transition-all duration-200 -ml-3",
+        "relative border-r py-4 hidden md:flex flex-col sticky top-4 self-start max-h-[calc(100vh-2rem)] transition-all duration-200 -ml-3",
         collapsed ? "w-0 overflow-visible" : "w-48",
       )}
     >
@@ -49,7 +49,7 @@ function QuestionsSidebar({
       </button>
 
       {!collapsed && (
-        <>
+        <div className="min-h-0 overflow-y-auto">
           <h3 className="font-semibold mb-4 text-sm">Skill Tags</h3>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => onFilterChange(undefined)}>
@@ -76,7 +76,7 @@ function QuestionsSidebar({
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
