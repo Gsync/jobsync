@@ -16,6 +16,10 @@ import {
   clearMockProfileDataAction,
   generateMockJobsAction,
   clearMockJobsAction,
+  generateMockTasksAction,
+  clearMockTasksAction,
+  generateMockQuestionsAction,
+  clearMockQuestionsAction,
 } from "@/actions/mock.actions";
 
 type StatusMessage = { type: "success" | "error"; text: string };
@@ -292,7 +296,7 @@ export function MockJobsCard() {
           <div>
             <h3 className="font-semibold mb-2">Generate Mock Jobs</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Creates 30-40 mock jobs spread across the last 30 days using mock
+              Creates 30-40 mock jobs, each tagged with 1-3 mock skill tags, spread across the last 30 days using mock
               profile data (companies, locations, job titles, resumes). Status
               distribution is realistic: mostly Applied/Rejected, some
               Interviews, few Offers. Requires mock profile data to be generated
@@ -324,6 +328,138 @@ export function MockJobsCard() {
             >
               {isClearing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isClearing ? "Clearing..." : "Clear Mock Jobs"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function MockTasksCard() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<StatusMessage | null>(null);
+
+  const run = async (action: () => Promise<any>) => {
+    setBusy(true);
+    setMessage(null);
+    const result = await action();
+    setMessage({
+      type: result.success ? "success" : "error",
+      text: result.message,
+    });
+    setBusy(false);
+  };
+
+  const handleClear = async () => {
+    if (
+      !confirm(
+        "Are you sure you want to delete all mock tasks? This action cannot be undone.",
+      )
+    )
+      return;
+    await run(clearMockTasksAction);
+  };
+
+  return (
+    <div className="space-y-4">
+      {message && <StatusBanner message={message} />}
+      <Card>
+        <CardHeader>
+          <CardTitle>Mock Tasks</CardTitle>
+          <CardDescription>Generate or clear mock tasks</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <h3 className="font-semibold mb-2">Generate Mock Tasks</h3>
+            <p className="text-sm text-muted-foreground mb-4">Creates 12 tasks with mixed statuses, priorities and due dates, including overdue ones, each linked to a mock activity type.</p>
+            <Button
+              onClick={() => run(generateMockTasksAction)}
+              disabled={busy}
+              className="w-full"
+            >
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Generate Mock Tasks
+            </Button>
+          </div>
+          <div className="border-t pt-4">
+            <h3 className="font-semibold mb-2">Clear Mock Tasks</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Deletes only mock tasks (marked [MOCK_DATA] in the description).
+            </p>
+            <Button
+              onClick={handleClear}
+              disabled={busy}
+              variant="destructive"
+              className="w-full"
+            >
+              Clear Mock Tasks
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function MockQuestionsCard() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<StatusMessage | null>(null);
+
+  const run = async (action: () => Promise<any>) => {
+    setBusy(true);
+    setMessage(null);
+    const result = await action();
+    setMessage({
+      type: result.success ? "success" : "error",
+      text: result.message,
+    });
+    setBusy(false);
+  };
+
+  const handleClear = async () => {
+    if (
+      !confirm(
+        "Are you sure you want to delete all mock questions? This action cannot be undone.",
+      )
+    )
+      return;
+    await run(clearMockQuestionsAction);
+  };
+
+  return (
+    <div className="space-y-4">
+      {message && <StatusBanner message={message} />}
+      <Card>
+        <CardHeader>
+          <CardTitle>Mock Questions</CardTitle>
+          <CardDescription>Generate or clear mock questions</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <h3 className="font-semibold mb-2">Generate Mock Questions</h3>
+            <p className="text-sm text-muted-foreground mb-4">Creates 10 questions with answers, each tagged with 1-3 mock skill tags.</p>
+            <Button
+              onClick={() => run(generateMockQuestionsAction)}
+              disabled={busy}
+              className="w-full"
+            >
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Generate Mock Questions
+            </Button>
+          </div>
+          <div className="border-t pt-4">
+            <h3 className="font-semibold mb-2">Clear Mock Questions</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Deletes only mock questions (marked [MOCK_DATA] in the answer).
+            </p>
+            <Button
+              onClick={handleClear}
+              disabled={busy}
+              variant="destructive"
+              className="w-full"
+            >
+              Clear Mock Questions
             </Button>
           </div>
         </CardContent>

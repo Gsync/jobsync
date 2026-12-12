@@ -102,7 +102,6 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `9ebb7004` | Job add checks ownership of every referenced id | unit/actions/job/job.actions.spec.ts › rejects another user's company | 2026-11-23 |
 | `9ebb7004` | Job update checks ownership of newly attached ids only | unit/actions/job/job.actions.spec.ts › checks only the tags being added | 2026-11-23 |
 | `9ebb7004` | Contact create and update check company, location and role ownership | unit/actions/contact/contact.actions.spec.ts › create rejects another user's company | 2026-11-23 |
-| `ffc77093` | Mock activity generation looks up only the caller's activity types | unit/actions/generateMockActivities.spec.ts › creates and links the caller's own types, not another user's | 2026-11-23 |
 | `f98d5184` | The AI model-list routes answer 401 before resolving a key | unit/app/api/api-auth-contract.spec.ts › GET /api/ai/openai/models -> 401 before resolving a key | 2026-11-23 |
 | `9802a22c` | `getOllamaBaseUrl` ignores a client-supplied user id | unit/actions/apiKey.actions.spec.ts › reads the session user's URL, not the passed user's | 2026-11-23 |
 | `c522ba47` | The resume download route serves only paths inside the resumes directory | unit/app/api/profile/resume/resume-download-route.spec.ts › refuses a stored path outside the resumes directory | 2026-11-23 |

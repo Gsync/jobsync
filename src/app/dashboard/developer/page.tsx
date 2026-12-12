@@ -3,6 +3,8 @@ import {
   MockActivitiesCard,
   MockProfileCard,
   MockJobsCard,
+  MockTasksCard,
+  MockQuestionsCard,
 } from "@/components/developer/DeveloperContainer";
 import { ClearAllDataButton } from "@/components/developer/ClearAllDataButton";
 import { GenerateMockDataButton } from "@/components/developer/GenerateMockDataButton";
@@ -38,6 +40,12 @@ export default function DeveloperPage() {
       </div>
       <div className="col-start-3 self-start">
         <MockJobsCard />
+      </div>
+      <div className="col-start-1 self-start">
+        <MockTasksCard />
+      </div>
+      <div className="col-start-2 self-start">
+        <MockQuestionsCard />
       </div>
     </>
   );

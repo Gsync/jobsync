@@ -2,6 +2,22 @@
 export const MOCK_PROFILE_IDENTIFIER = "[MOCK_DATA]";
 export const MOCK_VALUE_PREFIX = "__mock__";
 
+export const mockSkillTags = [
+  "React",
+  "TypeScript",
+  "Node.js",
+  "Next.js",
+  "PostgreSQL",
+  "AWS",
+  "Docker",
+  "GraphQL",
+  "Python",
+  "System Design",
+].map((label) => ({
+  label,
+  value: `${MOCK_VALUE_PREFIX}${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+}));
+
 export const mockCompanies = [
   { label: "Amazon", value: "__mock__amazon" },
   { label: "Google", value: "__mock__google" },

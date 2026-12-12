@@ -14,6 +14,7 @@ import {
   mockLocations,
   mockJobTitles,
   mockResumePeople,
+  mockSkillTags,
   MOCK_VALUE_PREFIX,
 } from "@/lib/data/mockProfileData";
 import { subYears, subDays } from "date-fns";
@@ -24,11 +25,37 @@ import {
   mockMatchTiers,
   STATUS_WEIGHTS,
 } from "@/lib/data/mockJobsData";
+import { mockTasks, mockQuestions } from "@/lib/data/mockTasksQuestions";
 import { SALARY_RANGES } from "@/lib/data/salaryRangeData";
 import { wipe, type Tx } from "@/lib/backup/import";
 import { MODEL_SPECS } from "@/lib/backup/ordering";
 import { removeResumeFile } from "@/lib/resumeFiles";
 import { CONTACT_ROLES, JOB_SOURCES, JOB_STAGES } from "@/lib/constants";
+
+async function ensureMockActivityTypes(userId: string) {
+  const values = mockActivityTypes.map((t) => t.value);
+  const existing = await prisma.activityType.findMany({
+    where: { value: { in: values }, createdBy: userId },
+  });
+  const existingValues = new Set(existing.map((t) => t.value));
+  const typesToCreate = mockActivityTypes.filter(
+    (t) => !existingValues.has(t.value),
+  );
+
+  if (typesToCreate.length > 0) {
+    await prisma.activityType.createMany({
+      data: typesToCreate.map((t) => ({
+        label: t.label,
+        value: t.value,
+        createdBy: userId,
+      })),
+    });
+  }
+
+  return prisma.activityType.findMany({
+    where: { value: { in: values }, createdBy: userId },
+  });
+}
 
 export const generateMockActivitiesAction = async (): Promise<any> => {
   try {
@@ -41,42 +68,7 @@ export const generateMockActivitiesAction = async (): Promise<any> => {
       );
     }
 
-    // Check which activity types already exist
-    const existingTypes = await prisma.activityType.findMany({
-      where: {
-        value: {
-          in: mockActivityTypes.map((t) => t.value),
-        },
-        createdBy: user.id,
-      },
-    });
-
-    const existingValues = new Set(existingTypes.map((t) => t.value));
-
-    // Create only the activity types that don't exist
-    const typesToCreate = mockActivityTypes.filter(
-      (t) => !existingValues.has(t.value),
-    );
-
-    if (typesToCreate.length > 0) {
-      await prisma.activityType.createMany({
-        data: typesToCreate.map((t) => ({
-          label: t.label,
-          value: t.value,
-          createdBy: user.id,
-        })),
-      });
-    }
-
-    // Get all activity type IDs (both existing and newly created)
-    const activityTypes = await prisma.activityType.findMany({
-      where: {
-        value: {
-          in: mockActivityTypes.map((t) => t.value),
-        },
-        createdBy: user.id,
-      },
-    });
+    const activityTypes = await ensureMockActivityTypes(user.id);
 
     // Generate mock activities
     const mockActivities = generateMockActivities(user.id, 10, 25);
@@ -404,6 +396,9 @@ export const clearMockProfileDataAction = async (): Promise<any> => {
     await prisma.resume.deleteMany({ where: { id: { in: resumeIds } } });
 
     // Remove mock companies, locations, job titles (best-effort)
+    await prisma.tag.deleteMany({
+      where: { value: { startsWith: MOCK_VALUE_PREFIX }, createdBy: user.id },
+    });
     const [deletedCompanies, deletedLocations, deletedJobTitles] =
       await Promise.allSettled([
         prisma.company.deleteMany({
@@ -447,6 +442,31 @@ export const clearMockProfileDataAction = async (): Promise<any> => {
     return handleError(error, "Failed to clear mock profile data");
   }
 };
+
+async function ensureMockSkillTags(userId: string) {
+  await Promise.all(
+    mockSkillTags.map((t) =>
+      prisma.tag.upsert({
+        where: { value_createdBy: { value: t.value, createdBy: userId } },
+        update: {},
+        create: { label: t.label, value: t.value, createdBy: userId },
+      }),
+    ),
+  );
+  return prisma.tag.findMany({
+    where: {
+      value: { in: mockSkillTags.map((t) => t.value) },
+      createdBy: userId,
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+function pickTagIds(tags: { id: string }[]) {
+  const count = getRandomInt(1, 3);
+  const shuffled = [...tags].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, count).map((t) => ({ id: t.id }));
+}
 
 function pickWeightedStatus(statusMap: Map<string, string>): string {
   const roll = Math.random() * 100;
@@ -524,6 +544,7 @@ export const generateMockJobsAction = async (): Promise<any> => {
       return { success: false, message: "No job sources found. Please add at least one job source first." };
     }
 
+    const skillTags = await ensureMockSkillTags(user.id);
     const statusMap = new Map(statuses.map((s) => [s.value, s.id]));
     const totalJobs = getRandomInt(30, 40);
     const now = new Date();
@@ -608,7 +629,9 @@ export const generateMockJobsAction = async (): Promise<any> => {
         userId: user.id,
         occurredAt: data.createdAt,
       });
-      await prisma.job.create({ data: { ...data, stages } });
+      await prisma.job.create({
+        data: { ...data, stages, tags: { connect: pickTagIds(skillTags) } },
+      });
       count += 1;
     }
 
@@ -727,5 +750,119 @@ export const clearAllDataAction = async (): Promise<any> => {
     return { success: true, message: "All data cleared." };
   } catch (error) {
     return handleError(error, "Failed to clear all data");
+  }
+};
+
+export const generateMockTasksAction = async (): Promise<any> => {
+  try {
+    const user = await requireUser();
+
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error(
+        "Mock data generation is only available in development mode",
+      );
+    }
+
+    const activityTypes = await ensureMockActivityTypes(user.id);
+    const now = new Date();
+    const result = await prisma.task.createMany({
+      data: mockTasks.map((t) => ({
+        userId: user.id,
+        title: t.title,
+        description: `${t.title}. ${MOCK_DATA_IDENTIFIER}`,
+        status: t.status,
+        priority: t.priority,
+        percentComplete: t.percentComplete,
+        activityTypeId:
+          activityTypes[getRandomInt(0, activityTypes.length - 1)].id,
+        dueDate: subDays(now, -t.dueInDays),
+      })),
+    });
+
+    return { success: true, message: `Generated ${result.count} mock tasks.` };
+  } catch (error) {
+    return handleError(error, "Failed to generate mock tasks");
+  }
+};
+
+export const clearMockTasksAction = async (): Promise<any> => {
+  try {
+    const user = await requireUser();
+
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error(
+        "Mock data clearing is only available in development mode",
+      );
+    }
+
+    const result = await prisma.task.deleteMany({
+      where: {
+        userId: user.id,
+        description: { contains: MOCK_DATA_IDENTIFIER },
+      },
+    });
+
+    return { success: true, message: `Deleted ${result.count} mock tasks.` };
+  } catch (error) {
+    return handleError(error, "Failed to clear mock tasks");
+  }
+};
+
+export const generateMockQuestionsAction = async (): Promise<any> => {
+  try {
+    const user = await requireUser();
+
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error(
+        "Mock data generation is only available in development mode",
+      );
+    }
+
+    const tags = await ensureMockSkillTags(user.id);
+
+    // Sequential: each create connects tags, which createMany cannot do
+    for (const q of mockQuestions) {
+      await prisma.question.create({
+        data: {
+          question: q.question,
+          answer: `${q.answer} ${MOCK_DATA_IDENTIFIER}`,
+          createdBy: user.id,
+          tags: { connect: pickTagIds(tags) },
+        },
+      });
+    }
+
+    return {
+      success: true,
+      message: `Generated ${mockQuestions.length} mock questions.`,
+    };
+  } catch (error) {
+    return handleError(error, "Failed to generate mock questions");
+  }
+};
+
+export const clearMockQuestionsAction = async (): Promise<any> => {
+  try {
+    const user = await requireUser();
+
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error(
+        "Mock data clearing is only available in development mode",
+      );
+    }
+
+    const result = await prisma.question.deleteMany({
+      where: {
+        createdBy: user.id,
+        answer: { contains: MOCK_DATA_IDENTIFIER },
+      },
+    });
+
+    return {
+      success: true,
+      message: `Deleted ${result.count} mock questions.`,
+    };
+  } catch (error) {
+    return handleError(error, "Failed to clear mock questions");
   }
 };

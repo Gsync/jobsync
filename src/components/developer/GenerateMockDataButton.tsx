@@ -17,6 +17,8 @@ import {
   generateMockActivitiesAction,
   generateMockJobsAction,
   generateMockProfileDataAction,
+  generateMockQuestionsAction,
+  generateMockTasksAction,
 } from "@/actions/mock.actions";
 import { toastActionResult } from "@/lib/toast";
 
@@ -32,6 +34,8 @@ export function GenerateMockDataButton() {
       generateMockProfileDataAction,
       generateMockActivitiesAction,
       generateMockJobsAction,
+      generateMockTasksAction,
+      generateMockQuestionsAction,
     ];
     let result = { success: true, message: "" };
     for (const step of steps) {
@@ -63,9 +67,9 @@ export function GenerateMockDataButton() {
           <AlertDialogHeader>
             <AlertDialogTitle>Generate mock data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This runs three generators in order: mock profile data
-              (companies, titles, locations and resumes), mock activities, and
-              mock jobs. It stops if a step fails.
+              This runs five generators in order: mock profile data
+              (companies, titles, locations and resumes), mock activities, mock
+              jobs, mock tasks and mock questions. It stops if a step fails.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -77,7 +81,8 @@ export function GenerateMockDataButton() {
                 handleGenerate();
               }}
             >
-              Generate
+              {isGenerating && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isGenerating ? "Generating…" : "Generate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
