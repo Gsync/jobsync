@@ -1,1 +1,1 @@
-Let MCP agents search, filter, count and sort your saved jobs, read one job or your default resume in full, and save cover letters and match analyses to any job.
+MCP agents can now search, filter, count and sort saved jobs, read your default resume and full job details including older match summaries, and save cover letters and match analyses to any saved job, with provisional scores flagged when the latest job description is incomplete.

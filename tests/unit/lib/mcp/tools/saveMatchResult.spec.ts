@@ -32,6 +32,7 @@ describe("handleSaveMatchResult", () => {
     });
     (prisma.job.update as any).mockResolvedValue({ id: "job-1" });
     (prisma.job.findFirst as any).mockResolvedValue({
+      description: "Short text",
       descriptionCompleteness: "full",
     });
   });
@@ -216,6 +217,7 @@ describe("handleSaveMatchResult", () => {
 
   it("stamps the job's descriptionCompleteness onto matchData", async () => {
     (prisma.job.findFirst as any).mockResolvedValue({
+      description: "Short text",
       descriptionCompleteness: "partial",
     });
 
@@ -238,12 +240,13 @@ describe("handleSaveMatchResult", () => {
 
     expect(prisma.job.findFirst).toHaveBeenCalledWith({
       where: { id: "job-1", userId: "user-1" },
-      select: { descriptionCompleteness: true },
+      select: { description: true, descriptionCompleteness: true },
     });
   });
 
   it("saves a match on a job added in the web app", async () => {
     (prisma.job.findFirst as any).mockResolvedValue({
+      description: "word ".repeat(150),
       descriptionCompleteness: null,
     });
 
@@ -256,11 +259,12 @@ describe("handleSaveMatchResult", () => {
     const call = (prisma.job.update as any).mock.calls[0][0];
     expect(call.where).toEqual({ id: "job-1", userId: "user-1" });
     expect(result.content[0].text).toMatch(/^Match saved for job job-1/);
-    expect(JSON.parse(call.data.matchData).descriptionCompleteness).toBeUndefined();
+    expect(JSON.parse(call.data.matchData).descriptionCompleteness).toBe("full");
   });
 
-  it("omits descriptionCompleteness when the job has none recorded", async () => {
+  it("marks an unrated partial posting provisional using only visible text", async () => {
     (prisma.job.findFirst as any).mockResolvedValue({
+      description: `<p title="${"hidden ".repeat(150)}">${"word ".repeat(40)}</p>`,
       descriptionCompleteness: null,
     });
 
@@ -271,6 +275,6 @@ describe("handleSaveMatchResult", () => {
     );
 
     const data = (prisma.job.update as any).mock.calls[0][0].data;
-    expect(JSON.parse(data.matchData).descriptionCompleteness).toBeUndefined();
+    expect(JSON.parse(data.matchData).descriptionCompleteness).toBe("partial");
   });
 });

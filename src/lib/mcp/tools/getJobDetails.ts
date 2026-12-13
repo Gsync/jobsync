@@ -3,12 +3,11 @@ import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
 import { cleanDescription } from "@/lib/agent/steps/jobDetails";
 import { htmlToParagraphText } from "@/lib/ai/tools/text-processing";
 import { isAnalyzedMatch, parseMatchData } from "@/lib/ai/jobMatch/matchResult";
-import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
+import { resolveDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
 import { describeJobDetails } from "./jobDetailsProse";
 import {
   getJobTypeLabel,
   getWorkplaceTypeLabel,
-  type DescriptionCompleteness,
 } from "@/models/job.model";
 import type {
   McpGetJobDetailsInput,
@@ -108,10 +107,7 @@ function toMcpJobDetails(row: JobDetailsRow): McpJobDetails {
     applied: row.applied,
     createdAt: row.createdAt.toISOString(),
     tags: row.tags.map((t) => t.label),
-    // Web-app jobs have no stored rating; rate on read, never write it.
-    descriptionCompleteness:
-      (row.descriptionCompleteness as DescriptionCompleteness | null) ??
-      classifyDescriptionCompleteness(description),
+    descriptionCompleteness: resolveDescriptionCompleteness(row.descriptionCompleteness, description),
     ...(row.Location?.label && { location: row.Location.label }),
     ...(row.workplaceType && { workplaceType: getWorkplaceTypeLabel(row.workplaceType) }),
     ...(row.jobType && { jobType: getJobTypeLabel(row.jobType) }),
@@ -136,10 +132,12 @@ function toMcpJobDetails(row: JobDetailsRow): McpJobDetails {
 function toMatch(row: JobDetailsRow): McpJobDetails["match"] {
   if (row.matchScore == null || !isAnalyzedMatch(row.matchData)) return undefined;
   const data = parseMatchData(row.matchData);
+  const legacy = data as { summary?: string } | null;
+  const body = data?.body?.trim() ? data.body : legacy?.summary;
   return {
     matchScore: row.matchScore,
     ...(data?.recommendation && { recommendation: data.recommendation }),
-    ...(data?.body && { body: data.body }),
+    ...(body && { body }),
     ...(data?.resumeTitle && { resumeTitle: data.resumeTitle }),
     ...(data?.matchedAt && { matchedAt: data.matchedAt }),
   };

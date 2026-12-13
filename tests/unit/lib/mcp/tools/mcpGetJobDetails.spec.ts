@@ -134,6 +134,20 @@ describe("handleGetJobDetails", () => {
     expect(await details()).not.toHaveProperty("match");
   });
 
+  it.each([
+    [undefined, "Legacy analysis"],
+    ["   ", "Legacy analysis"],
+    ["## Modern analysis", "## Modern analysis"],
+  ])("returns the saved analysis in both formats for body %j", async (body, expected) => {
+    found({
+      matchScore: 82,
+      matchData: JSON.stringify({ body, summary: "Legacy analysis" }),
+    });
+    const result = await get();
+    expect((result.structuredContent as any).match.body).toBe(expected);
+    expect(result.content[0].text).toContain(expected);
+  });
+
   it("returns the score alone when matchData is null", async () => {
     found({ matchScore: 82, matchData: null });
     expect((await details()).match).toEqual({ matchScore: 82 });

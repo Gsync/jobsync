@@ -6,7 +6,8 @@ import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
 import { parseJobMatch } from "@/lib/ai/jobMatch/parse";
 import { buildLlmMatchData } from "@/lib/ai/jobMatch/matchResult";
 import { getDefaultResumeRefForUser } from "@/lib/jobs/getDefaultResumeForUser";
-import type { DescriptionCompleteness } from "@/models/job.model";
+import { cleanDescription } from "@/lib/agent/steps/jobDetails";
+import { resolveDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
 
 export async function handleSaveMatchResult(
   input: z.infer<typeof McpSaveMatchResultSchema>,
@@ -56,7 +57,7 @@ export async function handleSaveMatchResult(
   // never leaks its completeness through this read either.
   const job = await prisma.job.findFirst({
     where: { id: input.jobId, userId },
-    select: { descriptionCompleteness: true },
+    select: { description: true, descriptionCompleteness: true },
   });
 
   const matchData = buildLlmMatchData({
@@ -66,8 +67,9 @@ export async function handleSaveMatchResult(
     matchedAt: new Date(),
     provider: APP_CONSTANTS.MCP_MATCH_PROVIDER_MARKER,
     model: tokenName,
-    descriptionCompleteness:
-      (job?.descriptionCompleteness as DescriptionCompleteness | null) ?? undefined,
+    descriptionCompleteness: job
+      ? resolveDescriptionCompleteness(job.descriptionCompleteness, cleanDescription(job.description))
+      : undefined,
   });
 
   try {
