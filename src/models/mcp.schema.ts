@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { APP_CONSTANTS, JOB_STATUS_VALUES } from "@/lib/constants";
-import { WORKPLACE_TYPES, matchEnumEntry } from "@/models/job.model";
+import {
+  WORKPLACE_TYPES,
+  matchEnumEntry,
+  type DescriptionCompleteness,
+} from "@/models/job.model";
 
 // An enum rather than a described string, for the same reason status is one:
 // a small local model fills an enum-constrained slot and ignores prose hints.
@@ -386,6 +390,50 @@ export const McpListJobsInputShape = {
 
 export const McpListJobsSchema = z.object(McpListJobsInputShape);
 export type McpListJobsInput = z.infer<typeof McpListJobsSchema>;
+
+export const McpGetJobDetailsInputShape = {
+  jobId: z
+    .string()
+    .min(1)
+    .describe("Id of a saved job, from list_jobs, find_job or add_job."),
+};
+
+export const McpGetJobDetailsSchema = z.object(McpGetJobDetailsInputShape);
+export type McpGetJobDetailsInput = z.infer<typeof McpGetJobDetailsSchema>;
+
+// No arguments — always reads the caller's default resume.
+export const McpGetResumeInputShape = {};
+
+export const McpGetResumeSchema = z.object(McpGetResumeInputShape);
+
+// get_job_details' structuredContent. Null and empty fields are left out.
+export type McpJobDetails = {
+  id: string;
+  title: string;
+  company: string;
+  status: string;
+  applied: boolean;
+  createdAt: string;
+  tags: string[];
+  descriptionCompleteness: DescriptionCompleteness;
+  location?: string;
+  workplaceType?: string;
+  jobType?: string;
+  salaryRange?: string;
+  jobUrl?: string;
+  source?: string;
+  appliedDate?: string;
+  createdVia?: string;
+  description?: string;
+  match?: {
+    matchScore: number;
+    recommendation?: string;
+    body?: string;
+    resumeTitle?: string;
+    matchedAt?: string;
+  };
+  coverLetter?: { id: string; title: string; content?: string };
+};
 
 // Every MCP tool handler returns this. structuredContent carries the
 // machine-readable fields (duplicate flags, ids) alongside the prose.

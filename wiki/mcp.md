@@ -73,14 +73,16 @@ Both snippets are shown in the token dialog with your real URL and token already
 
 ## Which tools does a connected agent get?
 
-Eleven. All but find_job and list_jobs write to your own data:
+Thirteen. All but find_job, list_jobs, get_job_details and get_resume write to your own data:
 
-- **add_job** — adds a job, resolving or creating company, title, location, source and tags by name, and reporting back what it matched versus created. If the agent sends no due date, the job gets one three days from today, the same as the Add Job form. It refuses to add a posting you already have: one with the same link, or the same company and title saved in the last 60 days. The agent is told the saved job's location, so it can still add a genuinely separate opening in another city. If the agent asks it to update the saved job instead, that job keeps its current status, so a re-run search never moves an applied or withdrawn job back to New.
+- **add_job** — adds a job, resolving or creating company, title, location, source and tags by name, and reporting what it matched versus created. Without a due date, the job gets one three days out, like the Add Job form. It refuses a posting you already have (same link, or same company and title saved in the last 60 days), but tells the agent the saved job's location, so a separate opening in another city can still be added. Updating the saved job instead keeps its status, so a re-run search never moves an applied or withdrawn job back to New.
 - **add_jobs_batch** — the same thing for up to 10 jobs in one call, for a scheduled run.
 - **find_job** — checks whether a posting is already saved, by link or by company and title, at any age and in any status.
 - **list_jobs** — searches, filters, counts and sorts your saved jobs by text, location, remote/hybrid/onsite, tags, applied, match score, cover letter or date. Dismissed discoveries are left out.
+- **get_job_details** — reads one saved job in full: its description, saved match and linked cover letter.
+- **get_resume** — reads your default resume, for tailoring a letter or scoring a job.
 - **update_job** — corrects or enriches a job that was added through MCP. Only the fields supplied change.
-- **add_question** — adds an interview question to your Question Bank, with skill tags and your answer if you gave one (otherwise TBD). A question you already have is never saved twice, and for similar saved ones the agent asks you whether one is the same. If so, it adds your answer to it or, for an answered question an agent created, can replace the saved answer.
+- **add_question** — adds an interview question to your Question Bank, with skill tags and your answer if you gave one (otherwise TBD). A question you already have is never saved twice. For a similar one, the agent asks whether it is the same, then adds your answer to it or, for an answered question an agent created, can replace the saved answer.
 - **add_questions_batch** — the same thing for up to 20 questions in one call, such as everything from one interview.
 - **review_resume** / **save_resume_review** — hands the agent your default resume and reviewing instructions, then stores the review it writes.
 - **save_match_result** / **save_match_results_batch** — stores a job-fit analysis the agent produced after adding a job.
