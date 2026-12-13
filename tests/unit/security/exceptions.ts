@@ -37,6 +37,7 @@ const NEXTAUTH = "src/app/api/auth/[...nextauth]/route.ts";
 const MCP = "src/app/api/mcp/route.ts";
 const V1_PING = "src/app/api/v1/ping/route.ts";
 const V1_JOBS = "src/app/api/v1/jobs/route.ts";
+const V1_LOOKUP = "src/app/api/v1/jobs/lookup/route.ts";
 
 export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
@@ -105,6 +106,20 @@ export const ROUTE_EXCEPTIONS: SecurityException[] = [
   {
     file: V1_JOBS,
     target: "/api/v1/jobs",
+    check: "proxy-coverage",
+    category: "alternate-auth",
+    reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",
+  },
+  {
+    file: V1_LOOKUP,
+    target: "POST",
+    check: "auth-call",
+    category: "alternate-auth",
+    reason: "PAT auth through resolveMcpToken (src/lib/apiV1/auth.ts)",
+  },
+  {
+    file: V1_LOOKUP,
+    target: "/api/v1/jobs/lookup",
     check: "proxy-coverage",
     category: "alternate-auth",
     reason: "Proxy matcher excludes /api/v1; the route checks its own PAT",

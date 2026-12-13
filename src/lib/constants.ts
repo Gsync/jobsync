@@ -150,6 +150,7 @@ export const APP_CONSTANTS = {
 
   // MCP server settings
   MCP_DUPLICATE_WINDOW_DAYS: 60,
+  API_LOOKUP_HISTORY_LIMIT: 5, // other jobs at the company listed by the v1 lookup
   MCP_FIND_JOB_MAX_MATCHES: 20,
   MCP_LIST_JOBS_DEFAULT_LIMIT: 50,
   MCP_LIST_JOBS_MAX_LIMIT: 100,

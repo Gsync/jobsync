@@ -2,16 +2,27 @@ import {
   getExistingJobDedupeMap,
   findExistingJobByUrl,
   findJobIdsByNames,
+  findDuplicateJob,
 } from "@/lib/jobs/jobDedupe";
+import { findCompany, findJobTitle } from "@/lib/jobs/resolve";
 import { jobDedupeKey } from "@/lib/scraper/utils";
 import { PrismaClient } from "@/generated/prisma/client";
 
 const prisma = new PrismaClient({} as never);
 
 vi.mock("@/generated/prisma/client", () => {
-  const m = { job: { findMany: vi.fn(), findFirst: vi.fn() } };
+  const m = {
+    job: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), upsert: vi.fn() },
+    company: { create: vi.fn(), upsert: vi.fn() },
+    jobTitle: { create: vi.fn(), upsert: vi.fn() },
+  };
   return { PrismaClient: vi.fn(function () { return m; }) };
 });
+
+vi.mock("@/lib/jobs/resolve", () => ({
+  findCompany: vi.fn(),
+  findJobTitle: vi.fn(),
+}));
 
 // Shape a DB row the way getExistingJobDedupeMap selects it.
 function row(over: Partial<{
@@ -301,5 +312,99 @@ describe("findJobIdsByNames", () => {
     const args = (prisma.job.findMany as any).mock.calls[0][0];
     expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     expect(args.take).toBeGreaterThan(0);
+  });
+});
+
+describe("findDuplicateJob", () => {
+  const NOW = new Date("2026-12-12T12:00:00Z");
+  const DAY = 24 * 60 * 60 * 1000;
+  const acme = { id: "c1", label: "Acme", created: false };
+  const dev = { id: "t1", label: "Developer", created: false };
+  const lookup = { userId: "user-1", company: "Acme", jobTitle: "Developer" };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    (prisma.job.findMany as any).mockReset().mockResolvedValue([]);
+    (prisma.job.findFirst as any).mockReset().mockResolvedValue(null);
+    vi.mocked(findCompany).mockReset().mockResolvedValue(acme);
+    vi.mocked(findJobTitle).mockReset().mockResolvedValue(dev);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("finds a URL variant with no time window", async () => {
+    const savedAt = new Date(NOW.getTime() - 400 * DAY);
+    mockJobs([
+      {
+        ...row({ id: "j1", jobUrl: "https://www.Example.com/job/1?utm_source=x" }),
+        applied: true,
+        createdAt: savedAt,
+      } as any,
+    ]);
+
+    const { duplicate } = await findDuplicateJob({
+      ...lookup,
+      jobUrl: "https://example.com/job/1",
+    });
+
+    expect(duplicate).toMatchObject({ id: "j1", applied: true, savedAt });
+  });
+
+  it("finds the same company and title only inside 60 days", async () => {
+    const createdAt = new Date(NOW.getTime() - 10 * DAY);
+    (prisma.job.findFirst as any).mockResolvedValue({
+      ...row({ id: "j2" }),
+      applied: false,
+      createdAt,
+    });
+
+    const { duplicate, matched } = await findDuplicateJob(lookup);
+
+    expect(duplicate).toMatchObject({ id: "j2", applied: false, savedAt: createdAt });
+    expect(matched).toEqual([acme, dev]);
+    expect((prisma.job.findFirst as any).mock.calls[0][0].where).toEqual({
+      userId: "user-1",
+      companyId: "c1",
+      jobTitleId: "t1",
+      createdAt: { gte: new Date(NOW.getTime() - 60 * DAY) },
+    });
+  });
+
+  it("skips the name tier when the company is not in the Library", async () => {
+    vi.mocked(findCompany).mockResolvedValue(null);
+
+    const { duplicate, matched } = await findDuplicateJob(lookup);
+
+    expect(duplicate).toBeNull();
+    expect(matched).toEqual([dev]);
+    expect(prisma.job.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("creates nothing", async () => {
+    await findDuplicateJob({ ...lookup, jobUrl: "https://example.com/job/1" });
+
+    for (const delegate of [prisma.job, prisma.company, prisma.jobTitle]) {
+      expect((delegate as any).create).not.toHaveBeenCalled();
+      expect((delegate as any).upsert).not.toHaveBeenCalled();
+    }
+  });
+
+  it("calls onNamesFound after the names and before the job query", async () => {
+    const order: string[] = [];
+    vi.mocked(findCompany).mockImplementation(async () => {
+      order.push("company");
+      return acme;
+    });
+    vi.mocked(findJobTitle).mockImplementation(async () => {
+      order.push("title");
+      return dev;
+    });
+    (prisma.job.findFirst as any).mockImplementation(async () => {
+      order.push("job");
+      return null;
+    });
+
+    await findDuplicateJob(lookup, () => order.push("names"));
+
+    expect(order).toEqual(["company", "title", "names", "job"]);
   });
 });

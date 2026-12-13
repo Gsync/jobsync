@@ -13,7 +13,7 @@ stale_after: 2027-11-15
 
 ## What can the JobSync API do?
 
-It can test a connection and add a job, and nothing else in this first version. `GET /api/v1/ping` confirms that an address is a JobSync instance and that your token works; `POST /api/v1/jobs` adds a job to your tracker. The browser extension uses the same two calls.
+It can test a connection, add a job and check whether a job is already saved. `GET /api/v1/ping` confirms that an address is a JobSync instance and that your token works; `POST /api/v1/jobs` adds a job to your tracker; `POST /api/v1/jobs/lookup` tells you whether a posting is already saved, whether its company is blocked, and which other jobs you have saved at that company. The browser extension uses the same calls.
 
 Jobs added through the API go through the same steps as jobs added in AI chat or over MCP: the company, title, location and source resolve against your existing lists, and a posting you already saved is reported as a duplicate instead of being added twice.
 
@@ -71,6 +71,27 @@ A company on your block list returns `400` with a `blocked` object containing `c
 
 `jobPath` is a path such as `/dashboard/myjobs/<id>`. Join it to your own JobSync address to open the job.
 
+## How do I check whether a job is already saved through the API?
+
+Send a `POST` to `/api/v1/jobs/lookup` with a JSON body holding the posting's `company` and `jobTitle` (both required) and, if you have it, its `jobUrl`. The fields are checked exactly as for adding a job, and any other field is ignored, so you can send the same body you would save.
+
+```bash
+curl -i http://localhost:3737/api/v1/jobs/lookup -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"company":"Acme","jobTitle":"API Test Engineer","jobUrl":"https://example.com/jobs/1"}'
+```
+
+The answer is `200` with three keys, and `null` in any of them means none:
+
+| Key | Meaning |
+|---|---|
+| `saved` | The job that adding this posting would report as a duplicate: its `id`, `title`, `company`, `status`, `applied`, `savedAt` and `jobPath` |
+| `blocked` | The company's `company` and `reason` if it is on your block list |
+| `companyHistory` | Your other jobs at the company: `total`, `appliedCount`, and the five newest in `jobs` |
+
+`saved` follows the same duplicate rule as adding a job: the same posting URL at any time, or the same company and title saved in the last 60 days. `saved` and `blocked` can both be set when you saved a job before blocking its company; saving it again is refused because of the block. `companyHistory` never repeats the `saved` job, and `appliedCount` counts every job you applied to there, not only the five listed. Read `applied` rather than `appliedDate`, which can be empty on a job you applied to.
+
+A lookup changes nothing in JobSync and does not count against the rate limit. A bad body gets `400`, and the token errors are the same `401` and `403` as when adding a job.
+
 ## How do I set the via label on a job?
 
 Send a `via` field of up to 50 characters, and the job shows it as a "via …" badge. Use it to name what added the job, such as `My scraper`. Leave it out and the badge shows the name of the token that made the request.
@@ -87,4 +108,4 @@ The script must be able to reach your JobSync instance. A JobSync running on you
 
 ## What is the API rate limit?
 
-It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate; the ping endpoint does not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.
+It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate; the ping and lookup endpoints do not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.

@@ -193,6 +193,8 @@ describe("POST /api/v1/jobs", () => {
         location: null,
         status: "applied",
         updatable: true,
+        applied: true,
+        savedAt: new Date("2026-11-03T14:02:11Z"),
       },
       resolutions: [],
       message: "…",

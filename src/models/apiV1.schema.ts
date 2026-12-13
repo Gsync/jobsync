@@ -114,3 +114,31 @@ export type ApiV1AddJobDuplicate = {
 };
 
 export type ApiV1RateLimited = { error: "Rate limit exceeded"; retryAfterSeconds: number };
+
+// Add-job's own fields, so the lookup validates exactly as a save would.
+export const ApiV1LookupSchema = ApiV1AddJobSchema.pick({
+  company: true,
+  jobTitle: true,
+  jobUrl: true,
+});
+
+export type ApiV1LookupJob = {
+  id: string;
+  title: string;
+  status: string;
+  applied: boolean;
+  savedAt: string;
+  appliedDate: string | null;
+  jobPath: string;
+};
+
+export type ApiV1LookupResponse = {
+  saved: (Omit<ApiV1LookupJob, "appliedDate"> & { company: string }) | null;
+  blocked: { company: string; reason: string } | null;
+  companyHistory: {
+    company: string;
+    total: number;
+    appliedCount: number;
+    jobs: ApiV1LookupJob[];
+  } | null;
+};
