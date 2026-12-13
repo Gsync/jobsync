@@ -60,21 +60,31 @@ describe("AgentApprovalCard", () => {
     expect(screen.getByText(/full/i)).toBeInTheDocument();
   });
 
-  it("labels a model-supplied description and classifies it as thin when it is", () => {
+  it("lets the user expand the entire description and review employment details", async () => {
+    const description = `${longPaste} Final paragraph from the original posting.`;
     render(
       <AgentApprovalCard
         part={part({
           input: {
             company: "Acme",
             jobTitle: "Eng",
-            jobDescription: "Backend role, remote.",
+            jobDescription: description,
+            workplaceType: "Remote",
+            dueDate: "2031-01-01T23:59:59Z",
+            jobType: "Full-time",
           },
         })}
         onRespond={vi.fn()}
       />,
     );
-    expect(screen.getByText(/model-supplied/i)).toBeInTheDocument();
-    expect(screen.getByText(/title-only/i)).toBeInTheDocument();
+    expect(screen.getByText("Remote")).toBeVisible();
+    expect(screen.getByText("Full-time")).toBeVisible();
+    expect(screen.getByText("2031-01-01T23:59:59Z")).toBeVisible();
+    const summary = screen.getByText(/Description ·/);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText(/Final paragraph from the original posting/)).toHaveTextContent(description);
   });
 
   it("uses Confirm and Cancel, not Approve and Deny", () => {

@@ -10,6 +10,10 @@ vi.mock("next/server", () => ({
 }));
 vi.mock("@/lib/ai/rate-limiter", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => ({ getModel: vi.fn() }));
+vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: vi.fn() }));
+vi.mock("@/lib/jobs/import/publicPage", async (original) => ({
+  ...await original<typeof import("@/lib/jobs/import/publicPage")>(), readPublicPage: vi.fn(),
+}));
 vi.mock("@/actions/agentChat.actions", () => ({
   getChatConversation: vi.fn(),
   saveChatConversation: vi.fn(),
@@ -74,6 +78,8 @@ import {
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_CHAT_TERMINAL_TOOLS } from "@/lib/agent/registry";
 import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
+import { createJobFromNames } from "@/lib/jobs/createJobFromNames";
+import { PostingAccessError, readPublicPage } from "@/lib/jobs/import/publicPage";
 
 // signal is not optional on a real Request — the route composes the turn's
 // abort signal from it so a client disconnect stops generation.
@@ -101,6 +107,62 @@ describe("POST /api/ai/chat", () => {
     (getModel as any).mockResolvedValue({ id: "fake-model" });
     (saveChatConversation as any).mockResolvedValue({ success: true });
     vi.mocked(getChatConversation).mockResolvedValue({ success: true, data: [] });
+  });
+
+  describe("adding a job from a URL", () => {
+    const url = "https://acme.example.org/careers/123?locale=en";
+    const say = (text: string) => ({ role: "user", id: text, parts: [{ type: "text", text }] });
+    const events = async (messages: unknown[]) => {
+      const response = await POST(req({ messages }));
+      return (await response.text()).split("\n").filter(line => line.startsWith("data: {"))
+        .map(line => JSON.parse(line.slice(6)));
+    };
+
+    it.each(["URL alone", "use the link", "try again"])("shows a draft and saves only after Confirm: %s", async (flow) => {
+      vi.mocked(readPublicPage).mockResolvedValueOnce({ url: new URL(url), text: `
+        <script type="application/ld+json">{
+          "@type":"JobPosting","title":"Platform Engineer","hiringOrganization":{"name":"Acme"},
+          "description":"<p>Build &amp; operate systems.</p><p>Manage releases.</p>"
+        }</script>` });
+      const messages = flow === "URL alone" ? [say(url)] : [say("Add a job"), say(url), say(flow)];
+      const draftEvents = await events(messages);
+      const draft = draftEvents.find(event => event.type === "tool-input-available");
+      const approval = draftEvents.find(event => event.type === "tool-approval-request");
+      expect(draft).toMatchObject({ toolName: "add_job", input: {
+        company: "Acme", jobTitle: "Platform Engineer", jobUrl: url,
+        jobDescription: "Build & operate systems.\n\nManage releases.",
+      } });
+      expect(approval?.toolCallId).toBe(draft.toolCallId);
+      expect(streamText).not.toHaveBeenCalled();
+      expect(createJobFromNames).not.toHaveBeenCalled();
+
+      vi.mocked(createJobFromNames).mockResolvedValueOnce({ created: true, resolutions: [], message: "Saved" });
+      const confirmed = await events([...messages, {
+        role: "assistant", id: "confirmed", parts: [{ type: "step-start" }, {
+          type: "tool-add_job", state: "approval-responded", toolCallId: draft.toolCallId,
+          input: draft.input, approval: { id: approval.approvalId, approved: true },
+        }],
+      }]);
+      expect(confirmed).toContainEqual(expect.objectContaining({
+        type: "tool-output-available", output: expect.objectContaining({ created: true }),
+      }));
+      expect(createJobFromNames).toHaveBeenCalledWith(expect.objectContaining(draft.input), "user-1", expect.anything());
+      expect(readPublicPage).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers paste instead of drafting when the site refuses access", async () => {
+      vi.mocked(readPublicPage).mockRejectedValueOnce(new PostingAccessError("blocked"));
+      const result = await events([say(`Add this job ${url}`)]);
+      expect(result.find(event => event.type === "text-delta")?.delta).toContain("Paste the job posting");
+      expect(result.some(event => event.type === "tool-approval-request")).toBe(false);
+      expect(createJobFromNames).not.toHaveBeenCalled();
+    });
+
+    it("does not reopen an older link when the user replies ambiguously", async () => {
+      await events([say(url), say("its")]);
+      expect(readPublicPage).not.toHaveBeenCalled();
+      expect(createJobFromNames).not.toHaveBeenCalled();
+    });
   });
 
   it("returns 401 without a session", async () => {

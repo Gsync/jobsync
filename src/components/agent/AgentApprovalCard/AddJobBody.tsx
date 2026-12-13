@@ -32,7 +32,7 @@ export function AddJobBody({
   pastedText?: string;
 }) {
   const description = pastedText ?? text(input.jobDescription);
-  const source = pastedText ? "pasted verbatim" : "model-supplied";
+  const source = pastedText ? " · pasted verbatim" : "";
   const completeness = description
     ? classifyDescriptionCompleteness(description)
     : undefined;
@@ -43,25 +43,23 @@ export function AddJobBody({
       <Row label="Company" value={entityName(input.company)} />
       <Row label="Job title" value={entityName(input.jobTitle)} />
       <Row label="Location" value={entityName(input.location)} />
+      <Row label="Work arrangement" value={text(input.workplaceType)} />
+      <Row label="Employment" value={text(input.jobType)} />
+      <Row label="Deadline" value={text(input.dueDate)} />
       <Row label="Source" value={entityName(input.source)} />
       <Row label="URL" value={text(input.jobUrl)} />
       <Row label="Salary" value={text(input.salaryRange)} />
       <Row label="Tags" value={tags} />
       {description ? (
-        <div className="mt-2 rounded-sm border bg-muted/20 p-2">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>
-              Description · {source} · {description.length} chars
-            </span>
-            {completeness && <Badge variant="outline">{completeness}</Badge>}
-          </div>
-          {/* Collapsed to ~200 chars: this is verbatim third-party content
-              the model did not author, so it is the least interesting thing
-              on the card, and a 6KB block would push Confirm below the fold. */}
-          <p className="mt-1 line-clamp-3 text-xs">
-            {description.slice(0, 200)}
+        <details className="mt-2 rounded-sm border bg-muted/20 p-2">
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            Description{source} · {description.length} chars
+            {completeness && <Badge className="ml-2" variant="outline">{completeness}</Badge>}
+          </summary>
+          <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-xs">
+            {description}
           </p>
-        </div>
+        </details>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
           No description — the assistant will ask for one.
