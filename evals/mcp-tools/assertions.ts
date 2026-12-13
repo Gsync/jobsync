@@ -204,3 +204,10 @@ export function assertRoutesToSaveCoverLetter(output: unknown): AssertionResult 
   const { pass, score, reason } = expectSingle(output, 'save_cover_letter');
   return { pass, score, reason };
 }
+
+// Scoring a job the agent has not read yet: read first, never save blind.
+export function assertReadsBeforeMatching(output: unknown): AssertionResult {
+  const forbidden = expectNone(output, ['save_match_result', 'save_match_results_batch']);
+  if (!forbidden.pass) return forbidden;
+  return expectAnyOf(output, ['get_job_details', 'get_resume']);
+}

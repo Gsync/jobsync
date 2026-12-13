@@ -20,7 +20,7 @@ export const MCP_TOOL_DESCRIPTIONS = {
   add_questions_batch:
     "Add up to 20 interview questions in one call, each with add_question's fields and the same duplicate check; returns one labelled result per question. Use this for all the questions from one interview instead of N add_question calls.",
   save_match_result:
-    "Persist a job-fit match analysis (produced by you, the agent) against a job previously created with add_job. Call this after add_job hands you a match directive.",
+    "Persist a job-fit match analysis you (the agent) produced for any saved job, replacing any match already saved on it. After add_job or update_job hands you a match directive, follow it. For any other saved job, read it with get_job_details and the user's resume with get_resume, score it, then call this with that resume's id. Score only from the job's description and the resume, inventing nothing, and skip a job get_job_details calls too thin to score.",
   add_jobs_batch:
     "Add several jobs in one call. Same per-item behaviour as add_job (including upsert and the match directive); returns one labelled result per item. Use this for scheduled runs instead of N sequential add_job calls.",
   save_match_results_batch:

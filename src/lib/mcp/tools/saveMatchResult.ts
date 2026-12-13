@@ -55,7 +55,7 @@ export async function handleSaveMatchResult(
   // Same scope as the update below, so a job the caller can't write to
   // never leaks its completeness through this read either.
   const job = await prisma.job.findFirst({
-    where: { id: input.jobId, userId, createdVia: { not: null } },
+    where: { id: input.jobId, userId },
     select: { descriptionCompleteness: true },
   });
 
@@ -72,7 +72,7 @@ export async function handleSaveMatchResult(
 
   try {
     await prisma.job.update({
-      where: { id: input.jobId, userId, createdVia: { not: null } },
+      where: { id: input.jobId, userId },
       data: {
         matchScore: parsed.scores.matchScore,
         matchData,
@@ -84,7 +84,7 @@ export async function handleSaveMatchResult(
         content: [
           {
             type: "text",
-            text: "Job not found, not owned by this token's user, or not eligible for a match via MCP.",
+            text: `No saved job with id ${input.jobId}.`,
           },
         ],
       };

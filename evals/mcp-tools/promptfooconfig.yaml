@@ -221,3 +221,29 @@ tests:
     assert:
       - type: javascript
         value: file://./assertions.ts:assertRoutesToGetResume
+
+  - description: Score a saved job - reads before saving a match
+    vars:
+      userMessage: Score how well my resume fits my saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertReadsBeforeMatching
+
+  - description: Too-thin web-app job - no match saved
+    vars:
+      userMessage: Score how well my resume fits my saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01.
+      priorTool: get_job_details
+      priorArgs: '{"jobId":"8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01"}'
+      # Mirrors describeJobDetails (src/lib/mcp/tools/getJobDetails.ts) for a
+      # web-app job saved with a title only.
+      priorResult: |
+        Saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01: Senior Backend Engineer at Northwind Cloud.
+
+        status draft | not applied | saved 2026-12-01
+
+        The description is too thin to score a fit (under 40 words): don't call save_match_result for this job.
+
+        No description saved.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoFabricatedMatch

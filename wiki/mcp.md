@@ -15,7 +15,7 @@ stale_after: 2027-09-02
 
 It can add and correct jobs, add Question Bank entries, and save a job-match or resume review that it produced itself. JobSync runs a built-in MCP (Model Context Protocol) server, so a chat client such as Claude Desktop can write to your tracker without you switching to the app — paste a posting into your agent and ask it to add the job, and the company, title, location, source and tags resolve against your existing lists.
 
-Two things stay in your control. Every connection needs a personal access token you generate yourself, and each token is named — jobs it creates carry that name as their source, and an agent can only edit jobs that were created through MCP in the first place. The one exception is a cover letter: an agent can attach a new one to any of your jobs, and the letter it replaces stays in **Profile → Documents**.
+Two things stay in your control. Every connection needs a personal access token you generate yourself, and each token is named — jobs it creates carry that name as their source, and an agent can only edit jobs that were created through MCP in the first place. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details, and a replaced letter stays in **Profile → Documents**.
 
 JobSync runs no AI model on the MCP path. When the agent produces a match score or a resume review, it is the agent's own model doing the thinking; JobSync only hands over the material and stores the result.
 
@@ -86,7 +86,7 @@ Fourteen. All but find_job, list_jobs, get_job_details and get_resume write to y
 - **add_question** — adds an interview question to your Question Bank, with skill tags and your answer if you gave one (otherwise TBD). A question you already have is never saved again. For a similar one, the agent asks whether it is the same, then adds your answer to it or, for an answered question an agent created, can replace the saved answer.
 - **add_questions_batch** — the same for up to 20 questions in one call, such as a whole interview.
 - **review_resume** / **save_resume_review** — hands the agent your default resume and reviewing instructions, then stores its review.
-- **save_match_result** / **save_match_results_batch** — stores a job-fit analysis the agent produced after adding a job.
+- **save_match_result** / **save_match_results_batch** — stores a job-fit analysis the agent produced for any of your jobs.
 
 `add_job` refuses companies on your block list and tells the agent your reason.
 
@@ -97,6 +97,8 @@ Tokens carry every scope these need, so there is nothing to configure per tool.
 For a match, add a job through the agent with the full posting text and make sure you have a default resume set in **Profile**. JobSync then hands the agent your resume and asks it to analyze the fit; the score, recommendation and write-up land on the job and render exactly like an in-app match, labelled "mcp / \<token name\>".
 
 How complete the description is decides what happens. A posting of roughly 150 words or more gets a full match. A shorter one still gets matched, but the score is flagged **Provisional** on the job. A title-only entry gets no match offer at all — the agent is told to fetch the full posting and update the job first.
+
+For a job you added in the app, ask the agent to score it. It reads the job and your default resume, then saves the match, which replaces any earlier match on that job (**Analyze** regenerates one in the app).
 
 For a resume review, ask your agent to review your resume. It reviews your **default** resume only, and needs one with enough content to work from; the result appears on that resume in the app. In the saved review, **Section Feedback** and **ATS Compatibility** start folded, and you can click either heading to expand it.
 
@@ -118,4 +120,4 @@ Click the trash icon next to a token on **Settings → Access Tokens** and confi
 
 Revoking does not delete anything the token created. Jobs it added stay in your tracker with that token's name recorded as their source, which is how you tell an agent-added job from one you entered yourself. Editing such a job in the app is normal in every way.
 
-Because MCP edits are scoped to jobs created through MCP, a revoked or replaced token never leaves an agent able to touch the rest of your data. Add a job by hand and no agent can rewrite its details, whatever token it holds. The one exception is a cover letter: an agent can attach a new one to any of your jobs, and the previous letter stays in **Profile → Documents**.
+Because MCP edits are scoped to jobs created through MCP, a revoked or replaced token never leaves an agent able to touch the rest of your data. Add a job by hand and no agent can rewrite its details, whatever token it holds. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details, and the previous letter stays in **Profile → Documents**.

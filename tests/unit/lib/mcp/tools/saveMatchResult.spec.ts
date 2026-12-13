@@ -44,7 +44,7 @@ describe("handleSaveMatchResult", () => {
     );
 
     expect(prisma.job.update).toHaveBeenCalledWith({
-      where: { id: "job-1", userId: "user-1", createdVia: { not: null } },
+      where: { id: "job-1", userId: "user-1" },
       data: {
         matchScore: 78,
         matchData: expect.any(String),
@@ -81,7 +81,7 @@ describe("handleSaveMatchResult", () => {
     expect(prisma.job.update).not.toHaveBeenCalled();
   });
 
-  it("returns a not-found/not-eligible message on P2025 (non-owned or non-MCP-created job)", async () => {
+  it("answers a missing or foreign job with the generic not-found reply", async () => {
     (prisma.job.update as any).mockRejectedValue({ code: "P2025" });
 
     const result = await handleSaveMatchResult(
@@ -90,9 +90,7 @@ describe("handleSaveMatchResult", () => {
       "my-token",
     );
 
-    expect(result.content[0].text).toBe(
-      "Job not found, not owned by this token's user, or not eligible for a match via MCP.",
-    );
+    expect(result.content[0].text).toBe("No saved job with id someone-elses-job.");
   });
 
   it("overwrites a prior match (last-write-wins, no pre-check)", async () => {
@@ -231,7 +229,7 @@ describe("handleSaveMatchResult", () => {
     expect(JSON.parse(data.matchData).descriptionCompleteness).toBe("partial");
   });
 
-  it("scopes the completeness lookup to the caller's MCP-created jobs", async () => {
+  it("scopes the completeness lookup to the caller's jobs", async () => {
     await handleSaveMatchResult(
       { jobId: "job-1", matchText: validMatchText },
       "user-1",
@@ -239,9 +237,26 @@ describe("handleSaveMatchResult", () => {
     );
 
     expect(prisma.job.findFirst).toHaveBeenCalledWith({
-      where: { id: "job-1", userId: "user-1", createdVia: { not: null } },
+      where: { id: "job-1", userId: "user-1" },
       select: { descriptionCompleteness: true },
     });
+  });
+
+  it("saves a match on a job added in the web app", async () => {
+    (prisma.job.findFirst as any).mockResolvedValue({
+      descriptionCompleteness: null,
+    });
+
+    const result = await handleSaveMatchResult(
+      { jobId: "job-1", matchText: validMatchText },
+      "user-1",
+      "my-token",
+    );
+
+    const call = (prisma.job.update as any).mock.calls[0][0];
+    expect(call.where).toEqual({ id: "job-1", userId: "user-1" });
+    expect(result.content[0].text).toMatch(/^Match saved for job job-1/);
+    expect(JSON.parse(call.data.matchData).descriptionCompleteness).toBeUndefined();
   });
 
   it("omits descriptionCompleteness when the job has none recorded", async () => {

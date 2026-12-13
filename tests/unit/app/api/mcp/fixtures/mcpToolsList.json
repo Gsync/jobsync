@@ -562,7 +562,7 @@
   },
   {
     "name": "save_match_result",
-    "description": "Persist a job-fit match analysis (produced by you, the agent) against a job previously created with add_job. Call this after add_job hands you a match directive.",
+    "description": "Persist a job-fit match analysis you (the agent) produced for any saved job, replacing any match already saved on it. After add_job or update_job hands you a match directive, follow it. For any other saved job, read it with get_job_details and the user's resume with get_resume, score it, then call this with that resume's id. Score only from the job's description and the resume, inventing nothing, and skip a job get_job_details calls too thin to score.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -570,10 +570,10 @@
         "jobId": {
           "type": "string",
           "minLength": 1,
-          "description": "The id of the job returned by add_job."
+          "description": "The id of a saved job, from add_job, list_jobs or find_job."
         },
         "resumeId": {
-          "description": "The id of the resume this match was scored against, exactly as given in the add_job directive. Omit only if the directive had none.",
+          "description": "The id of the resume this match was scored against, exactly as given in the add_job directive or by get_resume. Omit only if neither gave one.",
           "type": "string",
           "minLength": 1
         },
@@ -731,10 +731,10 @@
               "jobId": {
                 "type": "string",
                 "minLength": 1,
-                "description": "The id of the job returned by add_job."
+                "description": "The id of a saved job, from add_job, list_jobs or find_job."
               },
               "resumeId": {
-                "description": "The id of the resume this match was scored against, exactly as given in the add_job directive. Omit only if the directive had none.",
+                "description": "The id of the resume this match was scored against, exactly as given in the add_job directive or by get_resume. Omit only if neither gave one.",
                 "type": "string",
                 "minLength": 1
               },
