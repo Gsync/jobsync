@@ -58,8 +58,23 @@ export const V1_LOOKUP_REQUESTS: {
   },
 ];
 
+const posting = "We are hiring a test engineer. ".repeat(7).trim();
+const matchMinimal = { ...minimal, jobDescription: posting };
+
+export const V1_MATCH_REQUESTS: {
+  name: string; source: string; body: unknown; parsed: Record<string, unknown>;
+}[] = [
+  { name: "minimal", source: wiki, body: matchMinimal, parsed: matchMinimal },
+  {
+    name: "extension add-job body", source: extension,
+    body: { ...extensionJob, jobDescription: posting },
+    parsed: { ...matchMinimal, location: extensionJob.location, workplaceType: extensionJob.workplaceType },
+  },
+];
+
 type ResponseName = "created" | "duplicate" | "blocked" | "validationError" | "rateLimited"
-  | "unauthorized" | "forbidden" | "ping" | "lookupEmpty" | "lookupFound";
+  | "unauthorized" | "forbidden" | "ping" | "lookupEmpty" | "lookupFound"
+  | "matchScored" | "matchFailure";
 
 export const V1_RESPONSES: Record<ResponseName, { status: number; fields: Record<string, FieldType> }> = {
   created: {
@@ -113,4 +128,13 @@ export const V1_RESPONSES: Record<ResponseName, { status: number; fields: Record
       "companyHistory.jobs[].appliedDate": "null", "companyHistory.jobs[].jobPath": "string",
     },
   },
+  matchScored: {
+    status: 200,
+    fields: {
+      matchScore: "number", resume: "object", "resume.id": "string", "resume.title": "string",
+      model: "object", "model.provider": "string", "model.providerName": "string",
+      "model.name": "string",
+    },
+  },
+  matchFailure: { status: 422, fields: { error: "string", reason: "string" } },
 };

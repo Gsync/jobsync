@@ -50,5 +50,6 @@ export function isNotAJobPosting(raw: string): boolean {
   const text = stripThinking(raw);
   if (SCORES_RE.test(text)) return false;
   const firstLine = text.split("\n").find((line) => line.trim() !== "") ?? "";
-  return /^SCORES:\s*none\b/i.test(firstLine.trim());
+  // SCORES_RE matches inside markdown emphasis, so the none line does too
+  return /^[*_`]*SCORES:\s*none(?![a-z0-9])/i.test(firstLine.trim());
 }

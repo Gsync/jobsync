@@ -62,6 +62,17 @@ describe("isNotAJobPosting", () => {
     expect(isNotAJobPosting("SCORES: none\nSCORES: match=70 recommendation=good")).toBe(false);
   });
 
+  it.each(["**SCORES: none**", "`SCORES: none`", "_SCORES: none_"])(
+    "reads a markdown-wrapped %s as not a posting",
+    (reply) => {
+      expect(isNotAJobPosting(reply)).toBe(true);
+    },
+  );
+
+  it("is false for a word that only starts with none", () => {
+    expect(isNotAJobPosting("SCORES: nonesuch")).toBe(false);
+  });
+
   it("is false for a reply with no scores line", () => {
     expect(isNotAJobPosting("This posting looks great.\nSCORES: none")).toBe(false);
   });

@@ -95,6 +95,14 @@ export const APP_CONSTANTS = {
   // local model can take minutes; too low cuts the stream mid-analysis.
   AI_JOB_MATCH_TIMEOUT_MS: 180_000,
 
+  // POST /api/v1/match. The extension waits 70 s, so the route stops at 60 s.
+  AI_API_MATCH_TIMEOUT_MS: 60_000,
+  AI_API_MATCH_DESCRIPTION_MAX_CHARS: 20_000, // trimmed from the end, every provider
+  AI_API_MATCH_OUTPUT_RESERVE_TOKENS: 2_048, // scores line plus a <think> block
+  // Too small: a silently truncated prompt is scored; too large: refusals
+  AI_API_MATCH_TRUNCATION_MARGIN_TOKENS: 256,
+  AI_API_MATCH_BUSY_RETRY_AFTER_S: 10,
+
   // Cover letter generation timeout. Shorter than match/review because the
   // output is a single 250-400 word letter, not a multi-section analysis.
   AI_COVER_LETTER_TIMEOUT_MS: 120_000,
