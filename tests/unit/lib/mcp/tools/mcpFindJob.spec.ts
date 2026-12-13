@@ -127,7 +127,7 @@ describe("handleFindJob", () => {
 
     const result = await handleFindJob({ jobUrl: url }, "user-1");
 
-    expect(result.content[0].text).toContain("cannot be updated via MCP");
+    expect(result.content[0].text).toContain("can't be edited with update_job");
   });
 
   it("finds jobs by company and title alone, returning structured matches", async () => {

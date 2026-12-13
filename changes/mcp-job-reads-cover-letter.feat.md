@@ -1,1 +1,1 @@
-Let MCP agents search, filter, count and sort your saved jobs with list_jobs, and read one job or your default resume in full.
+Let MCP agents search, filter, count and sort your saved jobs, read one job or your default resume in full, and save cover letters they draft to any job.

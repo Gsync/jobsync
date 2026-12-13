@@ -406,6 +406,22 @@ export const McpGetResumeInputShape = {};
 
 export const McpGetResumeSchema = z.object(McpGetResumeInputShape);
 
+// The cap lives here only: agent chat's generate_cover_letter has none.
+export const McpSaveCoverLetterInputShape = {
+  jobId: z
+    .string()
+    .min(1)
+    .describe("Id of a saved job, from list_jobs, find_job or add_job."),
+  coverLetterText: z
+    .string()
+    .min(APP_CONSTANTS.MIN_COVER_LETTER_CHARS)
+    .max(APP_CONSTANTS.MCP_COVER_LETTER_MAX_CHARS)
+    .describe("The complete letter you drafted, as Markdown or plain text, at most 20,000 characters."),
+};
+
+export const McpSaveCoverLetterSchema = z.object(McpSaveCoverLetterInputShape);
+export type McpSaveCoverLetterInput = z.infer<typeof McpSaveCoverLetterSchema>;
+
 // get_job_details' structuredContent. Null and empty fields are left out.
 export type McpJobDetails = {
   id: string;

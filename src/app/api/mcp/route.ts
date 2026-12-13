@@ -22,6 +22,8 @@ import {
   McpGetJobDetailsInputShape,
   McpGetJobDetailsSchema,
   McpGetResumeInputShape,
+  McpSaveCoverLetterInputShape,
+  McpSaveCoverLetterSchema,
   McpUpdateJobInputShape,
   McpUpdateJobSchema,
   McpAddJobsBatchInputShape,
@@ -38,6 +40,7 @@ import { handleSaveResumeReview } from "@/lib/mcp/tools/saveResumeReview";
 import { handleFindJob } from "@/lib/mcp/tools/findJob";
 import { handleListJobs } from "@/lib/mcp/tools/listJobs";
 import { handleGetJobDetails } from "@/lib/mcp/tools/getJobDetails";
+import { handleSaveCoverLetter } from "@/lib/mcp/tools/saveCoverLetter";
 import { handleGetResume } from "@/lib/mcp/tools/getResume";
 import { handleUpdateJob } from "@/lib/mcp/tools/updateJob";
 import { handleAddJobsBatch } from "@/lib/mcp/tools/addJobsBatch";
@@ -158,6 +161,28 @@ async function handler(req: Request): Promise<Response> {
         };
       }
       return handleGetJobDetails(parsed.data, userId);
+    },
+  );
+
+  server.registerTool(
+    "save_cover_letter",
+    { description: MCP_TOOL_DESCRIPTIONS.save_cover_letter, inputSchema: McpSaveCoverLetterInputShape },
+    async (rawInput) => {
+      if (!auth.scopes.includes("jobs:write")) {
+        return {
+          content: [
+            { type: "text" as const, text: "Insufficient scope. Required: jobs:write" },
+          ],
+        };
+      }
+      const parsed = McpSaveCoverLetterSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((i) => i.message).join("; ");
+        return {
+          content: [{ type: "text" as const, text: `Validation error: ${issues}` }],
+        };
+      }
+      return handleSaveCoverLetter(parsed.data, userId);
     },
   );
 

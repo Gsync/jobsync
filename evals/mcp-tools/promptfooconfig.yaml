@@ -199,6 +199,22 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertReadsJobOrResume
 
+  - description: Save a drafted letter - routes to save_cover_letter
+    vars:
+      userMessage: |
+        Save this cover letter to job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01:
+
+        Dear Hiring Team,
+
+        I am excited to apply for the Senior Frontend Engineer role at Atolio. For the past six years I have built React and TypeScript applications, most recently leading the design system at a fintech startup.
+
+        At my current company I cut page load times by 40% and mentored four engineers. I would bring the same focus on performance and craft to your search product.
+
+        Thank you for your time. I would welcome the chance to talk about how I can help Atolio.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToSaveCoverLetter
+
   - description: Resume content question - routes to get_resume, not review_resume
     vars:
       userMessage: What does my resume say about my Kubernetes experience?

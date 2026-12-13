@@ -17,12 +17,18 @@ vi.mock("@/lib/mcp/tools/getResume", () => ({
   handleGetResume: vi.fn(async () => ({ content: [{ type: "text", text: "resume" }] })),
 }));
 
+vi.mock("@/lib/mcp/tools/saveCoverLetter", () => ({
+  handleSaveCoverLetter: vi.fn(async () => ({ content: [{ type: "text", text: "saved" }] })),
+}));
+
 import { POST } from "@/app/api/mcp/route";
 import { handleGetJobDetails } from "@/lib/mcp/tools/getJobDetails";
 import { handleGetResume } from "@/lib/mcp/tools/getResume";
+import { handleSaveCoverLetter } from "@/lib/mcp/tools/saveCoverLetter";
 
 const HANDLERS: Record<string, unknown> = {
   get_job_details: handleGetJobDetails,
+  save_cover_letter: handleSaveCoverLetter,
 };
 
 async function call(name: string, args: Record<string, unknown>) {
@@ -33,7 +39,10 @@ async function call(name: string, args: Record<string, unknown>) {
 describe("MCP new tool scopes", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each([["get_job_details", { jobId: "job-1" }]])(
+  it.each([
+    ["get_job_details", { jobId: "job-1" }],
+    ["save_cover_letter", { jobId: "job-1", coverLetterText: "Dear team, I would like to apply." }],
+  ])(
     "%s refuses a token without jobs:write",
     async (name, args) => {
       const result = await call(name, args);

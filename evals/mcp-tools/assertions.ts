@@ -190,10 +190,17 @@ export function assertRoutesToFindJob(output: unknown): AssertionResult {
 }
 
 export function assertReadsJobOrResume(output: unknown): AssertionResult {
+  const forbidden = expectNone(output, ['save_cover_letter']);
+  if (!forbidden.pass) return forbidden;
   return expectAnyOf(output, ['get_job_details', 'get_resume']);
 }
 
 export function assertRoutesToGetResume(output: unknown): AssertionResult {
   const { pass, score, reason } = expectSingle(output, 'get_resume');
+  return { pass, score, reason };
+}
+
+export function assertRoutesToSaveCoverLetter(output: unknown): AssertionResult {
+  const { pass, score, reason } = expectSingle(output, 'save_cover_letter');
   return { pass, score, reason };
 }

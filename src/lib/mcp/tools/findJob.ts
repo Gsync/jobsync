@@ -138,7 +138,7 @@ function describeMatch({ row, matchedBy }: Match): string {
   const editable =
     row.createdVia != null
       ? "updatable via update_job"
-      : "created in the web app and cannot be updated via MCP — edit it there instead";
+      : "created in the web app: its details can't be edited with update_job — edit them there";
   return (
     `- "${row.JobTitle.label}" at "${row.Company.label}"${location} ` +
     `(id: ${row.id}, status: ${row.Status.value}, ` +
