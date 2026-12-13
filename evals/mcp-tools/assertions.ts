@@ -178,3 +178,13 @@ export function assertRoutesToReviewResume(output: unknown): AssertionResult {
   const { pass, score, reason } = expectSingle(output, 'review_resume');
   return { pass, score, reason };
 }
+
+export function assertRoutesToListJobs(output: unknown): AssertionResult {
+  const { pass, score, reason } = expectSingle(output, 'list_jobs');
+  return { pass, score, reason };
+}
+
+export function assertRoutesToFindJob(output: unknown): AssertionResult {
+  const { pass, score, reason } = expectSingle(output, 'find_job');
+  return { pass, score, reason };
+}

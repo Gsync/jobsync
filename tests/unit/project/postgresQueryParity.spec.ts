@@ -91,6 +91,7 @@ describe("search parity: user search is case-insensitive", () => {
     ["contact roles", "contactRole", () => getContactRoleList(1, 10, "Goo")],
     ["stage types", "jobStageType", () => getJobStageTypeList(1, 10, "Goo")],
     ["jobs", "job", () => getJobsList(1, 10, undefined, "Goo")],
+    ["MCP list_jobs", "job", () => handleListJobs({ query: "Goo", location: "Goo" }, "user-1")],
     [
       "reference lists",
       "company",
@@ -139,6 +140,17 @@ describe("search parity: user search is case-insensitive", () => {
     expect(markers.length).toBeGreaterThan(0);
     for (const marker of markers) expect(marker).not.toHaveProperty("mode");
   });
+
+  it("leaves the unanalyzed marker case-sensitive in MCP list_jobs", async () => {
+    h.returns["job.count"] = 1;
+    await handleListJobs({ minMatchScore: 80, sortBy: "matchScore" }, "user-1");
+    const markers = h.calls
+      .filter((c) => c.model === "job")
+      .flatMap((c) => containsFilters(c.args?.where))
+      .filter((f) => f.contains === UNANALYZED_MATCH_MARKER);
+    expect(markers.length).toBeGreaterThan(0);
+    for (const marker of markers) expect(marker).not.toHaveProperty("mode");
+  });
 });
 
 describe("NULL ordering parity", () => {
@@ -152,6 +164,15 @@ describe("NULL ordering parity", () => {
     await getDiscoveredJobs();
     const [call] = findManyCalls("job");
     expect(call.args.orderBy[0]).toEqual({ matchScore: { sort: "desc", nulls: "last" } });
+  });
+
+  it("keeps undated applied jobs last in MCP list_jobs", async () => {
+    h.returns["job.count"] = 1;
+    await handleListJobs({ sortBy: "appliedDate" }, "user-1");
+    const [call] = findManyCalls("job");
+    expect(call.args.where.AND).toContainEqual({ appliedDate: { not: null } });
+    expect(call.args.orderBy[0]).toEqual({ appliedDate: "desc" });
+    expect(lastKey(call.args.orderBy)).toEqual({ id: "desc" });
   });
 
   it("keeps undated applied jobs last on the Recent Jobs card", async () => {

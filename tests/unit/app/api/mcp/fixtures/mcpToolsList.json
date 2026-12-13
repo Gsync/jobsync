@@ -142,7 +142,7 @@
   },
   {
     "name": "list_jobs",
-    "description": "List saved jobs as compact rows (id, company, title, location, status, saved date), newest first, filtered by company, status, source or createdAfter, with offset paging. Read-only. Use it once at the start of a scheduled run to load what is already tracked.",
+    "description": "Answer questions across the user's saved jobs: filter, count, browse, or find candidates for follow-up work, such as unapplied jobs scoring 80+ with no cover letter, or load what is already tracked at the start of a scheduled run. Filters combine with AND. Returns the total matching count plus compact rows (id, company, title, location, workplace, status, match score, applied date, cover letter, tags), newest first by default, with offset paging. Only analysed match scores count; dismissed discoveries are left out. To check whether one specific posting is already saved, use find_job instead. If your follow-up work removes jobs from the filter (for example, saving letters while filtering on hasCoverLetter: false), collect all the ids first or re-query from offset 0, because an offset into a shrinking result skips jobs.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -179,6 +179,92 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "query": {
+          "description": "Case-insensitive text to find in the job title, company or description.",
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "description": "Case-insensitive part of the location, e.g. 'Netherlands' matches 'Amsterdam, Netherlands'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "workplaceType": {
+          "description": "Only jobs with this work arrangement. One of: Remote, Hybrid, Onsite.",
+          "type": "string",
+          "enum": [
+            "Remote",
+            "Hybrid",
+            "Onsite"
+          ]
+        },
+        "tags": {
+          "description": "Only jobs with any of these tags (case-insensitive).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "applied": {
+          "description": "true: only jobs marked applied; false: only jobs not applied yet.",
+          "type": "boolean"
+        },
+        "hasMatchScore": {
+          "description": "true: only jobs with a match analysis score; false: only jobs without one.",
+          "type": "boolean"
+        },
+        "minMatchScore": {
+          "description": "Only jobs whose match score is at least this, 0-100 inclusive.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxMatchScore": {
+          "description": "Only jobs whose match score is at most this, 0-100 inclusive.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "hasCoverLetter": {
+          "description": "true: only jobs with a linked cover letter; false: only jobs without one.",
+          "type": "boolean"
+        },
+        "createdBefore": {
+          "description": "Only jobs saved before this ISO 8601 date-time.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "appliedAfter": {
+          "description": "Only jobs applied to at or after this ISO 8601 date-time.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "appliedBefore": {
+          "description": "Only jobs applied to before this ISO 8601 date-time.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "sortBy": {
+          "description": "Sort field, default createdAt (saved date). Jobs with no applied date or match score come last either way.",
+          "type": "string",
+          "enum": [
+            "createdAt",
+            "appliedDate",
+            "matchScore"
+          ]
+        },
+        "sortOrder": {
+          "description": "asc or desc, default desc.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
         },
         "limit": {
           "description": "Rows per page, default 50, max 100.",

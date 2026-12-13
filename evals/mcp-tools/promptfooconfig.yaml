@@ -151,3 +151,17 @@ tests:
     assert:
       - type: javascript
         value: file://./assertions.ts:assertRoutesToReviewResume
+
+  - description: Aggregate question - routes to list_jobs, not find_job
+    vars:
+      userMessage: How many remote jobs scoring above 80 have I not applied to yet?
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToListJobs
+
+  - description: Is this posting saved - routes to find_job, not list_jobs
+    vars:
+      userMessage: Have I already saved this one? Senior Backend Engineer at Acme, https://boards.greenhouse.io/acme/jobs/4815162342
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToFindJob

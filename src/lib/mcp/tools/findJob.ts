@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { findExistingJobByUrl, findJobIdsByNames } from "@/lib/jobs/jobDedupe";
 import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
+import { hideUnanalyzedScore } from "@/actions/job/shared";
 import type { McpFindJobInput, McpToolResult } from "@/models/mcp.schema";
 
 const matchSelect = {
@@ -10,6 +11,7 @@ const matchSelect = {
   createdAt: true,
   descriptionCompleteness: true,
   matchScore: true,
+  matchData: true,
   createdVia: true,
   Status: { select: { value: true } },
   JobTitle: { select: { label: true } },
@@ -24,6 +26,7 @@ interface MatchRow {
   createdAt: Date;
   descriptionCompleteness: string | null;
   matchScore: number | null;
+  matchData: string | null;
   createdVia: string | null;
   Status: { value: string };
   JobTitle: { label: string };
@@ -64,7 +67,9 @@ export async function handleFindJob(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     // Restore findMatchIds' order so the URL match stays first
-    const rows = [...fetched].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    const rows = fetched
+      .map(hideUnanalyzedScore)
+      .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
     const matches = rows.map((row) => ({
       row,
       matchedBy: row.id === urlMatchId ? ("url" as const) : ("name" as const),
@@ -84,7 +89,7 @@ export async function handleFindJob(
 type MatchedBy = "url" | "name";
 
 interface Match {
-  row: MatchRow;
+  row: Omit<MatchRow, "matchData">;
   matchedBy: MatchedBy;
 }
 

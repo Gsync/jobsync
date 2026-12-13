@@ -278,6 +278,8 @@ export type McpSaveMatchResultsBatchInput = z.infer<
   typeof McpSaveMatchResultsBatchSchema
 >;
 
+export const MCP_LIST_JOBS_SORT_FIELDS = ["createdAt", "appliedDate", "matchScore"] as const;
+
 // list_jobs — read-only, paged; lets an agent load what is already saved once
 // per run instead of probing posting by posting.
 export const McpListJobsInputShape = {
@@ -302,6 +304,69 @@ export const McpListJobsInputShape = {
     .datetime({ offset: true })
     .optional()
     .describe("Only jobs saved at or after this ISO 8601 date-time."),
+  query: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Case-insensitive text to find in the job title, company or description."),
+  location: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Case-insensitive part of the location, e.g. 'Netherlands' matches 'Amsterdam, Netherlands'."),
+  workplaceType: workplaceTypeField.describe(
+    `Only jobs with this work arrangement. One of: ${Object.values(WORKPLACE_TYPES).join(", ")}.`,
+  ),
+  tags: z
+    .array(z.string().min(1))
+    .optional()
+    .describe("Only jobs with any of these tags (case-insensitive)."),
+  applied: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs marked applied; false: only jobs not applied yet."),
+  hasMatchScore: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs with a match analysis score; false: only jobs without one."),
+  minMatchScore: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe("Only jobs whose match score is at least this, 0-100 inclusive."),
+  maxMatchScore: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe("Only jobs whose match score is at most this, 0-100 inclusive."),
+  hasCoverLetter: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs with a linked cover letter; false: only jobs without one."),
+  createdBefore: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs saved before this ISO 8601 date-time."),
+  appliedAfter: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs applied to at or after this ISO 8601 date-time."),
+  appliedBefore: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs applied to before this ISO 8601 date-time."),
+  sortBy: z
+    .enum(MCP_LIST_JOBS_SORT_FIELDS)
+    .optional()
+    .describe("Sort field, default createdAt (saved date). Jobs with no applied date or match score come last either way."),
+  sortOrder: z
+    .enum(["asc", "desc"])
+    .optional()
+    .describe("asc or desc, default desc."),
   limit: z
     .number()
     .int()
