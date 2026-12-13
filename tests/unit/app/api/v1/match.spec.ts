@@ -151,7 +151,7 @@ describe("POST /api/v1/match", () => {
       expect(Object.keys(body).sort()).toEqual(["matchScore", "model", "resume"]);
       expect(body).toEqual({
         matchScore: 72,
-        resume: { id: "r1", title: "Main resume" },
+        resume: { id: "r1", title: "Main resume", resumePath: "/dashboard/profile/resume/r1" },
         model: { provider: "ollama", providerName: "Ollama", name: "qwen3.5:9b" },
       });
     });
@@ -243,6 +243,14 @@ describe("POST /api/v1/match", () => {
       await arrange();
       expect(await failure(await post(job))).toMatchObject({ status: 422, reason });
       expect(generateText).not.toHaveBeenCalled();
+    });
+
+    it("links resumeTooThin to the default resume", async () => {
+      vi.mocked(getDefaultResumeForUser).mockResolvedValue({ ...resume, ResumeSections: [] } as never);
+      expect(await failure(await post(job))).toMatchObject({
+        reason: "resumeTooThin",
+        fixPath: "/dashboard/profile/resume/r1",
+      });
     });
 
     it("answers 422 descriptionTooShort with no model call", async () => {

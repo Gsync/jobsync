@@ -132,9 +132,9 @@ export const V1_RESPONSES: Record<ResponseName, { status: number; fields: Record
     status: 200,
     fields: {
       matchScore: "number", resume: "object", "resume.id": "string", "resume.title": "string",
-      model: "object", "model.provider": "string", "model.providerName": "string",
+      "resume.resumePath": "string", model: "object", "model.provider": "string", "model.providerName": "string",
       "model.name": "string",
     },
   },
-  matchFailure: { status: 422, fields: { error: "string", reason: "string" } },
+  matchFailure: { status: 422, fields: { error: "string", reason: "string", fixPath: "string" } },
 };

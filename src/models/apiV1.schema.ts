@@ -176,8 +176,12 @@ export type ApiV1MatchFailureReason = (typeof API_V1_MATCH_FAILURE_REASONS)[numb
 
 export type ApiV1MatchScored = {
   matchScore: number;
-  resume: { id: string; title: string };
+  resume: { id: string; title: string; resumePath: string };
   model: { provider: string; providerName: string; name: string };
 };
 
-export type ApiV1MatchFailure = { error: string; reason: ApiV1MatchFailureReason };
+export type ApiV1MatchFailure = {
+  error: string;
+  reason: ApiV1MatchFailureReason;
+  fixPath?: string;
+};

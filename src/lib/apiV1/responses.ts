@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { SettingsSection } from "@/components/settings/SettingsSidebar";
 import type {
   ApiV1Issue,
   ApiV1RateLimited,
@@ -6,6 +7,9 @@ import type {
 } from "@/models/apiV1.schema";
 
 export const jobPath = (id: string) => `/dashboard/myjobs/${id}`;
+export const resumePath = (id: string) => `/dashboard/profile/resume/${id}`;
+export const PROFILE_PATH = "/dashboard/profile";
+export const settingsPath = (tab: SettingsSection) => `/dashboard/settings?tab=${tab}`;
 
 export function invalid(issues: ApiV1Issue[]): Response {
   return Response.json(

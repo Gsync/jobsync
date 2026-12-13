@@ -42,7 +42,7 @@ export async function checkMatchSetup(
   const resume = await getDefaultResumeForUser(userId);
   if (!resume) return { ok: false, reason: "noDefaultResume", ctx };
   if (!hasMinResumeSections(resume.ResumeSections?.length)) {
-    return { ok: false, reason: "resumeTooThin", ctx };
+    return { ok: false, reason: "resumeTooThin", ctx: { ...ctx, resumeId: resume.id } };
   }
   if (jobDescription.length < MIN_CHAR_COUNT) {
     return { ok: false, reason: "descriptionTooShort", ctx };

@@ -115,7 +115,7 @@ const responses = {
     vi.mocked(scoreJobMatch).mockResolvedValue({
       kind: "scored",
       body: {
-        matchScore: 72, resume: { id: "r1", title: "Main" },
+        matchScore: 72, resume: { id: "r1", title: "Main", resumePath: "/dashboard/profile/resume/r1" },
         model: { provider: "ollama", providerName: "Ollama", name: "qwen3.5:9b" },
       },
     });

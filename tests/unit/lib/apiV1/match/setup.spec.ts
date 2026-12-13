@@ -79,6 +79,7 @@ describe("checkMatchSetup", () => {
     expect(await checkMatchSetup("u1", description)).toMatchObject({
       ok: false,
       reason: "resumeTooThin",
+      ctx: { resumeId: "r1" },
     });
   });
 

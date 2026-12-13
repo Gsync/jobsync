@@ -94,16 +94,16 @@ A lookup changes nothing in JobSync and does not count against the rate limit. A
 
 ## How do I get a match score through the API?
 
-Send a `POST` to `/api/v1/match` with the posting's `jobTitle`, `company` and `jobDescription`, plus `location` and `workplaceType` if you have them. JobSync scores it from 0 to 100 against your default resume, using the AI provider and model chosen under **Settings → AI Provider**. Other fields are ignored, so you can send the same body you would save.
+Send a `POST` to `/api/v1/match` with the posting's `jobTitle`, `company` and `jobDescription` (up to 50,000 characters, as when adding a job), plus `location` and `workplaceType` if you have them. JobSync scores it from 0 to 100 against your default resume, using the AI provider and model chosen under **Settings → AI Provider**. Other fields are ignored, so you can send the same body you would save.
 
 ```bash
 curl -i http://localhost:3737/api/v1/match -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
   -d '{"company":"Acme","jobTitle":"API Test Engineer","jobDescription":"<the full posting text>"}'
 ```
 
-A scored posting returns `200` with three keys: `matchScore`; `resume`, the `id` and `title` of the resume it was scored against; and `model`, with the `provider` id, its display name `providerName`, and the model's `name`. Nothing is saved: the score is not stored on any job, and only the call itself appears on the **AI Usage** page (avatar menu) as "API match".
+A scored posting returns `200` with three keys: `matchScore`; `resume`, the `id`, `title` and `resumePath` (a link relative to your JobSync address) of the resume it was scored against; and `model`, with the `provider` id, its display name `providerName`, and the model's `name`. Nothing is saved: the score is not stored on any job, and only the call itself appears on the **AI Usage** page (avatar menu) as "API match".
 
-When JobSync can't score a posting, the body has an `error` sentence that says what went wrong and where in JobSync to fix it, and a `reason` code for scripts. Setup problems, such as no model selected, no default resume, or a description under 200 characters, answer `422` before any AI call. Problems reaching or using the AI provider answer `502`, `503` or `504`. Branch on `reason` and show `error` as it is. The codes by status:
+When JobSync can't score a posting, the body has an `error` sentence that says what went wrong and where in JobSync to fix it, and a `reason` code for scripts. Setup problems, such as no model selected, no default resume, or a description under 200 characters, answer `422` before any AI call. Problems reaching or using the AI provider answer `502`, `503` or `504`. Branch on `reason` and show `error` as it is. When the fix is a JobSync screen, such as a missing API key or a default resume with too few sections, the body also has a `fixPath` linking to it, relative to your JobSync address. The codes by status:
 
 - `422`: `aiNotConfigured`, `aiCredentialMissing`, `noDefaultResume`, `resumeTooThin`, `descriptionTooShort`, `notAJobPosting`
 - `502`: `aiAuthRejected`, `aiModelUnavailable`, `aiContextExceeded`, `aiNoScore`, `aiError`
@@ -130,4 +130,4 @@ The script must be able to reach your JobSync instance. A JobSync running on you
 
 ## What is the API rate limit?
 
-It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` or `/api/v1/match` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate; the ping and lookup endpoints do not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.
+It is 100 requests an hour, shared with MCP across all your tokens. Every request to `/api/v1/jobs` or `/api/v1/match` with a valid token that has the `jobs:write` scope counts, including ones rejected as invalid or duplicate and matches refused before any AI call; the ping and lookup endpoints do not count. Over the limit, the API answers `429` with a `Retry-After` header giving the seconds until you can try again.

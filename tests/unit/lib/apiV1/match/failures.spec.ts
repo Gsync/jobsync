@@ -2,6 +2,7 @@ import {
   MATCH_FAILURE_STATUS,
   matchFailureMessage,
   matchFailureResponse,
+  matchFixPath,
 } from "@/lib/apiV1/match/failures";
 import { APP_CONSTANTS } from "@/lib/constants";
 import {
@@ -107,7 +108,46 @@ describe("matchFailureMessage", () => {
   });
 });
 
+describe("matchFixPath", () => {
+  it.each<[ApiV1MatchFailureReason, string]>([
+    ["aiNotConfigured", "/dashboard/settings?tab=ai-provider"],
+    ["aiModelUnavailable", "/dashboard/settings?tab=ai-provider"],
+    ["aiCredentialMissing", "/dashboard/settings?tab=api-keys"],
+    ["aiAuthRejected", "/dashboard/settings?tab=api-keys"],
+    ["noDefaultResume", "/dashboard/profile"],
+  ])("links %s to %s", (reason, path) => {
+    expect(matchFixPath(reason, {})).toBe(path);
+  });
+
+  it("links resumeTooThin to the default resume's page", () => {
+    expect(matchFixPath("resumeTooThin", { resumeId: "r1" })).toBe("/dashboard/profile/resume/r1");
+  });
+
+  it.each<ApiV1MatchFailureReason>([
+    "descriptionTooShort",
+    "notAJobPosting",
+    "aiUnreachable",
+    "aiRateLimited",
+    "aiContextExceeded",
+    "aiBusy",
+    "aiNoScore",
+    "aiTimeout",
+    "aiError",
+  ])("gives %s no link", (reason) => {
+    expect(matchFixPath(reason, { resumeId: "r1" })).toBeUndefined();
+  });
+});
+
 describe("matchFailureResponse", () => {
+  it("sends fixPath when the reason has one", async () => {
+    const res = matchFailureResponse("aiCredentialMissing", { provider: "openai" });
+    expect(await res.json()).toEqual({
+      error: matchFailureMessage("aiCredentialMissing", { provider: "openai" }),
+      reason: "aiCredentialMissing",
+      fixPath: "/dashboard/settings?tab=api-keys",
+    });
+  });
+
   it("sends the reason, sentence and status", async () => {
     const res = matchFailureResponse("aiError", { provider: "openai" });
     expect(res.status).toBe(502);

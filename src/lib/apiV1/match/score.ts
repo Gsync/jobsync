@@ -4,6 +4,7 @@ import { isNotAJobPosting, parseJobMatch } from "@/lib/ai/jobMatch/parse";
 import { numCtxFor } from "@/lib/ai/numCtx";
 import { API_JOB_MATCH_SYSTEM_PROMPT, buildApiJobMatchPrompt } from "@/lib/ai/prompts/automation-match";
 import { PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
+import { resumePath } from "@/lib/apiV1/responses";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { buildMatchPrompt, runJobMatchCore } from "@/lib/scraper/automation-run/match";
 import { log, SURFACES, type Span } from "@/lib/telemetry";
@@ -93,7 +94,11 @@ function replyOutcome(result: Generated, setup: MatchSetup, ctx: MatchFailureCon
     kind: "scored",
     body: {
       matchScore: scores.matchScore,
-      resume: { id: setup.resume.id, title: setup.resume.title },
+      resume: {
+        id: setup.resume.id,
+        title: setup.resume.title,
+        resumePath: resumePath(setup.resume.id),
+      },
       model: {
         provider,
         providerName: PROVIDER_REGISTRY[provider].displayName,

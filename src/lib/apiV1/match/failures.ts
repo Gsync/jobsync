@@ -1,6 +1,7 @@
 import type { FinishReason } from "ai";
 import { PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
 import { MIN_CHAR_COUNT } from "@/lib/ai/tools/preprocessing-job";
+import { PROFILE_PATH, resumePath, settingsPath } from "@/lib/apiV1/responses";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { buildInsufficientSectionsMessage } from "@/lib/resumeSections";
 import type { ApiV1MatchFailure, ApiV1MatchFailureReason } from "@/models/apiV1.schema";
@@ -9,6 +10,7 @@ export type MatchFailureContext = {
   provider?: string;
   modelName?: string;
   finishReason?: FinishReason;
+  resumeId?: string;
 };
 
 export const MATCH_FAILURE_STATUS: Record<ApiV1MatchFailureReason, 422 | 502 | 503 | 504> = {
@@ -83,13 +85,39 @@ export function matchFailureMessage(
   }
 }
 
+// Only reasons the user fixes inside JobSync get a link
+export function matchFixPath(
+  reason: ApiV1MatchFailureReason,
+  ctx: MatchFailureContext,
+): string | undefined {
+  switch (reason) {
+    case "aiNotConfigured":
+    case "aiModelUnavailable":
+      return settingsPath("ai-provider");
+    case "aiCredentialMissing":
+    case "aiAuthRejected":
+      return settingsPath("api-keys");
+    case "noDefaultResume":
+      return PROFILE_PATH;
+    case "resumeTooThin":
+      return ctx.resumeId ? resumePath(ctx.resumeId) : PROFILE_PATH;
+    default:
+      return undefined;
+  }
+}
+
 export function matchFailureResponse(
   reason: ApiV1MatchFailureReason,
   ctx: MatchFailureContext,
   retryAfterSeconds?: number,
 ): Response {
+  const fixPath = matchFixPath(reason, ctx);
   return Response.json(
-    { error: matchFailureMessage(reason, ctx), reason } satisfies ApiV1MatchFailure,
+    {
+      error: matchFailureMessage(reason, ctx),
+      reason,
+      ...(fixPath && { fixPath }),
+    } satisfies ApiV1MatchFailure,
     {
       status: MATCH_FAILURE_STATUS[reason],
       ...(retryAfterSeconds !== undefined && {
