@@ -116,7 +116,7 @@ What you can ask for:
 - **Resume review** — a full review of any of your resumes, with scores and written feedback, saved to the resume so you can come back to it.
 - **Job match** — how well one of your resumes fits the job you're currently viewing, with a match score, a recommendation, and a write-up, saved to the job. Open the job first; the assistant scores the job on the page.
 - **Cover letter** — a tailored letter for the job you're viewing, written from your resume and the job description (and any guidance from an earlier match), saved to your documents. Ask again and you get a new letter rather than losing the old one.
-- **Add a job from a posting** — paste a job posting into the chat and ask it to add the job. It picks out the company, title, location, salary, tags and the rest, and shows you all of it on a confirmation card before anything is written. The description is saved exactly as you pasted it, not as a summary. Nothing reaches your database until you press Confirm.
+- **Add a job from a posting** — send a public job posting link or paste the posting into chat. Review the available details and expand the description on the confirmation card before saving. JobSync preserves the posting text rather than summarizing it. If a site blocks access or loads the posting only after running JavaScript, paste the posting text instead. Nothing is saved until you press Confirm.
 
 The reviews, matches and letters are the same analyses the dedicated panels used to produce — the chat is a new way in, not a lighter-weight version.
 
