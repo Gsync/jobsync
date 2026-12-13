@@ -16,7 +16,7 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 // Not preprocessJob: its 200-character minimum would reject a short but useful
 // description, and its title/company header repeats fields sent separately.
-function cleanDescription(html: string): string {
+export function cleanDescription(html: string): string {
   const text = normalizeBullets(normalizeWhitespace(removeHtmlTags(html)));
   return text.toLowerCase() === "n/a" ? "" : text;
 }

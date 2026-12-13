@@ -19,6 +19,11 @@ import {
   McpFindJobSchema,
   McpListJobsInputShape,
   McpListJobsSchema,
+  McpGetJobDetailsInputShape,
+  McpGetJobDetailsSchema,
+  McpGetResumeInputShape,
+  McpSaveCoverLetterInputShape,
+  McpSaveCoverLetterSchema,
   McpUpdateJobInputShape,
   McpUpdateJobSchema,
   McpAddJobsBatchInputShape,
@@ -34,6 +39,9 @@ import { handleReviewResume } from "@/lib/mcp/tools/reviewResume";
 import { handleSaveResumeReview } from "@/lib/mcp/tools/saveResumeReview";
 import { handleFindJob } from "@/lib/mcp/tools/findJob";
 import { handleListJobs } from "@/lib/mcp/tools/listJobs";
+import { handleGetJobDetails } from "@/lib/mcp/tools/getJobDetails";
+import { handleSaveCoverLetter } from "@/lib/mcp/tools/saveCoverLetter";
+import { handleGetResume } from "@/lib/mcp/tools/getResume";
 import { handleUpdateJob } from "@/lib/mcp/tools/updateJob";
 import { handleAddJobsBatch } from "@/lib/mcp/tools/addJobsBatch";
 import { handleSaveMatchResultsBatch } from "@/lib/mcp/tools/saveMatchResultsBatch";
@@ -131,6 +139,50 @@ async function handler(req: Request): Promise<Response> {
         };
       }
       return handleListJobs(parsed.data, userId);
+    },
+  );
+
+  server.registerTool(
+    "get_job_details",
+    { description: MCP_TOOL_DESCRIPTIONS.get_job_details, inputSchema: McpGetJobDetailsInputShape },
+    async (rawInput) => {
+      if (!auth.scopes.includes("jobs:write")) {
+        return {
+          content: [
+            { type: "text" as const, text: "Insufficient scope. Required: jobs:write" },
+          ],
+        };
+      }
+      const parsed = McpGetJobDetailsSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((i) => i.message).join("; ");
+        return {
+          content: [{ type: "text" as const, text: `Validation error: ${issues}` }],
+        };
+      }
+      return handleGetJobDetails(parsed.data, userId);
+    },
+  );
+
+  server.registerTool(
+    "save_cover_letter",
+    { description: MCP_TOOL_DESCRIPTIONS.save_cover_letter, inputSchema: McpSaveCoverLetterInputShape },
+    async (rawInput) => {
+      if (!auth.scopes.includes("jobs:write")) {
+        return {
+          content: [
+            { type: "text" as const, text: "Insufficient scope. Required: jobs:write" },
+          ],
+        };
+      }
+      const parsed = McpSaveCoverLetterSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((i) => i.message).join("; ");
+        return {
+          content: [{ type: "text" as const, text: `Validation error: ${issues}` }],
+        };
+      }
+      return handleSaveCoverLetter(parsed.data, userId);
     },
   );
 
@@ -281,16 +333,24 @@ async function handler(req: Request): Promise<Response> {
     },
   );
 
-  // No scope gate, intentionally — unlike the tools above, review_resume and
-  // save_resume_review have no `resume:write` check. Tokens created before
-  // this feature shipped don't have that scope and must keep working (see
-  // docs/plans/feature-mcp-resume-review.md, "Locked decisions"). Do not add
-  // one without also backfilling existing tokens.
+  // No scope gate, intentionally — unlike the tools above, review_resume,
+  // save_resume_review and get_resume have no `resume:write` check. Tokens
+  // created before this feature shipped don't have that scope and must keep
+  // working (see docs/plans/feature-mcp-resume-review.md, "Locked
+  // decisions"). Do not add one without also backfilling existing tokens.
   server.registerTool(
     "review_resume",
     { description: MCP_TOOL_DESCRIPTIONS.review_resume, inputSchema: McpReviewResumeInputShape },
     async () => {
       return handleReviewResume(userId);
+    },
+  );
+
+  server.registerTool(
+    "get_resume",
+    { description: MCP_TOOL_DESCRIPTIONS.get_resume, inputSchema: McpGetResumeInputShape },
+    async () => {
+      return handleGetResume(userId);
     },
   );
 

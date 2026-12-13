@@ -17,3 +17,11 @@ export function classifyDescriptionCompleteness(
   if (words < APP_CONSTANTS.DESCRIPTION_FULL_MIN_WORDS) return "partial";
   return "full";
 }
+
+export function resolveDescriptionCompleteness(
+  stored: string | null,
+  cleanedDescription: string,
+): DescriptionCompleteness {
+  return (stored as DescriptionCompleteness | null) ??
+    classifyDescriptionCompleteness(cleanedDescription);
+}

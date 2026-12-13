@@ -1,4 +1,6 @@
 "use server";
+import { cleanDescription } from "@/lib/agent/steps/jobDetails";
+import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
@@ -109,6 +111,7 @@ export const addJob = async (
       dueDate,
       appliedDate: dateApplied,
       description: jobDescription,
+      descriptionCompleteness: classifyDescriptionCompleteness(cleanDescription(jobDescription)),
       jobType: type,
       workplaceType,
       userId: user.id,
@@ -158,6 +161,7 @@ export const updateJob = async (
     const current = await prisma.job.findFirst({
       where: { id, userId: user.id },
       select: {
+        description: true,
         jobTitleId: true,
         companyId: true,
         locationId: true,
@@ -198,7 +202,10 @@ export const updateJob = async (
         jobSourceId: source,
         salaryRange: salaryRange || null,
         dueDate: dueDate,
-        description: jobDescription,
+        ...(jobDescription !== current.description && {
+          description: jobDescription,
+          descriptionCompleteness: classifyDescriptionCompleteness(cleanDescription(jobDescription)),
+        }),
         jobType: type,
         workplaceType,
         jobUrl,

@@ -3,6 +3,7 @@ import { findExistingJobByUrl, findJobIdsByNames } from "@/lib/jobs/jobDedupe";
 import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
 import { McpFindJobSchema } from "@/models/mcp.schema";
 import { PrismaClient } from "@/generated/prisma/client";
+import { buildPrerankMatchData } from "@/lib/ai/jobMatch/matchResult";
 
 const prisma = new PrismaClient({} as never);
 
@@ -29,6 +30,7 @@ function detailRow(over: Record<string, unknown> = {}) {
     createdAt: new Date("2026-09-18T10:00:00Z"),
     descriptionCompleteness: "title-only",
     matchScore: null,
+    matchData: null,
     createdVia: "my-token",
     Status: { value: "draft" },
     JobTitle: { label: "Engineer" },
@@ -95,13 +97,37 @@ describe("handleFindJob", () => {
     );
   });
 
+  it("shows a pre-rank score as not scored", async () => {
+    (findExistingJobByUrl as any).mockResolvedValue({ id: "job-1" });
+    (prisma.job.findMany as any).mockResolvedValue([
+      detailRow({
+        matchScore: 41,
+        matchData: buildPrerankMatchData({ prerankScore: 41, prerankComponents: {} as any }),
+      }),
+    ]);
+
+    const result = await handleFindJob({ jobUrl: url }, "user-1");
+
+    expect(result.content[0].text).toContain("match: not scored");
+    expect(result.content[0].text).not.toContain("41%");
+  });
+
+  it("keeps an analysed score with null matchData", async () => {
+    (findExistingJobByUrl as any).mockResolvedValue({ id: "job-1" });
+    (prisma.job.findMany as any).mockResolvedValue([detailRow({ matchScore: 82 })]);
+
+    const result = await handleFindJob({ jobUrl: url }, "user-1");
+
+    expect(result.content[0].text).toContain("match: 82%");
+  });
+
   it("says the job is not MCP-updatable when createdVia is null", async () => {
     (findExistingJobByUrl as any).mockResolvedValue({ id: "job-1" });
     (prisma.job.findMany as any).mockResolvedValue([detailRow({ createdVia: null })]);
 
     const result = await handleFindJob({ jobUrl: url }, "user-1");
 
-    expect(result.content[0].text).toContain("cannot be updated via MCP");
+    expect(result.content[0].text).toContain("can't be edited with update_job");
   });
 
   it("finds jobs by company and title alone, returning structured matches", async () => {

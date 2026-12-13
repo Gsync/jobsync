@@ -1268,6 +1268,7 @@ describe("jobActions", () => {
           dueDate: jobData.dueDate,
           appliedDate: jobData.dateApplied,
           description: jobData.jobDescription,
+          descriptionCompleteness: "title-only",
           jobType: jobData.type,
           userId: mockUser.id,
           jobUrl: jobData.jobUrl,
@@ -1305,6 +1306,7 @@ describe("jobActions", () => {
           createdAt: jobData.createdAt,
           dueDate: jobData.dueDate,
           description: jobData.jobDescription,
+          descriptionCompleteness: "title-only",
           jobType: jobData.type,
           userId: mockUser.id,
           resumeId: jobData.resume,
@@ -1454,6 +1456,35 @@ describe("jobActions", () => {
     beforeEach(() => {
       (prisma.job as any).findFirst.mockResolvedValue(currentRefs);
     });
+    it.each([
+      ["<p>short posting</p>", "word ".repeat(150), "full"],
+      ["word ".repeat(150), `<p title="${"word ".repeat(150)}">short posting</p>`, "title-only"],
+    ])("reclassifies a changed description (case %#)", async (description, jobDescription, expected) => {
+      vi.mocked(getCurrentUser).mockResolvedValue(mockUser as never);
+      (prisma.job.findFirst as any).mockResolvedValue({ ...currentRefs, description });
+      vi.mocked(changeJobStatus).mockResolvedValue(jobData as never);
+
+      await updateJob({ ...jobData, jobDescription });
+
+      expect(changeJobStatus).toHaveBeenCalledWith(expect.objectContaining({
+        jobFields: expect.objectContaining({ descriptionCompleteness: expected }),
+      }));
+    });
+
+    it("preserves the rating when only other fields change", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(mockUser as never);
+      (prisma.job.findFirst as any).mockResolvedValue({
+        ...currentRefs,
+        description: jobData.jobDescription,
+      });
+      vi.mocked(changeJobStatus).mockResolvedValue(jobData as never);
+
+      await updateJob({ ...jobData, salaryRange: "100k" });
+
+      expect(vi.mocked(changeJobStatus).mock.calls[0][0].jobFields)
+        .not.toHaveProperty("descriptionCompleteness");
+    });
+
     it("still edits a job to a blocked company", async () => {
       vi.mocked(getCurrentUser).mockResolvedValue(mockUser as never);
       vi.mocked(findCompanyBlockById).mockResolvedValue(block);

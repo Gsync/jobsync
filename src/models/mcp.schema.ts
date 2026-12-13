@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { APP_CONSTANTS, JOB_STATUS_VALUES } from "@/lib/constants";
-import { WORKPLACE_TYPES, matchEnumEntry } from "@/models/job.model";
+import {
+  WORKPLACE_TYPES,
+  matchEnumEntry,
+  type DescriptionCompleteness,
+} from "@/models/job.model";
 
 // An enum rather than a described string, for the same reason status is one:
 // a small local model fills an enum-constrained slot and ignores prose hints.
@@ -96,13 +100,13 @@ export type McpAddQuestionInput = z.infer<typeof McpAddQuestionSchema>;
 
 // Raw input shape for MCP tool registration (no transforms needed)
 export const McpSaveMatchResultInputShape = {
-  jobId: z.string().min(1).describe("The id of the job returned by add_job."),
+  jobId: z.string().min(1).describe("The id of a saved job, from add_job, list_jobs or find_job."),
   resumeId: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "The id of the resume this match was scored against, exactly as given in the add_job directive. Omit only if the directive had none.",
+      "The id of the resume this match was scored against, exactly as given in the add_job directive or by get_resume. Omit only if neither gave one.",
     ),
   matchText: z.string().min(20).describe(
     "Your full match analysis: a leading 'SCORES: match=<0-100> recommendation=<strong|good|partial|weak>' line, then a markdown body.",
@@ -278,6 +282,8 @@ export type McpSaveMatchResultsBatchInput = z.infer<
   typeof McpSaveMatchResultsBatchSchema
 >;
 
+export const MCP_LIST_JOBS_SORT_FIELDS = ["createdAt", "appliedDate", "matchScore"] as const;
+
 // list_jobs — read-only, paged; lets an agent load what is already saved once
 // per run instead of probing posting by posting.
 export const McpListJobsInputShape = {
@@ -302,6 +308,69 @@ export const McpListJobsInputShape = {
     .datetime({ offset: true })
     .optional()
     .describe("Only jobs saved at or after this ISO 8601 date-time."),
+  query: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Case-insensitive text to find in the job title, company or description."),
+  location: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Case-insensitive part of the location, e.g. 'Netherlands' matches 'Amsterdam, Netherlands'."),
+  workplaceType: workplaceTypeField.describe(
+    `Only jobs with this work arrangement. One of: ${Object.values(WORKPLACE_TYPES).join(", ")}.`,
+  ),
+  tags: z
+    .array(z.string().min(1))
+    .optional()
+    .describe("Only jobs with any of these tags (case-insensitive)."),
+  applied: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs marked applied; false: only jobs not applied yet."),
+  hasMatchScore: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs with a match analysis score; false: only jobs without one."),
+  minMatchScore: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe("Only jobs whose match score is at least this, 0-100 inclusive."),
+  maxMatchScore: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe("Only jobs whose match score is at most this, 0-100 inclusive."),
+  hasCoverLetter: z
+    .boolean()
+    .optional()
+    .describe("true: only jobs with a linked cover letter; false: only jobs without one."),
+  createdBefore: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs saved before this ISO 8601 date-time."),
+  appliedAfter: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs applied to at or after this ISO 8601 date-time."),
+  appliedBefore: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only jobs applied to before this ISO 8601 date-time."),
+  sortBy: z
+    .enum(MCP_LIST_JOBS_SORT_FIELDS)
+    .optional()
+    .describe("Sort field, default createdAt (saved date). Jobs with no applied date or match score come last either way."),
+  sortOrder: z
+    .enum(["asc", "desc"])
+    .optional()
+    .describe("asc or desc, default desc."),
   limit: z
     .number()
     .int()
@@ -321,6 +390,66 @@ export const McpListJobsInputShape = {
 
 export const McpListJobsSchema = z.object(McpListJobsInputShape);
 export type McpListJobsInput = z.infer<typeof McpListJobsSchema>;
+
+export const McpGetJobDetailsInputShape = {
+  jobId: z
+    .string()
+    .min(1)
+    .describe("Id of a saved job, from list_jobs, find_job or add_job."),
+};
+
+export const McpGetJobDetailsSchema = z.object(McpGetJobDetailsInputShape);
+export type McpGetJobDetailsInput = z.infer<typeof McpGetJobDetailsSchema>;
+
+// No arguments — always reads the caller's default resume.
+export const McpGetResumeInputShape = {};
+
+export const McpGetResumeSchema = z.object(McpGetResumeInputShape);
+
+// The cap lives here only: agent chat's generate_cover_letter has none.
+export const McpSaveCoverLetterInputShape = {
+  jobId: z
+    .string()
+    .min(1)
+    .describe("Id of a saved job, from list_jobs, find_job or add_job."),
+  coverLetterText: z
+    .string()
+    .min(APP_CONSTANTS.MIN_COVER_LETTER_CHARS)
+    .max(APP_CONSTANTS.MCP_COVER_LETTER_MAX_CHARS)
+    .describe("The complete letter you drafted, as Markdown or plain text, at most 20,000 characters."),
+};
+
+export const McpSaveCoverLetterSchema = z.object(McpSaveCoverLetterInputShape);
+export type McpSaveCoverLetterInput = z.infer<typeof McpSaveCoverLetterSchema>;
+
+// get_job_details' structuredContent. Null and empty fields are left out.
+export type McpJobDetails = {
+  id: string;
+  title: string;
+  company: string;
+  status: string;
+  applied: boolean;
+  createdAt: string;
+  tags: string[];
+  descriptionCompleteness: DescriptionCompleteness;
+  location?: string;
+  workplaceType?: string;
+  jobType?: string;
+  salaryRange?: string;
+  jobUrl?: string;
+  source?: string;
+  appliedDate?: string;
+  createdVia?: string;
+  description?: string;
+  match?: {
+    matchScore: number;
+    recommendation?: string;
+    body?: string;
+    resumeTitle?: string;
+    matchedAt?: string;
+  };
+  coverLetter?: { id: string; title: string; content?: string };
+};
 
 // Every MCP tool handler returns this. structuredContent carries the
 // machine-readable fields (duplicate flags, ids) alongside the prose.

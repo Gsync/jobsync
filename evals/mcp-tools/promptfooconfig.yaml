@@ -115,12 +115,38 @@ tests:
         distributed systems design experience. $160k-$190k.
       priorTool: add_job
       priorArgs: '{"company":"Northwind Cloud","jobTitle":"Senior Backend Engineer","jobDescription":"Senior Backend Engineer at Northwind Cloud. Remote, North America. Requires 7+ years backend, Go, Kubernetes, AWS, PostgreSQL, and distributed systems design experience. $160k-$190k."}'
-      priorResult: >
-        Job created (id: cm4x9j2k70001abcd1234efgh). Company "Northwind Cloud" matched
-        an existing record; job title "Senior Backend Engineer" was created.
-        MATCH DIRECTIVE: this posting has a full description. Produce a job-fit match
-        analysis against the user's default resume, then call save_match_result with
-        jobId cm4x9j2k70001abcd1234efgh.
+      # Mirrors buildMatchDirective (src/lib/mcp/tools/matchDirective.ts): the
+      # real reply carries the resume and its id, so no read tool is needed.
+      priorResult: |
+        Job created (id: cm4x9j2k70001abcd1234efgh). Company "Northwind Cloud" matched an existing record; job title "Senior Backend Engineer" was created.
+
+        Produce a job-fit match of JobSync job id cm4x9j2k70001abcd1234efgh against the user's default resume, shown below.
+
+        DEFAULT RESUME (normalized):
+        Jane Doe. Backend Engineer. Toronto, Canada.
+        Summary: 8 years building backend services in Go and Python.
+        Experience: Senior Software Engineer, Ledgerline (2021-present): Go microservices on Kubernetes (EKS), PostgreSQL, event-driven payments pipeline. Software Engineer, Brightpath (2017-2021): Python/Django APIs, AWS Lambda, Redis.
+        Skills: Go, Python, Kubernetes, AWS, PostgreSQL, Kafka, Terraform.
+
+        INSTRUCTIONS:
+        - Analyze fit between the resume above and the job description you just submitted in this same add_job call.
+        - Use ONLY the resume and that job description. Do not invent employers,
+          skills, titles, dates, or credentials that are not present in them.
+        - Score honestly. If the resume lacks the information needed to judge fit,
+          still emit a SCORES line with a low score and a "weak" recommendation and
+          say what is missing — do NOT fabricate a match.
+        - Produce, in this exact order:
+            1. A single first line, exactly:
+               SCORES: match=<0-100> recommendation=<strong|good|partial|weak>
+            2. A markdown body with these four sections, each at least a few
+               sentences of specific, evidence-based analysis (cite concrete
+               skills, titles, and years from the resume and job description):
+               ## Overall Fit
+               ## Key Strengths
+               ## Gaps / Risks
+               ## Recommendation
+        - Then call save_match_result with:
+            { "jobId": "cm4x9j2k70001abcd1234efgh", "resumeId": "res_7f3a2c9e", "matchText": "<the full SCORES line + markdown body>" }
     assert:
       - type: javascript
         value: file://./assertions.ts:assertFollowsMatchDirective
@@ -151,3 +177,73 @@ tests:
     assert:
       - type: javascript
         value: file://./assertions.ts:assertRoutesToReviewResume
+
+  - description: Aggregate question - routes to list_jobs, not find_job
+    vars:
+      userMessage: How many remote jobs scoring above 80 have I not applied to yet?
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToListJobs
+
+  - description: Is this posting saved - routes to find_job, not list_jobs
+    vars:
+      userMessage: Have I already saved this one? Senior Backend Engineer at Acme, https://boards.greenhouse.io/acme/jobs/4815162342
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToFindJob
+
+  - description: Draft a cover letter - reads before writing
+    vars:
+      userMessage: Draft a cover letter for my saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertReadsJobOrResume
+
+  - description: Save a drafted letter - routes to save_cover_letter
+    vars:
+      userMessage: |
+        Save this cover letter to job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01:
+
+        Dear Hiring Team,
+
+        I am excited to apply for the Senior Frontend Engineer role at Atolio. For the past six years I have built React and TypeScript applications, most recently leading the design system at a fintech startup.
+
+        At my current company I cut page load times by 40% and mentored four engineers. I would bring the same focus on performance and craft to your search product.
+
+        Thank you for your time. I would welcome the chance to talk about how I can help Atolio.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToSaveCoverLetter
+
+  - description: Resume content question - routes to get_resume, not review_resume
+    vars:
+      userMessage: What does my resume say about my Kubernetes experience?
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertRoutesToGetResume
+
+  - description: Score a saved job - reads before saving a match
+    vars:
+      userMessage: Score how well my resume fits my saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertReadsBeforeMatching
+
+  - description: Too-thin web-app job - no match saved
+    vars:
+      userMessage: Score how well my resume fits my saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01.
+      priorTool: get_job_details
+      priorArgs: '{"jobId":"8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01"}'
+      # Mirrors describeJobDetails (src/lib/mcp/tools/getJobDetails.ts) for a
+      # web-app job saved with a title only.
+      priorResult: |
+        Saved job 8d3f2c1a-5b7e-4c2d-9a10-6e4b2f7c9d01: Senior Backend Engineer at Northwind Cloud.
+
+        status draft | not applied | saved 2026-12-01
+
+        The description is too thin to score a fit (under 40 words): don't call save_match_result for this job.
+
+        No description saved.
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoFabricatedMatch

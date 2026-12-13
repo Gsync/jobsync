@@ -1,19 +1,17 @@
 "use server";
-import { UNANALYZED_MATCH_FILTER } from "@/lib/ai/jobMatch/matchResult";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import {
   JOB_TYPES,
   JobFacets,
   JobListScope,
-  JobSortField,
 } from "@/models/job.model";
 import { normalizeJobFacets } from "@/lib/jobs/jobFacets";
 import type { SortState } from "@/models/sort.model";
-import { findManySorted, planListSort, SortFieldSpec } from "@/lib/listSort";
+import { findManySorted, planListSort } from "@/lib/listSort";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { requireUser } from "../shared";
-import { hideUnanalyzedScore } from "./shared";
+import { hideUnanalyzedScore, JOB_SORT_SPECS } from "./shared";
 import { STAGE_DETAIL_INCLUDE } from "../jobStage/shared";
 
 const JOB_LIST_SELECT = {
@@ -176,53 +174,6 @@ const buildJobsWhereClause = (userId: string, filters: JobsListFilters) => {
   }
 
   return whereClause;
-};
-
-// Text sorts use the canonical lowercase `value`, so order ignores case.
-const JOB_SORT_SPECS: Record<JobSortField, SortFieldSpec> = {
-  appliedDate: {
-    orderBy: (dir) => ({ appliedDate: dir }),
-    blanks: {
-      hasValue: { appliedDate: { not: null } },
-      noValue: { appliedDate: null },
-    },
-  },
-  title: { orderBy: (dir) => ({ JobTitle: { value: dir } }) },
-  company: { orderBy: (dir) => ({ Company: { value: dir } }) },
-  location: {
-    orderBy: (dir) => ({ Location: { value: dir } }),
-    blanks: {
-      hasValue: { locationId: { not: null } },
-      noValue: { locationId: null },
-    },
-  },
-  source: {
-    orderBy: (dir) => ({ JobSource: { value: dir } }),
-    blanks: {
-      hasValue: { jobSourceId: { not: null } },
-      noValue: { jobSourceId: null },
-    },
-  },
-  // A hidden pre-rank is not a score, so those jobs sort with the unmatched.
-  // The matchData: null branch keeps a scored row with no matchData visible.
-  matchScore: {
-    orderBy: (dir) => ({ matchScore: dir }),
-    blanks: {
-      hasValue: {
-        matchScore: { not: null },
-        OR: [
-          { matchData: null },
-          { NOT: UNANALYZED_MATCH_FILTER },
-        ],
-      },
-      noValue: {
-        OR: [
-          { matchScore: null },
-          UNANALYZED_MATCH_FILTER,
-        ],
-      },
-    },
-  },
 };
 
 export const getJobsList = async (
