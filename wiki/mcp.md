@@ -13,9 +13,9 @@ stale_after: 2027-09-02
 
 ## What can an AI agent do with JobSync over MCP?
 
-It can add and correct jobs, add Question Bank entries, and save a job-match or resume review that it produced itself. JobSync runs a built-in MCP (Model Context Protocol) server, so a chat client such as Claude Desktop can write to your tracker without you switching to the app — paste a posting into your agent and ask it to add the job, and the company, title, location, source and tags resolve against your existing lists.
+It can add and correct jobs, read your saved jobs and default resume, add Question Bank entries, and save a cover letter, job match or resume review that it produced itself. JobSync runs a built-in MCP (Model Context Protocol) server, so a chat client such as Claude Desktop can write to your tracker without you switching to the app — paste a posting into your agent and ask it to add the job, and the company, title, location, source and tags resolve against your existing lists.
 
-Two things stay in your control. Every connection needs a personal access token you generate yourself, and each token is named — jobs it creates carry that name as their source, and an agent can only edit jobs that were created through MCP in the first place. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details, and a replaced letter stays in **Profile → Documents**.
+Two things stay in your control. Every connection needs a personal access token you generate yourself, and each token is named — jobs it creates carry that name as their source, and an agent can only edit jobs that were created through MCP in the first place. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details. A replaced letter stays in **Profile → Documents**, while a new match replaces the old one (**Analyze** makes a fresh one in the app).
 
 JobSync runs no AI model on the MCP path. When the agent produces a match score or a resume review, it is the agent's own model doing the thinking; JobSync only hands over the material and stores the result.
 
@@ -120,4 +120,4 @@ Click the trash icon next to a token on **Settings → Access Tokens** and confi
 
 Revoking does not delete anything the token created. Jobs it added stay in your tracker with that token's name recorded as their source, which is how you tell an agent-added job from one you entered yourself. Editing such a job in the app is normal in every way.
 
-Because MCP edits are scoped to jobs created through MCP, a revoked or replaced token never leaves an agent able to touch the rest of your data. Add a job by hand and no agent can rewrite its details, whatever token it holds. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details, and the previous letter stays in **Profile → Documents**.
+Because MCP edits are scoped to jobs created through MCP, a revoked or replaced token never leaves an agent able to touch the rest of your data. Add a job by hand and no agent can rewrite its details, whatever token it holds. The one exception: an agent can attach a cover letter or a match analysis to any of your jobs; it never changes the job's own details. The previous letter stays in **Profile → Documents**, while a new match replaces the old one (**Analyze** makes a fresh one in the app).

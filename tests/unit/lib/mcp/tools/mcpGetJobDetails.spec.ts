@@ -169,6 +169,20 @@ describe("handleGetJobDetails", () => {
     });
   });
 
+  it("keeps a linked letter's paragraph and line breaks", async () => {
+    found({
+      CoverLetter: {
+        id: "cl-1",
+        title: "Eng - Acme",
+        content: "<p>Dear <strong>team</strong>,</p>\n<p>I led R&amp;D.<br>\nThanks</p>\n",
+      },
+    });
+    expect((await details()).coverLetter.content).toBe(
+      "Dear team,\n\nI led R&D.\nThanks",
+    );
+    expect(await prose()).toContain("Dear team,\n\nI led R&D.\nThanks");
+  });
+
   it("keeps an empty linked letter's id and title", async () => {
     found({ CoverLetter: { id: "cl-1", title: "Eng - Acme", content: "<p></p>" } });
     expect((await details()).coverLetter).toEqual({ id: "cl-1", title: "Eng - Acme" });

@@ -1,3 +1,4 @@
+import { APP_CONSTANTS } from "@/lib/constants";
 import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
 import {
   CoverLetterSaveError,
@@ -12,6 +13,14 @@ import type {
 const text = (value: string): McpToolResult => ({
   content: [{ type: "text", text: value }],
 });
+
+function describeSaveError(err: CoverLetterSaveError, jobId: string): string {
+  if (err.code === "job_not_found") return `No saved job with id ${jobId}.`;
+  if (err.code === "too_short") {
+    return `Cover letter is too short to save: send at least ${APP_CONSTANTS.MIN_COVER_LETTER_CHARS} characters of text.`;
+  }
+  return err.message;
+}
 
 function savedProse(saved: SavedCoverLetter, jobId: string): string {
   const base = `Saved "${saved.title}" to Documents and linked it to job ${jobId}.`;
@@ -50,11 +59,7 @@ export async function handleSaveCoverLetter(
     };
   } catch (err: any) {
     if (err instanceof CoverLetterSaveError) {
-      return text(
-        err.code === "job_not_found"
-          ? `No saved job with id ${jobId}.`
-          : err.message,
-      );
+      return text(describeSaveError(err, jobId));
     }
     return text(`Error: ${err?.message ?? "Unknown error"}`);
   }

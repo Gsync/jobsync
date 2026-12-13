@@ -41,7 +41,23 @@ export const removeHtmlTags = (description: string | undefined): string => {
   );
 };
 
-export const normalizeWhitespace = (text: string): string => {
+// Unlike removeHtmlTags, keeps paragraph and line breaks: a letter read
+// here may be edited and saved back.
+export const htmlToParagraphText = (html: string): string =>
+  decodeHtmlEntities(
+    html
+      .replace(/<br\s*\/?>\s*/gi, "\n")
+      .replace(/<li[^>]*>/gi, "- ")
+      .replace(/<\/li>\s*/gi, "\n")
+      .replace(/<\/(p|div|h[1-6]|ul|ol|blockquote)>\s*/gi, "\n\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/[ \t]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  );
+
+export const normalizeWhitespace =(text: string): string => {
   return text
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")

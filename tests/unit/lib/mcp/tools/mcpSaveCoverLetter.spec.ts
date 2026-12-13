@@ -77,6 +77,17 @@ describe("handleSaveCoverLetter", () => {
     );
   });
 
+  it("scopes the profile and existing letter lookups to the user", async () => {
+    await save();
+
+    expect(prisma.profile.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-1" } }),
+    );
+    expect(prisma.coverLetter.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { profile: { userId: "user-1" } } }),
+    );
+  });
+
   it("answers a missing and a foreign id the same way", async () => {
     (prisma.job.findUnique as any).mockResolvedValue(null);
 
@@ -111,7 +122,9 @@ describe("handleSaveCoverLetter", () => {
 
     const result = await save(padded);
 
-    expect(prose(result)).toContain("too short");
+    expect(prose(result)).toBe(
+      "Cover letter is too short to save: send at least 10 characters of text.",
+    );
     expect(tx.coverLetter.create).not.toHaveBeenCalled();
     expect(prisma.coverLetter.create).not.toHaveBeenCalled();
   });

@@ -133,7 +133,8 @@ function describe(
       `- ${j.id} | ${j.company} | ${j.title} | ${j.location ?? "-"} | ` +
       `${j.workplaceType ?? "-"} | ${j.status} | ` +
       `${j.matchScore != null ? `${j.matchScore}%` : "-"} | ${describeApplied(j)} | ` +
-      `${j.hasCoverLetter ? "yes" : "no"} | ${j.createdAt.slice(0, 10)}`,
+      `${j.hasCoverLetter ? "yes" : "no"} | ${j.tags.length > 0 ? j.tags.join(", ") : "-"} | ` +
+      `${j.createdAt.slice(0, 10)}`,
   );
   const more =
     nextOffset != null
@@ -141,7 +142,7 @@ function describe(
       : "";
   return (
     `${matched}, showing ${offset + 1}–${offset + jobs.length} ` +
-    `(id | company | title | location | workplace | status | match | applied | letter | saved):\n` +
+    `(id | company | title | location | workplace | status | match | applied | letter | tags | saved):\n` +
     `${lines.join("\n")}${more}`
   );
 }

@@ -225,6 +225,23 @@ describe("handleListJobs", () => {
     expect(lines.find((l) => l.startsWith("- unapplied"))).toContain("| no |");
   });
 
+  it("shows each row's tags in the text", async () => {
+    (prisma.job.count as any).mockResolvedValue(2);
+    (prisma.job.findMany as any).mockResolvedValue([
+      row("tagged", { tags: [{ label: "React" }, { label: "TypeScript" }] }),
+      row("untagged"),
+    ]);
+
+    const text = (await list({})).content[0].text;
+
+    expect(text).toContain("| letter | tags | saved)");
+    const lines = text.split("\n");
+    expect(lines.find((l) => l.startsWith("- tagged"))).toContain(
+      "| no | React, TypeScript | 2026-09-18",
+    );
+    expect(lines.find((l) => l.startsWith("- untagged"))).toContain("| no | - | 2026-09-18");
+  });
+
   it("hides a pre-rank score in rows", async () => {
     (prisma.job.count as any).mockResolvedValue(1);
     (prisma.job.findMany as any).mockResolvedValue([
