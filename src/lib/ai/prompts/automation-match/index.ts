@@ -2,5 +2,8 @@
  * Automation Job Match Prompts - Barrel File
  */
 
-export { AUTOMATION_JOB_MATCH_SYSTEM_PROMPT } from "./system";
-export { buildAutomationJobMatchPrompt } from "./user";
+export {
+  API_JOB_MATCH_SYSTEM_PROMPT,
+  AUTOMATION_JOB_MATCH_SYSTEM_PROMPT,
+} from "./system";
+export { buildApiJobMatchPrompt, buildAutomationJobMatchPrompt } from "./user";

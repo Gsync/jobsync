@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseJobMatch } from "@/lib/ai/jobMatch/parse";
+import { isNotAJobPosting, parseJobMatch } from "@/lib/ai/jobMatch/parse";
 
 describe("parseJobMatch", () => {
   it("parses a well-formed scores line and strips it from the body", () => {
@@ -42,5 +42,27 @@ describe("parseJobMatch", () => {
     );
     expect(scores).toEqual({ matchScore: 50, recommendation: "partial match" });
     expect(body).toBe("Body");
+  });
+});
+
+describe("isNotAJobPosting", () => {
+  it("treats a SCORES: none reply as not a posting", () => {
+    expect(isNotAJobPosting("SCORES: none")).toBe(true);
+  });
+
+  it("treats a SCORES: none reply after a think block as not a posting", () => {
+    expect(isNotAJobPosting("<think>It is a login page.</think>\nSCORES: none")).toBe(true);
+  });
+
+  it("treats a leading SCORES: none line as not a posting", () => {
+    expect(isNotAJobPosting("scores: none\n\nThis is a sign-in page.")).toBe(true);
+  });
+
+  it("is false for a scored reply", () => {
+    expect(isNotAJobPosting("SCORES: none\nSCORES: match=70 recommendation=good")).toBe(false);
+  });
+
+  it("is false for a reply with no scores line", () => {
+    expect(isNotAJobPosting("This posting looks great.\nSCORES: none")).toBe(false);
   });
 });

@@ -43,3 +43,12 @@ export function parseJobMatch(raw: string): JobMatchResult {
 
   return { scores, body };
 }
+
+// The score-only prompt answers "SCORES: none" for a page that is not a
+// posting; a small model may add prose after it, so only the first line counts.
+export function isNotAJobPosting(raw: string): boolean {
+  const text = stripThinking(raw);
+  if (SCORES_RE.test(text)) return false;
+  const firstLine = text.split("\n").find((line) => line.trim() !== "") ?? "";
+  return /^SCORES:\s*none\b/i.test(firstLine.trim());
+}
