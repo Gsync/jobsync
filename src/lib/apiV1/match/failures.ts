@@ -39,6 +39,13 @@ function credentialMissing(provider: string | undefined, name: string): string {
   return `${missing} is set for ${name}. Add one in JobSync under Settings → API Keys, or switch provider under Settings → AI Provider.`;
 }
 
+// Its key lives on the JobSync server, not in Settings (provider-registry.server)
+function authRejected(provider: string | undefined, name: string): string {
+  return provider === "openai-compatible"
+    ? `${name} rejected the request. Its API key is OPENAI_COMPATIBLE_API_KEY on the JobSync server, sent only when the URL saved under Settings → API Keys matches OPENAI_COMPATIBLE_BASE_URL.`
+    : `${name} rejected JobSync's credentials. Re-save them in JobSync under Settings → API Keys.`;
+}
+
 function noScore(name: string, finishReason: FinishReason | undefined): string {
   return finishReason === "length"
     ? `${name} ran out of room before writing a score. Try again, or ${PICK_MODEL}`
@@ -69,7 +76,7 @@ export function matchFailureMessage(
     case "aiRateLimited":
       return `${p} is rate-limiting requests right now. Wait a moment and try again, or ${PICK_MODEL}`;
     case "aiAuthRejected":
-      return `${p} rejected JobSync's credentials. Re-save them in JobSync under Settings → API Keys.`;
+      return authRejected(ctx.provider, p);
     case "aiModelUnavailable":
       return `${p} doesn't have the model ${m}. Pull it, or ${PICK_MODEL}`;
     case "aiContextExceeded":

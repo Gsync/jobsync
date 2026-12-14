@@ -6,6 +6,7 @@ import { API_JOB_MATCH_SYSTEM_PROMPT, buildApiJobMatchPrompt } from "@/lib/ai/pr
 import { PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
 import { resumePath } from "@/lib/apiV1/responses";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { renderJobMarkdown } from "@/lib/jobs/jobMarkdown";
 import { buildMatchPrompt, runJobMatchCore } from "@/lib/scraper/automation-run/match";
 import { log, SURFACES, type Span } from "@/lib/telemetry";
 import type {
@@ -63,12 +64,6 @@ function exceedsOllamaBudget(system: string, prompt: string): boolean {
   return tokens > NUM_CTX - APP_CONSTANTS.AI_API_MATCH_OUTPUT_RESERVE_TOKENS;
 }
 
-function ollamaTruncated(result: Generated): boolean {
-  const inputTokens = result.usage.inputTokens ?? result.ollama?.promptEvalTokens;
-  if (inputTokens === undefined) return false;
-  return inputTokens >= NUM_CTX - APP_CONSTANTS.AI_API_MATCH_TRUNCATION_MARGIN_TOKENS;
-}
-
 function errorOutcome(
   error: unknown,
   signals: { request: AbortSignal; timeout: AbortSignal },
@@ -84,7 +79,6 @@ function errorOutcome(
 
 function replyOutcome(result: Generated, setup: MatchSetup, ctx: MatchFailureContext): MatchOutcome {
   const { provider } = setup.ai;
-  if (provider === "ollama" && ollamaTruncated(result)) return failed("aiContextExceeded", ctx);
   if (isNotAJobPosting(result.text)) return failed("notAJobPosting", ctx);
 
   const { scores } = parseJobMatch(result.text);
@@ -148,7 +142,8 @@ export async function scoreJobMatch(input: ScoreInput): Promise<MatchOutcome> {
       company: job.company,
       location: job.location,
       workplaceType: job.workplaceType,
-      description,
+      // Rendered as add-job stores it, so a literal < or > survives the cleaner
+      description: renderJobMarkdown(description),
     },
     buildApiJobMatchPrompt,
   );
@@ -160,6 +155,9 @@ export async function scoreJobMatch(input: ScoreInput): Promise<MatchOutcome> {
   if (setup.ai.provider === "ollama" && exceedsOllamaBudget(API_JOB_MATCH_SYSTEM_PROMPT, built.prompt)) {
     return failed("aiContextExceeded", ctx);
   }
+
+  // A request already gone must not reach the tracker (AI Usage records model calls)
+  if (input.requestSignal.aborted) return { kind: "clientClosed" };
 
   if (busyUsers.has(userId)) {
     return failed("aiBusy", ctx, APP_CONSTANTS.AI_API_MATCH_BUSY_RETRY_AFTER_S);

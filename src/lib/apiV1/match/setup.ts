@@ -31,7 +31,8 @@ export async function checkMatchSetup(
   const ctx = { provider: config.provider, modelName: config.modelName };
   let model: LanguageModel;
   try {
-    model = await getModel(config.provider, config.modelName, userId);
+    // Ollama then refuses an oversized prompt (400) instead of cutting it
+    model = await getModel(config.provider, config.modelName, userId, { ollamaNoTruncate: true });
   } catch (error) {
     if (error instanceof MissingCredentialError) {
       return { ok: false, reason: "aiCredentialMissing", ctx };

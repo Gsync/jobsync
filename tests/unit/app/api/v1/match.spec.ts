@@ -182,6 +182,12 @@ describe("POST /api/v1/match", () => {
       }
     });
 
+    it("keeps text between a literal < and > in a Markdown description", async () => {
+      const requirements = "Travel <10%. Required: TypeScript, React and SQL. Salary >$100k.";
+      await post({ ...job, jobDescription: job.jobDescription + requirements });
+      expect(promptSent()).toContain(requirements);
+    });
+
     it("sends the workplace type and location to the model", async () => {
       await post({ ...job, location: "Toronto, ON", workplaceType: "hybrid" });
       expect(promptSent()).toContain("Location: Toronto, ON");
@@ -362,6 +368,18 @@ describe("POST /api/v1/match", () => {
       expect(await failure(res)).toMatchObject({ status: 504, reason: "aiTimeout" });
     });
 
+    it("records no model call when the client leaves before generation", async () => {
+      const client = new AbortController();
+      vi.mocked(getDefaultResumeForUser).mockImplementation(async () => {
+        client.abort();
+        return resume as never;
+      });
+      const res = await post(job, { signal: client.signal });
+      expect(res.status).toBe(499);
+      expect(generateText).not.toHaveBeenCalled();
+      expect(startAiCall).not.toHaveBeenCalled();
+    });
+
     it("stops generation when the client disconnects", async () => {
       const client = new AbortController();
       const started = holdUntilAborted();
@@ -443,33 +461,22 @@ describe("POST /api/v1/match", () => {
       expect(generateText).toHaveBeenCalledTimes(1);
     });
 
-    it("refuses an Ollama reply whose input tokens reach num_ctx", async () => {
-      reply({ usage: { inputTokens: 16_128 } });
-      expect(await failure(await post(job))).toMatchObject({ reason: "aiContextExceeded" });
+    it("asks Ollama to refuse an oversized prompt instead of cutting it", async () => {
+      await post(job);
+      expect(getModel).toHaveBeenCalledWith("ollama", "qwen3.5:9b", "user-1", { ollamaNoTruncate: true });
     });
 
-    it("scores an Ollama reply just under the margin", async () => {
-      reply({ usage: { inputTokens: 16_127 } });
-      expect((await post(job)).status).toBe(200);
-    });
-
-    it("falls back to Ollama's prompt_eval_count when usage has none", async () => {
-      reply({
-        usage: {},
-        response: { body: { done: true, prompt_eval_count: 16_200, load_duration: 0, prompt_eval_duration: 0, eval_duration: 0 } },
-      });
-      expect(await failure(await post(job))).toMatchObject({ reason: "aiContextExceeded" });
-    });
-
-    it("scores an Ollama reply that reports no token counts", async () => {
-      reply({ usage: {}, response: { body: {} } });
-      expect((await post(job)).status).toBe(200);
-    });
-
-    it("does not apply the token backstop to other providers", async () => {
-      configure("openai", "gpt-4o-mini");
-      reply({ usage: { inputTokens: 20_000 } });
-      expect((await post(job)).status).toBe(200);
+    it("answers aiContextExceeded when Ollama refuses the prompt", async () => {
+      vi.mocked(generateText).mockRejectedValue(
+        new APICallError({
+          message: "Bad Request",
+          url: "http://127.0.0.1:11434/api/chat",
+          requestBodyValues: {},
+          statusCode: 400,
+          responseBody: '{"error":"request (22025 tokens) exceeds the available context size (16384 tokens), try increasing it"}',
+        }),
+      );
+      expect(await failure(await post(job))).toMatchObject({ status: 502, reason: "aiContextExceeded" });
     });
   });
 });

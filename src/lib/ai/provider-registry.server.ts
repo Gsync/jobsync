@@ -29,9 +29,20 @@ export function fetchOpenaiCompatibleModels(baseUrl: string) {
   });
 }
 
+export type ModelOptions = { ollamaNoTruncate?: boolean };
+
+// The chat model drops providerOptions.truncate; without it Ollama cuts silently
+const ollamaNoTruncateFetch: typeof fetch = (url, init) =>
+  fetch(
+    url,
+    typeof init?.body === "string"
+      ? { ...init, body: JSON.stringify({ ...JSON.parse(init.body), truncate: false }) }
+      : init,
+  );
+
 export const PROVIDER_FACTORIES: Record<
   string,
-  (credential: string, modelName: string) => any
+  (credential: string, modelName: string, options?: ModelOptions) => any
 > = {
   "openai-compatible": (url, model) => {
     const baseURL = openaiCompatibleV1Url(url);
@@ -48,8 +59,11 @@ export const PROVIDER_FACTORIES: Record<
   openrouter: (apiKey, model) =>
     createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1" }).chat(model),
   deepseek: (apiKey, model) => createDeepSeek({ apiKey })(model),
-  ollama: (baseURL, model) =>
-    createOllama({ baseURL: baseURL + "/api" })(model),
+  ollama: (baseURL, model, options) =>
+    createOllama({
+      baseURL: baseURL + "/api",
+      ...(options?.ollamaNoTruncate && { fetch: ollamaNoTruncateFetch }),
+    })(model),
   gemini: (apiKey, model) => createGoogleGenerativeAI({ apiKey })(model),
 };
 

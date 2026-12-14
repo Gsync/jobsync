@@ -43,7 +43,7 @@ describe("checkMatchSetup", () => {
         resume,
       },
     });
-    expect(getModel).toHaveBeenCalledWith("ollama", "qwen3.5:9b", "u1");
+    expect(getModel).toHaveBeenCalledWith("ollama", "qwen3.5:9b", "u1", { ollamaNoTruncate: true });
     expect(getDefaultResumeForUser).toHaveBeenCalledWith("u1");
   });
 

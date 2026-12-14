@@ -34,6 +34,8 @@ describe("classifyAiError", () => {
     ["unreachable", new Error("fetch failed")],
     ["unreachable", new Error("connect ECONNREFUSED 127.0.0.1:11434")],
     ["contextExceeded", new Error("the request exceeds the available context size")],
+    ["contextExceeded", apiCallError(400, "Your input exceeds the context window of this model. Please adjust your input and try again.")],
+    ["contextExceeded", apiCallError(400, "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).")],
     ["rateLimited", apiCallError(429)],
     ["rateLimited", retried(apiCallError(429))],
     ["toolsUnsupported", apiCallError(404, "qwen does not support tools")],
@@ -44,6 +46,18 @@ describe("classifyAiError", () => {
     ["other", "a string"],
   ] as const)("classifies %s", (kind, error) => {
     expect(classifyAiError(error).kind).toBe(kind);
+  });
+
+  // Ollama's {"error": "..."} misses the provider's error schema
+  it("reads a context error from the body when the message is the status text", () => {
+    const ollama400 = new APICallError({
+      message: "Bad Request",
+      url: "http://localhost:11434/api/chat",
+      requestBodyValues: {},
+      statusCode: 400,
+      responseBody: '{"error":"request (22025 tokens) exceeds the available context size (16384 tokens), try increasing it"}',
+    });
+    expect(classifyAiError(ollama400).kind).toBe("contextExceeded");
   });
 
   it("returns the status through a RetryError", () => {

@@ -21,7 +21,7 @@ export type AiErrorClass = {
 
 const UNREACHABLE_RE = /fetch failed|ECONNREFUSED|ENOTFOUND|ECONNRESET/i;
 const CONTEXT_RE =
-  /context length|context size|exceeds the available context|tokens to keep/i;
+  /context length|context size|context window|maximum number of tokens|exceeds the available context|tokens to keep/i;
 // OpenRouter phrases this as a 404 from its tool-compatibility routing step
 const TOOLS_RE =
   /does not support tools|no endpoints found that support tool|tool (use|calling) (is )?not supported|no tools support/i;
@@ -41,15 +41,17 @@ function retryAfterOf(error: APICallError | undefined): number | undefined {
   return /^\d+$/.test(value) ? Number(value) : undefined;
 }
 
-function kindOf(error: unknown, status: number | undefined): AiErrorKind {
+function kindOf(error: unknown, apiError: APICallError | undefined): AiErrorKind {
   const message = error instanceof Error ? error.message : String(error ?? "");
+  const status = apiError?.statusCode;
   const name = error instanceof Error ? error.name : "";
 
   if (error instanceof MissingCredentialError) return "missingCredential";
   if (name === "TimeoutError") return "timeout";
   if (name === "AbortError" || /aborted|abort signal/i.test(message)) return "aborted";
   if (UNREACHABLE_RE.test(message)) return "unreachable";
-  if (CONTEXT_RE.test(message)) return "contextExceeded";
+  // Ollama's {"error": "..."} misses the provider schema: message is "Bad Request"
+  if (CONTEXT_RE.test(`${message}\n${apiError?.responseBody ?? ""}`)) return "contextExceeded";
   if (status === 429) return "rateLimited";
   if (TOOLS_RE.test(message)) return "toolsUnsupported";
   if (status === 401 || status === 403) return "authRejected";
@@ -63,7 +65,7 @@ export function classifyAiError(error: unknown): AiErrorClass {
   const status = apiError?.statusCode;
   const retryAfterSeconds = retryAfterOf(apiError);
   return {
-    kind: kindOf(error, status),
+    kind: kindOf(error, apiError),
     ...(status !== undefined && { status }),
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   };

@@ -1,4 +1,3 @@
-import MarkdownIt from "markdown-it";
 import { addDays } from "date-fns";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { normalizeJobUrl } from "@/lib/scraper/utils";
@@ -10,6 +9,7 @@ import {
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
 import { companyBlockMessage, findCompanyBlock } from "@/lib/jobs/companyBlock";
 import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
+import { renderJobMarkdown } from "@/lib/jobs/jobMarkdown";
 import type { CompanyBlock, DescriptionCompleteness } from "@/models/job.model";
 import { serializeByUser } from "@/lib/jobs/serializeByUser";
 import {
@@ -23,10 +23,6 @@ import {
   resolveTags,
   type ResolvedEntity,
 } from "./resolve";
-
-// html:false escapes any raw HTML in the input; TipTapContentViewer further
-// strips unrecognized tags, so the stored/rendered description is safe.
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true });
 
 export interface CreateJobFromNamesInput {
   company: string;
@@ -151,7 +147,7 @@ export async function createJobFromNames(
       // Markdown-rendered here, unlike UI-created jobs which store raw
       // Tiptap HTML directly — both are valid HTML for TipTapContentViewer,
       // but don't assume Tiptap-specific structure when reading this field.
-      description: md.render(jobDescription),
+      description: renderJobMarkdown(jobDescription),
       jobType: jobTypeValue,
       workplaceType: workplaceTypeValue,
       userId,

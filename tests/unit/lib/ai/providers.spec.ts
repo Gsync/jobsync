@@ -35,6 +35,7 @@ describe("getModel – openrouter", () => {
     expect(PROVIDER_FACTORIES.openrouter).toHaveBeenCalledWith(
       "sk-or-test-key",
       "openai/gpt-4o",
+      undefined,
     );
     expect(result).toBe(mockModelInstance);
   });
@@ -64,6 +65,7 @@ describe("getModel – openrouter", () => {
     expect(PROVIDER_FACTORIES.openrouter).toHaveBeenCalledWith(
       "sk-or-key",
       "anthropic/claude-3-opus",
+      undefined,
     );
   });
 });

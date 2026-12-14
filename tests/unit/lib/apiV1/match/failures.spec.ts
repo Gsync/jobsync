@@ -70,6 +70,15 @@ describe("matchFailureMessage", () => {
     );
   });
 
+  it("points an OpenAI-compatible rejection at the server's key, not a re-save", () => {
+    expect(matchFailureMessage("aiAuthRejected", { provider: "openai-compatible" })).toBe(
+      "OpenAI-compatible rejected the request. Its API key is OPENAI_COMPATIBLE_API_KEY on the JobSync server, sent only when the URL saved under Settings → API Keys matches OPENAI_COMPATIBLE_BASE_URL.",
+    );
+    expect(matchFailureMessage("aiAuthRejected", { provider: "openai" })).toBe(
+      "OpenAI rejected JobSync's credentials. Re-save them in JobSync under Settings → API Keys.",
+    );
+  });
+
   it("says the model ran out of room on a length finish", () => {
     expect(
       matchFailureMessage("aiNoScore", { provider: "ollama", finishReason: "length" }),

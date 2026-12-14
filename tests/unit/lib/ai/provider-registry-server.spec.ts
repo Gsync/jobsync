@@ -11,6 +11,7 @@ vi.mock("@ai-sdk/google", () => ({ createGoogleGenerativeAI: vi.fn() }));
 vi.mock("ollama-ai-provider-v2", () => ({ createOllama: vi.fn() }));
 
 import { createOpenAI } from "@ai-sdk/openai";
+import { createOllama } from "ollama-ai-provider-v2";
 import {
   openaiCompatibleV1Url,
   PROVIDER_FACTORIES,
@@ -225,5 +226,30 @@ describe("OpenAI-compatible server", () => {
     const result = await verify(base);
     expect(result).toMatchObject({ success: false, error: expect.stringMatching(message) });
     expect(result.reason).toBe(reason);
+  });
+});
+
+describe("PROVIDER_FACTORIES – ollama", () => {
+  beforeEach(() => {
+    vi.mocked(createOllama).mockReturnValue(vi.fn() as never);
+  });
+
+  it("leaves fetch alone by default", () => {
+    PROVIDER_FACTORIES.ollama("http://ollama:11434", "llama3.2");
+    expect(vi.mocked(createOllama).mock.calls[0][0]).toEqual({ baseURL: "http://ollama:11434/api" });
+  });
+
+  it("sends truncate: false when asked, so Ollama refuses instead of cutting", async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response("{}"));
+    PROVIDER_FACTORIES.ollama("http://ollama:11434", "llama3.2", { ollamaNoTruncate: true });
+    const { fetch: noTruncate } = vi.mocked(createOllama).mock.calls[0][0]!;
+
+    await noTruncate!("http://ollama:11434/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ model: "llama3.2", messages: [] }),
+    });
+
+    const sent = vi.mocked(global.fetch).mock.calls[0][1]!;
+    expect(JSON.parse(sent.body as string)).toEqual({ model: "llama3.2", messages: [], truncate: false });
   });
 });

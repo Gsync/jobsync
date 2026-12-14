@@ -99,8 +99,6 @@ export const APP_CONSTANTS = {
   AI_API_MATCH_TIMEOUT_MS: 60_000,
   AI_API_MATCH_DESCRIPTION_MAX_CHARS: 20_000, // trimmed from the end, every provider
   AI_API_MATCH_OUTPUT_RESERVE_TOKENS: 2_048, // scores line plus a <think> block
-  // Too small: a silently truncated prompt is scored; too large: refusals
-  AI_API_MATCH_TRUNCATION_MARGIN_TOKENS: 256,
   AI_API_MATCH_BUSY_RETRY_AFTER_S: 10,
 
   // Cover letter generation timeout. Shorter than match/review because the
