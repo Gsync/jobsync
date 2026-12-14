@@ -17,9 +17,9 @@ export const ImportContactInfoSchema = z.object({
 export const ImportExperienceSchema = z.object({
   company: z.string(),
   jobTitle: z.string(),
-  location: z.string().optional(),
   // Required (with a "" fallback) rather than .optional() so the model's
   // JSON-schema grammar can't omit the key outright — only leave it empty.
+  location: z.string().catch(""),
   startDate: z.string().catch(""),
   endDate: z.string().catch(""), // "" / "Present" / "Current" = current job
   description: z.string().catch(""),
@@ -30,7 +30,7 @@ export const ImportEducationSchema = z.object({
   institution: z.string(),
   degree: z.string().optional(),
   fieldOfStudy: z.string().optional(),
-  location: z.string().optional(),
+  location: z.string().catch(""),
   startDate: z.string().catch(""),
   endDate: z.string().catch(""), // "" / "Present" / "Current" = still enrolled
   description: z.string().catch(""),
@@ -75,7 +75,8 @@ const unrecognizedSectionName = z
   .catch("");
 
 export const ResumeImportSchema = z.object({
-  contactInfo: ImportContactInfoSchema.optional(),
+  // Required so Ollama's schema grammar can't skip it; qwen3.5 always did
+  contactInfo: ImportContactInfoSchema.catch({}),
   summary: z.string().catch(""),
   // Skills before experience so it streams (and renders) early — long verbatim
   // experience bullets can exhaust a model's output budget before the end.

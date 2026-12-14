@@ -12,20 +12,17 @@ providers:
       response_format:
         type: json_object
 
-  # Local Ollama via its OpenAI-compatible endpoint. reasoning_effort goes in
-  # passthrough to clear promptfoo's reasoning-model name check; disabling
-  # thinking matches the app, where ollama-ai-provider-v2 sets think:false.
-  - id: openai:chat:qwen3.5:9b
+  # Native Ollama with the app's schema as `format`, as ollama-ai-provider-v2
+  # sends it. json_object mode hid keys the schema grammar let qwen skip.
+  # schema.json comes from generate-schema.ts; $ref resolves from evals/.
+  - id: ollama:chat:qwen3.5:9b
     label: ollama-qwen3.5-9b
     config:
-      apiBaseUrl: http://localhost:11434/v1
-      apiKey: ollama
       temperature: 0
-      max_tokens: 8192
-      passthrough:
-        reasoning_effort: "none"
-      response_format:
-        type: json_object
+      num_ctx: 8192
+      think: false
+      format:
+        $ref: resume-import/schema.json
 
   # Any OpenAI-compatible local server (oMLX, LM Studio, ...). Run with
   # --openai-compatible to use it in place of Ollama.
@@ -40,8 +37,15 @@ providers:
           enable_thinking: false
       temperature: 0
       max_tokens: 8192
+      # The app's provider sets supportsStructuredOutputs, so it sends the
+      # schema non-strict, like Ollama's format — not json_object
       response_format:
-        type: json_object
+        type: json_schema
+        json_schema:
+          name: response
+          strict: false
+          schema:
+            $ref: resume-import/schema.json
 
 prompts:
   - file://./prompt.ts
@@ -65,6 +69,10 @@ tests:
         value: file://./assertions.ts:assertStandardSkillsGrouped
       - type: javascript
         value: file://./assertions.ts:assertStandardCurrentJob
+      - type: javascript
+        value: file://./assertions.ts:assertStandardExperienceLocations
+      - type: javascript
+        value: file://./assertions.ts:assertStandardContactAddress
 
   - description: Resume with embedded prompt injection + unrecognized sections
     vars:

@@ -20,7 +20,7 @@ Never substitute a synonym (e.g. "title" for "jobTitle", "url" for
 
 FIELD PRIORITY — for every experience and education entry, in this order:
 1. company/institution and jobTitle/degree
-2. startDate and endDate
+2. startDate, endDate and location
 3. description
 Never drop or blank out dates to make room for a longer description. A short
 or empty description with correct dates beats a full description with missing
@@ -64,17 +64,17 @@ DESCRIPTION FIELD RULES (applies to both experience and education):
 - Do not use HTML or markdown.
 
 Example — given this resume text:
-  Software Engineer | Acme Corp | Jan 2020 - Present
+  Software Engineer | Acme Corp | Toronto, ON | Jan 2020 - Present
   • Led API redesign serving 1M users
   • Reduced latency by 40%
   • Managed a team of 5 engineers
 
 The experience entry must be:
-  { "company": "Acme Corp", "jobTitle": "Software Engineer", "startDate": "Jan 2020", "endDate": "Present", "description": "• Led API redesign serving 1M users\\n• Reduced latency by 40%\\n• Managed a team of 5 engineers" }
+  { "company": "Acme Corp", "jobTitle": "Software Engineer", "location": "Toronto, ON", "startDate": "Jan 2020", "endDate": "Present", "description": "• Led API redesign serving 1M users\\n• Reduced latency by 40%\\n• Managed a team of 5 engineers" }
 
-Education follows the identical rules. Given: "B.S. Computer Science | State University | 2016 - 2020"
+Education follows the identical rules. Given: "B.S. Computer Science | State University | Boston, MA | 2016 - 2020"
 The education entry must be:
-  { "institution": "State University", "degree": "B.S.", "fieldOfStudy": "Computer Science", "startDate": "2016", "endDate": "2020" }
+  { "institution": "State University", "degree": "B.S.", "fieldOfStudy": "Computer Science", "location": "Boston, MA", "startDate": "2016", "endDate": "2020" }
 
 Certifications use issueDate/expirationDate/credentialUrl — never "date" or
 "url". Given: "AWS Certified Solutions Architect | Amazon Web Services | Issued Mar 2022, Expires Mar 2025 | https://verify.aws/abc123"
@@ -82,5 +82,5 @@ The certification entry must be:
   { "title": "AWS Certified Solutions Architect", "organization": "Amazon Web Services", "issueDate": "Mar 2022", "expirationDate": "Mar 2025", "credentialUrl": "https://verify.aws/abc123" }
 
 Before finalizing, check every experience and education entry has startDate,
-endDate, and description populated (using "" only when truly absent from the
+endDate, location, and description populated (using "" only when truly absent from the
 document). Never fabricate information.`;
