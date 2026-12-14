@@ -27,6 +27,20 @@ import { toastActionResult } from "@/lib/toast";
 import { ContactInfo } from "@/models/profile.model";
 import { addContactInfo, updateContactInfo } from "@/actions/profile.actions";
 
+const emptyValues = (resumeId: string | undefined) => ({
+  resumeId,
+  firstName: "",
+  lastName: "",
+  headline: "",
+  email: "",
+  phone: "",
+  address: "",
+  url1: "",
+  url1Label: "",
+  url2: "",
+  url2Label: "",
+});
+
 interface AddContactInfoProps {
   dialogOpen: boolean;
   setDialogOpen: (e: boolean) => void;
@@ -52,19 +66,7 @@ function AddContactInfo({
 
   const form = useForm<z.infer<typeof AddContactInfoFormSchema>>({
     resolver: zodResolver(AddContactInfoFormSchema),
-    defaultValues: {
-      resumeId,
-      firstName: "",
-      lastName: "",
-      headline: "",
-      email: "",
-      phone: "",
-      address: "",
-      url1: "",
-      url1Label: "",
-      url2: "",
-      url2Label: "",
-    },
+    defaultValues: emptyValues(resumeId),
   });
 
   const { reset, formState } = form;
@@ -94,12 +96,11 @@ function AddContactInfo({
           url2: contactInfoToEdit.url2 ?? "",
           url2Label: contactInfoToEdit.url2Label ?? "",
         },
-        { keepDefaultValues: true }
       );
     } else {
-      reset();
+      reset(emptyValues(resumeId));
     }
-  }, [contactInfoToEdit, reset]);
+  }, [contactInfoToEdit, resumeId, reset]);
 
   const onSubmit = (data: z.infer<typeof AddContactInfoFormSchema>) => {
     startTransition(async () => {

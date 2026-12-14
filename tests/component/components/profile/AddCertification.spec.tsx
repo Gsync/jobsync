@@ -113,6 +113,73 @@ describe("AddCertification date pickers", () => {
     expect(otherAction).not.toHaveBeenCalled();
   }, 10000);
 
+  const editSection: ResumeSection = {
+    id: "section-1",
+    resumeId: "resume-1",
+    sectionTitle: "Certifications",
+    sectionType: "certification" as any,
+    licenseOrCertifications: [{
+      id: "cert-1",
+      title: "AWS SAA",
+      organization: "Amazon",
+      issueDate: new Date(2020, 0, 1),
+      expirationDate: new Date(2024, 0, 1),
+      credentialUrl: "https://example.com/credential",
+    }],
+  };
+
+  it("keeps Save disabled when Edit opens until a field changes", async () => {
+    const user = userEvent.setup();
+    renderDialog({ certificationToEdit: editSection });
+    const name = screen.getByLabelText("Certification / License Name");
+    await waitFor(() => expect(name).toHaveValue("AWS SAA"));
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.type(name, "!");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+    });
+  });
+
+  it("opens Add with the default values after an edit of the same mounted dialog", async () => {
+    const props = { resumeId: "resume-1", sectionId: "section-1", setDialogOpen: vi.fn() };
+    const { rerender } = render(
+      <AddCertification {...props} dialogOpen={true} certificationToEdit={editSection} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText("Certification / License Name")).toHaveValue("AWS SAA");
+    });
+
+    rerender(<AddCertification {...props} dialogOpen={false} />);
+    rerender(<AddCertification {...props} dialogOpen={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Certification / License")).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Certification / License Name")).toHaveValue("");
+    expect(screen.getByLabelText("Issuing Organization")).toHaveValue("");
+    expect(screen.getByRole("switch")).not.toBeChecked();
+  });
+
+  it("drops the saved expiration date when No Expiration is switched on in Edit", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateCertification).mockReset();
+    vi.mocked(updateCertification).mockResolvedValue({ success: true });
+    renderDialog({ certificationToEdit: editSection });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Certification / License Name")).toHaveValue("AWS SAA");
+    });
+
+    await user.click(screen.getByRole("switch"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(updateCertification).toHaveBeenCalledTimes(1));
+    const saved = vi.mocked(updateCertification).mock.calls[0][0];
+    expect(saved.noExpiration).toBe(true);
+    expect(saved.expirationDate).toBeUndefined();
+  });
+
   it("lets the expiration date reach future years", async () => {
     renderDialog();
     const years = await openYearOptions("Expiration Date");

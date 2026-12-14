@@ -63,6 +63,18 @@ describe("CreateResume Component", () => {
     expect(titleInput).toHaveValue("Test Resume");
   });
 
+  it("enables Save in Edit only while the title differs from the saved one", async () => {
+    renderComponent({ id: "resume-id", title: "Test Resume" } as Resume);
+    const titleInput = screen.getByTestId("resume-title-input");
+    const saveButton = () => screen.getByRole("button", { name: /save/i });
+
+    fireEvent.change(titleInput, { target: { value: "Test Resume v2" } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+
+    fireEvent.change(titleInput, { target: { value: "Test Resume" } });
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+  });
+
   it("should display the correct title when creating a new resume", () => {
     renderComponent();
 
@@ -70,6 +82,28 @@ describe("CreateResume Component", () => {
 
     const titleInput = screen.getByTestId("resume-title-input");
     expect(titleInput).toHaveValue("");
+  });
+
+  it("opens Create blank after an edit of the same mounted dialog", async () => {
+    const props = {
+      setResumeDialogOpen: mockSetResumeDialogOpen,
+      reloadResumes: mockReloadResumes,
+      setNewResumeId: mockSetNewResumeId,
+    };
+    const { rerender } = render(
+      <CreateResume
+        {...props}
+        resumeDialogOpen={true}
+        resumeToEdit={{ id: "resume-id", title: "Test Resume" } as Resume}
+      />
+    );
+    expect(screen.getByTestId("resume-title-input")).toHaveValue("Test Resume");
+
+    rerender(<CreateResume {...props} resumeDialogOpen={false} resumeToEdit={null} />);
+    rerender(<CreateResume {...props} resumeDialogOpen={true} resumeToEdit={null} />);
+
+    await waitFor(() => expect(screen.getByText(/create resume/i)).toBeInTheDocument());
+    expect(screen.getByTestId("resume-title-input")).toHaveValue("");
   });
 
   it("updates the derived title when the uploaded file is replaced", async () => {

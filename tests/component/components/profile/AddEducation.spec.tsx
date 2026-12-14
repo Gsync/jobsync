@@ -154,6 +154,64 @@ describe("AddEducation Component", () => {
     expect(otherAction).not.toHaveBeenCalled();
   });
 
+  const editSection: ResumeSection = {
+    id: mockSectionId,
+    resumeId: mockResumeId,
+    sectionTitle: "Education",
+    sectionType: "education" as any,
+    educations: [{
+      id: "edu-1",
+      institution: "MIT",
+      degree: "BSc",
+      fieldOfStudy: "CS",
+      location: mockLocations[0] as any,
+      startDate: new Date(2020, 8, 1),
+      endDate: new Date(2024, 5, 1),
+      description: "Studied computer science",
+    }],
+  };
+  const props = {
+    resumeId: mockResumeId,
+    sectionId: mockSectionId,
+    setDialogOpen: mockSetDialogOpen,
+  };
+
+  it("keeps Save disabled when Edit opens until a field changes", async () => {
+    render(<AddEducation {...props} dialogOpen={true} educationToEdit={editSection} />);
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Ex: Stanford")).toHaveValue("MIT");
+    });
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.type(screen.getByPlaceholderText("Ex: Stanford"), "!");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+    });
+  });
+
+  it("opens Add with the default values after an edit of the same mounted dialog", async () => {
+    const { rerender } = render(
+      <AddEducation {...props} dialogOpen={true} educationToEdit={editSection} />
+    );
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Ex: Stanford")).toHaveValue("MIT");
+    });
+
+    rerender(<AddEducation {...props} dialogOpen={false} />);
+    rerender(<AddEducation {...props} dialogOpen={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Education")).toBeInTheDocument();
+    });
+    expect(screen.getByPlaceholderText("Ex: Stanford")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Ex: Bachelor's")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Ex: Computer Science")).toHaveValue("");
+    expect(screen.getByTestId("combobox-location")).toHaveValue("");
+    expect(screen.getByTestId("tiptap-editor")).toHaveValue("");
+    expect(screen.getByRole("switch")).toBeChecked();
+  });
+
   it("should render Add Education dialog with correct title", async () => {
     render(
       <AddEducation

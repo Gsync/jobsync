@@ -28,6 +28,11 @@ import {
 } from "@/actions/profile.actions";
 import { ResumeSection } from "@/models/profile.model";
 
+const emptyValues = (resumeId: string | undefined) => ({
+  resumeId,
+  sectionTitle: "",
+});
+
 interface AddResumeSummaryProps {
   resumeId: string | undefined;
   dialogOpen: boolean;
@@ -50,10 +55,7 @@ function AddResumeSummary({
 
   const form = useForm<z.infer<typeof AddSummarySectionFormSchema>>({
     resolver: zodResolver(AddSummarySectionFormSchema),
-    defaultValues: {
-      resumeId,
-      sectionTitle: "",
-    },
+    defaultValues: emptyValues(resumeId),
   });
 
   const { reset, formState } = form;
@@ -67,12 +69,11 @@ function AddResumeSummary({
           sectionType: summaryToEdit.sectionType,
           content: summaryToEdit.summary?.content!,
         },
-        {
-          keepDefaultValues: true,
-        }
       );
+    } else {
+      reset(emptyValues(resumeId));
     }
-  }, [summaryToEdit, reset]);
+  }, [summaryToEdit, resumeId, reset]);
 
   const onSubmit = (data: z.infer<typeof AddSummarySectionFormSchema>) => {
     startTransition(async () => {

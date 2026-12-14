@@ -150,6 +150,64 @@ describe("AddResumeSummary Component", () => {
     expect(saveButton).toBeDisabled();
   });
 
+  it("keeps Save disabled when Edit opens until a field changes", async () => {
+    const summaryToEdit: ResumeSection = {
+      id: "summary-1",
+      resumeId: mockResumeId,
+      sectionTitle: "Professional Summary",
+      sectionType: "summary" as any,
+      summary: { content: "Experienced software developer" },
+    };
+    render(
+      <AddResumeSummary
+        resumeId={mockResumeId}
+        dialogOpen={true}
+        setDialogOpen={mockSetDialogOpen}
+        summaryToEdit={summaryToEdit}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("tiptap-editor")).toHaveValue(
+        "Experienced software developer"
+      );
+    });
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.type(screen.getByTestId("tiptap-editor"), "!");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+    });
+  });
+
+  it("opens Add with the default values after an edit of the same mounted dialog", async () => {
+    const summaryToEdit: ResumeSection = {
+      id: "summary-1",
+      resumeId: mockResumeId,
+      sectionTitle: "Professional Summary",
+      sectionType: "summary" as any,
+      summary: { content: "Experienced software developer" },
+    };
+    const props = { resumeId: mockResumeId, setDialogOpen: mockSetDialogOpen };
+    const { rerender } = render(
+      <AddResumeSummary {...props} dialogOpen={true} summaryToEdit={summaryToEdit} />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("tiptap-editor")).toHaveValue(
+        "Experienced software developer"
+      );
+    });
+
+    rerender(<AddResumeSummary {...props} dialogOpen={false} summaryToEdit={null} />);
+    rerender(<AddResumeSummary {...props} dialogOpen={true} summaryToEdit={null} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Summary")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("tiptap-editor")).toHaveValue("");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+  });
+
   it("should call addResumeSummary when submitting a new summary", async () => {
     (addResumeSummary as any).mockResolvedValue({
       success: true,

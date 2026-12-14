@@ -31,6 +31,19 @@ import { JobLocation } from "@/models/job.model";
 import { addEducation, updateEducation } from "@/actions/profile.actions";
 import { getAllJobLocations } from "@/actions/jobLocation.actions";
 
+const emptyValues = (
+  resumeId: string | undefined,
+  sectionId: string | undefined,
+) => ({
+  resumeId,
+  sectionId,
+  degreeCompleted: true,
+  sectionTitle: "",
+  institution: "",
+  degree: "",
+  fieldOfStudy: "",
+});
+
 type AddEducationProps = {
   resumeId: string | undefined;
   sectionId: string | undefined;
@@ -55,18 +68,10 @@ function AddEducation({
 
   const form = useForm<z.infer<typeof AddEducationFormSchema>>({
     resolver: zodResolver(AddEducationFormSchema),
-    defaultValues: {
-      resumeId,
-      sectionId,
-      degreeCompleted: true,
-      sectionTitle: "",
-      institution: "",
-      degree: "",
-      fieldOfStudy: "",
-    },
+    defaultValues: emptyValues(resumeId, sectionId),
   });
 
-  const { reset, formState, resetField } = form;
+  const { reset, formState, setValue } = form;
 
   const degreeCompletedValue = useWatch({
     control: form.control,
@@ -90,20 +95,9 @@ function AddEducation({
           description: education?.description,
           degreeCompleted: !!education?.endDate,
         },
-        { keepDefaultValues: true },
       );
     } else {
-      reset(
-        {
-          resumeId,
-          sectionId,
-          sectionTitle: "",
-          institution: "",
-          degree: "",
-          fieldOfStudy: "",
-        },
-        { keepDefaultValues: true },
-      );
+      reset(emptyValues(resumeId, sectionId));
     }
   }, [
     dialogOpen,
@@ -115,7 +109,7 @@ function AddEducation({
 
   const onDegreeCompleted = (completed: boolean) => {
     if (completed) {
-      resetField("endDate");
+      setValue("endDate", undefined, { shouldDirty: true });
     }
   };
 

@@ -335,6 +335,89 @@ describe("AddExperience Component", () => {
     });
   });
 
+  const editSection: ResumeSection = {
+    id: "section-1",
+    resumeId: mockResumeId,
+    sectionTitle: "Work Experience",
+    sectionType: "experience" as any,
+    workExperiences: [
+      {
+        id: "exp-1",
+        Company: mockCompanies[0] as any,
+        jobTitle: mockJobTitles[0] as any,
+        location: mockLocations[0] as any,
+        startDate: new Date("2020-01-01"),
+        endDate: new Date("2022-12-31"),
+        currentJob: false,
+        description: "Worked on various projects",
+      },
+    ],
+  };
+
+  it("opens Add blank after an edit of the same mounted dialog", async () => {
+    const props = {
+      resumeId: mockResumeId,
+      sectionId: mockSectionId,
+      setDialogOpen: mockSetDialogOpen,
+    };
+
+    const { rerender } = render(
+      <AddExperience
+        {...props}
+        dialogOpen={true}
+        experienceToEdit={editSection}
+      />
+    );
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId("combobox-title") as HTMLSelectElement).value
+      ).toBe("title-1");
+    });
+
+    rerender(<AddExperience {...props} dialogOpen={false} />);
+    rerender(<AddExperience {...props} dialogOpen={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Experience")).toBeInTheDocument();
+    });
+    expect(
+      (screen.getByTestId("combobox-title") as HTMLSelectElement).value
+    ).toBe("");
+    expect(
+      (screen.getByTestId("combobox-company") as HTMLSelectElement).value
+    ).toBe("");
+    expect(
+      (screen.getByTestId("combobox-location") as HTMLSelectElement).value
+    ).toBe("");
+    expect(
+      (screen.getByTestId("tiptap-editor") as HTMLTextAreaElement).value
+    ).toBe("");
+  });
+
+  it("keeps Save disabled when Edit opens until a field changes", async () => {
+    render(
+      <AddExperience
+        resumeId={mockResumeId}
+        sectionId={mockSectionId}
+        dialogOpen={true}
+        setDialogOpen={mockSetDialogOpen}
+        experienceToEdit={editSection}
+      />
+    );
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId("combobox-title") as HTMLSelectElement).value
+      ).toBe("title-1");
+    });
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.type(screen.getByTestId("tiptap-editor"), "!");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+    });
+  });
+
   it("should close dialog when Cancel button is clicked", async () => {
     render(
       <AddExperience

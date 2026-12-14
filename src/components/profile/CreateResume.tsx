@@ -74,7 +74,7 @@ function CreateResume({
   const {
     reset,
     setValue,
-    formState: { errors, isValid },
+    formState: { errors, isValid, isDirty },
   } = form;
 
   const watchedFile = useWatch({ control: form.control, name: "file" });
@@ -86,7 +86,10 @@ function CreateResume({
         id: resumeToEdit.id ?? undefined,
         title: resumeToEdit.title ?? "",
         fileId: resumeToEdit.FileId ?? undefined,
+        file: undefined,
       });
+    } else {
+      reset({ title: "" });
     }
   }, [resumeToEdit, reset]);
 
@@ -299,7 +302,7 @@ function CreateResume({
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={!isValid || isPending}>
+                <Button type="submit" disabled={!isValid || !isDirty || isPending}>
                   Save
                   {isPending && (
                     <Loader className="h-4 w-4 shrink-0 animate-spin" />

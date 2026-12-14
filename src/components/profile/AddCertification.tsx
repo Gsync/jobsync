@@ -30,6 +30,11 @@ import {
   updateCertification,
 } from "@/actions/profile.actions";
 
+const emptyValues = (
+  resumeId: string | undefined,
+  sectionId: string | undefined,
+) => ({ resumeId, sectionId, noExpiration: false });
+
 type AddCertificationProps = {
   resumeId: string | undefined;
   sectionId: string | undefined;
@@ -55,14 +60,10 @@ function AddCertification({
 
   const form = useForm<z.infer<typeof AddCertificationFormSchema>>({
     resolver: zodResolver(AddCertificationFormSchema),
-    defaultValues: {
-      resumeId,
-      sectionId,
-      noExpiration: false,
-    },
+    defaultValues: emptyValues(resumeId, sectionId),
   });
 
-  const { reset, formState, resetField } = form;
+  const { reset, formState, setValue } = form;
   const noExpirationValue = useWatch({
     control: form.control,
     name: "noExpiration",
@@ -84,22 +85,15 @@ function AddCertification({
           credentialUrl: cert?.credentialUrl ?? "",
           noExpiration: !cert?.expirationDate,
         },
-        { keepDefaultValues: true },
       );
     } else {
-      reset(
-        {
-          resumeId,
-          sectionId,
-        },
-        { keepDefaultValues: true },
-      );
+      reset(emptyValues(resumeId, sectionId));
     }
   }, [certificationToEdit, resumeId, sectionId, reset]);
 
   const onNoExpirationChange = (checked: boolean) => {
     if (checked) {
-      resetField("expirationDate");
+      setValue("expirationDate", undefined, { shouldDirty: true });
     }
   };
 

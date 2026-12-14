@@ -127,6 +127,45 @@ describe("AddContactInfo Component", () => {
     });
   });
 
+  it("keeps Save disabled when Edit opens until a field changes", async () => {
+    renderEdit();
+    await waitFor(() => {
+      expect(screen.getByLabelText("First Name")).toHaveValue("Ada");
+    });
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("First Name"), "!");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+    });
+  });
+
+  it("opens Add with the default values after an edit of the same mounted dialog", async () => {
+    const props = { resumeId: mockResumeId, setDialogOpen: mockSetDialogOpen };
+    const { rerender } = render(
+      <AddContactInfo
+        {...props}
+        dialogOpen={true}
+        contactInfoToEdit={contactInfoToEdit as any}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText("First Name")).toHaveValue("Ada");
+    });
+
+    rerender(<AddContactInfo {...props} dialogOpen={false} contactInfoToEdit={null} />);
+    rerender(<AddContactInfo {...props} dialogOpen={true} contactInfoToEdit={null} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add Contact Info")).toBeInTheDocument();
+    });
+    for (const label of ["First Name", "Last Name", "Headline", "Email", "Phone", "Address"]) {
+      expect(screen.getByLabelText(label)).toHaveValue("");
+    }
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+  });
+
   it("closes the dialog when Cancel is clicked", async () => {
     renderNew();
 

@@ -33,6 +33,11 @@ import { getAllJobLocations } from "@/actions/jobLocation.actions";
 import { Switch } from "../ui/switch";
 import { addExperience, updateExperience } from "@/actions/profile.actions";
 
+const emptyValues = (
+  resumeId: string | undefined,
+  sectionId: string | undefined,
+) => ({ resumeId, sectionId, sectionTitle: "" });
+
 type AddExperienceProps = {
   resumeId: string | undefined;
   sectionId: string | undefined;
@@ -58,11 +63,7 @@ function AddExperience({
   const [isPending, startTransition] = useTransition();
   const form = useForm<z.infer<typeof AddExperienceFormSchema>>({
     resolver: zodResolver(AddExperienceFormSchema),
-    defaultValues: {
-      resumeId,
-      sectionId,
-      sectionTitle: "",
-    },
+    defaultValues: emptyValues(resumeId, sectionId),
   });
 
   const { reset, formState, setValue } = form;
@@ -94,14 +95,7 @@ function AddExperience({
         currentJob: !!!experience?.endDate,
       });
     } else {
-      reset(
-        {
-          resumeId,
-          sectionId,
-          sectionTitle: "",
-        },
-        { keepDefaultValues: true },
-      );
+      reset(emptyValues(resumeId, sectionId));
     }
   }, [
     dialogOpen,

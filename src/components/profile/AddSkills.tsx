@@ -243,7 +243,10 @@ function AddSkills({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button
+                type="submit"
+                disabled={isPending || !form.formState.isDirty}
+              >
                 Save
                 {isPending && <Loader className="h-4 w-4 shrink-0 spinner ml-2" />}
               </Button>
