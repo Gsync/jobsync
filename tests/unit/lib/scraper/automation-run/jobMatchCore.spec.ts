@@ -65,7 +65,7 @@ describe("buildMatchPrompt", () => {
 describe("runJobMatchCore", () => {
   beforeEach(() => runTrackedGeneration.mockResolvedValue(generated));
 
-  it("runs the generation at 0.3 with the caller's telemetry", async () => {
+  it("runs the generation at 0 with the caller's telemetry", async () => {
     await expect(runJobMatchCore(coreInput())).resolves.toBe(generated);
     expect(runTrackedGeneration).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
@@ -74,7 +74,7 @@ describe("runJobMatchCore", () => {
       surface: SURFACES.AUTOMATION_MATCH,
       system: "SYSTEM",
       prompt: "PROMPT",
-      temperature: 0.3,
+      temperature: 0,
       attrs: {
         "jobsync.input.resume_chars": 6,
         "jobsync.input.job_chars": 8,
@@ -113,7 +113,7 @@ describe("matchJobToResume", () => {
       spanName: "scraper.match",
       system: "SYS",
       prompt: "resume|Title: Dev\nCompany: Acme\nLocation: Remote\n\n\nDescription:\nd",
-      temperature: 0.3,
+      temperature: 0,
       attrs: {
         "jobsync.input.resume_chars": 6,
         "jobsync.input.job_chars": 58,

@@ -504,4 +504,6 @@ export const TEMPERATURES = {
   ANALYSIS: 0.1,
   /** Temperature for feedback agents (slightly higher for creativity) */
   FEEDBACK: 0.3,
+  /** Temperature for score-only calls and extraction (same input, same output) */
+  SCORING: 0,
 } as const;

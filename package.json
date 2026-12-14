@@ -28,11 +28,13 @@
     "eval:resume-review": "npm --prefix evals run eval:resume-review --",
     "eval:job-match": "npm --prefix evals run eval:job-match --",
     "eval:automation-match": "npm --prefix evals run eval:automation-match --",
+    "eval:api-match": "npm --prefix evals run eval:api-match --",
     "eval:resume-import": "npm --prefix evals run eval:resume-import --",
     "eval:cover-letter": "npm --prefix evals run eval:cover-letter --",
     "eval:mcp-tools": "npm --prefix evals run eval:mcp-tools --",
     "eval:agent-chat": "npm --prefix evals run eval:agent-chat --",
     "eval:agent-chat-latency": "npm --prefix evals run eval:agent-chat-latency --",
+    "eval:match-stability": "npm --prefix evals run eval:match-stability --",
     "eval:all": "npm --prefix evals run eval:all --",
     "eval:view": "npm --prefix evals run eval:view"
   },

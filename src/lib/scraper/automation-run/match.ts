@@ -3,6 +3,7 @@ import type { JobMatchScores } from "@/models/ai.schemas";
 import type { AiUsageFeature } from "@/models/aiUsage.model";
 import type { OllamaTimings } from "@/lib/ai/ollamaTimings";
 import { runTrackedGeneration } from "@/lib/ai/trackedGeneration";
+import { TEMPERATURES } from "@/lib/constants";
 import {
   getModel,
   parseJobMatch,
@@ -91,7 +92,7 @@ export function runJobMatchCore(input: JobMatchCoreInput): Promise<{
     system: input.system,
     abortSignal: input.signal,
     prompt: built.prompt,
-    temperature: 0.3,
+    temperature: TEMPERATURES.SCORING,
     maxRetries: input.maxRetries,
     attrs: {
       ...inputSizeAttrs({

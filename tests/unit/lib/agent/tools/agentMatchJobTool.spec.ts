@@ -146,7 +146,7 @@ describe("match_job agent tool", () => {
     const args = streamText.mock.calls[0][0];
     expect(args.instructions).toBe(JOB_MATCH_SYSTEM_PROMPT);
     expect(args.prompt).toBe(buildJobMatchPrompt(RESUME_TEXT, JOB_TEXT));
-    expect(args.temperature).toBe(TEMPERATURES.FEEDBACK);
+    expect(args.temperature).toBe(TEMPERATURES.ANALYSIS);
     expect(args.providerOptions.ollama.options.num_ctx).toBe(
       APP_CONSTANTS.AGENT_CHAT_NUM_CTX,
     );

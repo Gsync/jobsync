@@ -74,7 +74,7 @@ export function buildReviewResumeTool(ctx: ReviewResumeContext) {
         userId: ctx.userId,
         system: RESUME_REVIEW_SYSTEM_PROMPT,
         prompt: buildResumeReviewPrompt(pre.data.normalizedText),
-        temperature: TEMPERATURES.FEEDBACK,
+        temperature: TEMPERATURES.ANALYSIS,
         numCtx: numCtxFor("chat_nested"),
         timeoutMs: APP_CONSTANTS.AI_RESUME_REVIEW_TIMEOUT_MS,
         writer: ctx.writer,

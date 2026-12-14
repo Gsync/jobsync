@@ -142,7 +142,7 @@ export const POST = async (req: NextRequest) => {
       ...genAiRequestAttrs({
         provider: selectedModel.provider,
         model: selectedModel.model,
-        temperature: TEMPERATURES.ANALYSIS,
+        temperature: TEMPERATURES.SCORING,
         numCtx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX,
         surface: SURFACES.RESUME_IMPORT,
         system: RESUME_IMPORT_SYSTEM_PROMPT,
@@ -172,7 +172,7 @@ export const POST = async (req: NextRequest) => {
         output: Output.object({ schema: ResumeImportSchema }),
         instructions: RESUME_IMPORT_SYSTEM_PROMPT,
         prompt: buildResumeImportPrompt(preprocessResult.data.normalizedText),
-        temperature: TEMPERATURES.ANALYSIS,
+        temperature: TEMPERATURES.SCORING,
         abortSignal: controller.signal,
         providerOptions: {
           ollama: { options: { num_ctx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX } },
