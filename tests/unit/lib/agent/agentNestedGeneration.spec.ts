@@ -62,6 +62,8 @@ describe("runNestedGeneration", () => {
     expect(call.instructions).toBe("SYSTEM");
     expect(call.prompt).toBe("PROMPT");
     expect(call.temperature).toBe(0.4);
+    // Ollama ignores the top-level temperature the provider sends
+    expect(call.providerOptions.ollama.options.temperature).toBe(0.4);
     expect(call.providerOptions.ollama.options.num_ctx).toBe(
       APP_CONSTANTS.AI_OLLAMA_NUM_CTX,
     );

@@ -153,7 +153,8 @@ export async function runNestedGeneration({
         // Deliberately no think:true. These sub-calls have no tools, so
         // reasoning buys nothing and costs 30s. The chat loop enables it.
         providerOptions: {
-          ollama: { options: { num_ctx: numCtx } },
+          // Ollama ignores the top-level temperature the provider sends
+          ollama: { options: { num_ctx: numCtx, temperature } },
           openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
         },
       });

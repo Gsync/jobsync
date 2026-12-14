@@ -320,7 +320,8 @@
     "ollama": {
       "think": true,
       "options": {
-        "num_ctx": 16384
+        "num_ctx": 16384,
+        "temperature": 0.1
       }
     },
     "openaiCompatible": {

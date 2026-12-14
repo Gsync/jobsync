@@ -175,7 +175,8 @@ export const POST = async (req: NextRequest) => {
         temperature: TEMPERATURES.SCORING,
         abortSignal: controller.signal,
         providerOptions: {
-          ollama: { options: { num_ctx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX } },
+          // Ollama ignores the top-level temperature the provider sends
+          ollama: { options: { num_ctx: APP_CONSTANTS.AI_OLLAMA_NUM_CTX, temperature: TEMPERATURES.SCORING } },
           // OpenAI, OpenRouter and OpenAI-compatible default to strict
           // json_schema, which rejects any object whose `required` omits a key
           // — this schema is optional-by-design throughout. Non-strict passes

@@ -89,6 +89,12 @@ describe("resume import usage", () => {
     expect(markFirstToken).toHaveBeenCalled();
   });
 
+  it("sends the temperature where Ollama reads it", async () => {
+    await drain((await POST(req())) as Response);
+    expect(options.providerOptions.ollama.options.temperature).toBe(options.temperature);
+    expect(options.temperature).toBe(0);
+  });
+
   it("finishes with usage on completion, and error on a stream error", async () => {
     await POST(req());
     options.onEnd({ usage: { inputTokens: 3000, outputTokens: 900 }, finishReason: "stop" });

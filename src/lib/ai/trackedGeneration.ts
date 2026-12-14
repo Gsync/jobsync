@@ -41,7 +41,8 @@ export async function runTrackedGeneration(input: {
         temperature,
         abortSignal,
         providerOptions: {
-          ...(ai.numCtx !== undefined && { ollama: { options: { num_ctx: ai.numCtx } } }),
+          // Ollama ignores the top-level temperature the provider sends
+          ollama: { options: { ...(ai.numCtx !== undefined && { num_ctx: ai.numCtx }), temperature } },
           openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
         },
         // AI SDK 7 drops the body by default; Ollama's timings live in it

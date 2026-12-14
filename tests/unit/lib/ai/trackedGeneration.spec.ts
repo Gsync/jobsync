@@ -45,7 +45,10 @@ it("returns the generation and records its usage once with the provider's defaul
   expect(generateText.mock.calls[0][0]).toStrictEqual({
     model: input.ai.model, instructions: input.system, prompt: input.prompt,
     temperature: input.temperature, abortSignal,
-    providerOptions: { openaiCompatible: { chat_template_kwargs: { enable_thinking: false } } },
+    providerOptions: {
+      ollama: { options: { temperature: input.temperature } },
+      openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
+    },
     include: { responseBody: true },
   });
   expect(startAiCall).toHaveBeenCalledExactlyOnceWith({
@@ -67,7 +70,7 @@ it("sends and records an explicit Ollama context size", async () => {
   generateText.mockResolvedValueOnce(result);
   await runTrackedGeneration({ ...input, ai: { ...input.ai, numCtx: 4096 } });
   expect(generateText.mock.calls[0][0].providerOptions).toEqual({
-    ollama: { options: { num_ctx: 4096 } },
+    ollama: { options: { num_ctx: 4096, temperature: input.temperature } },
     openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
   });
   expect(startAiCall).toHaveBeenCalledWith(expect.objectContaining({ numCtx: 4096 }));
