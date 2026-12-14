@@ -9,8 +9,8 @@ import {
   parseJobMatch,
   AUTOMATION_JOB_MATCH_SYSTEM_PROMPT,
   buildAutomationJobMatchPrompt,
-  removeHtmlTags,
 } from "@/lib/ai";
+import { htmlToParagraphText } from "@/lib/ai/tools/text-processing";
 import type { JobBoard } from "@/models/automation.model";
 import type { AiConfig } from "@/lib/ai/aiConfig";
 import {
@@ -62,7 +62,7 @@ function buildJobText(job: MatchJobFields): string {
     ...(job.workplaceType ? [`Workplace type: ${job.workplaceType}`] : []),
     job.salary ? `Salary: ${job.salary}` : "",
   ];
-  return `${lines.join("\n")}\n\nDescription:\n${removeHtmlTags(job.description)}`.trim();
+  return `${lines.join("\n")}\n\nDescription:\n${htmlToParagraphText(job.description)}`.trim();
 }
 
 export async function buildMatchPrompt(

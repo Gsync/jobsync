@@ -60,6 +60,12 @@ describe("buildMatchPrompt", () => {
     expect((await buildMatchPrompt(resume, { ...noLocation, workplaceType: "Remote" }, join)).jobText)
       .toBe("Title: Dev\nCompany: Acme\nWorkplace type: Remote\n\n\nDescription:\nd");
   });
+
+  it("keeps the description's paragraph and line breaks", async () => {
+    const description = "<p>Duties</p><ul><li>Patrol</li><li>Report</li></ul>";
+    expect((await buildMatchPrompt(resume, { ...job, description }, join)).jobText)
+      .toMatch(/\nDescription:\nDuties\n\n- Patrol\n- Report$/);
+  });
 });
 
 describe("runJobMatchCore", () => {
