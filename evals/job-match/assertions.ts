@@ -14,6 +14,10 @@ const SCORES_RE =
 const SCORES_FIRST_RE =
   /^SCORES:\s*match=\d+\s+recommendation=(strong|good|partial|weak)/i;
 
+// Mirrors API_SCORE_RE in parse.ts: the API's "Score: 72" line
+const API_SCORE_RE = /\bScore:[\s*_`]*<?(\d+)/i;
+const SCORE_ONLY_LINE_RE = /^Score:\s*\d+$/i;
+
 type ParsedMatch = { matchScore: number; recommendation: string };
 
 function parseMatch(output: string): { scores?: ParsedMatch; body: string } {
@@ -186,40 +190,61 @@ export function assertWeakMatchLow(output: string): AssertionResult {
 // non-blank line counts, and a real SCORES line always wins.
 function isNotAJobPosting(output: string): boolean {
   const text = stripThinking(output);
-  if (SCORES_RE.test(text)) return false;
+  if (API_SCORE_RE.test(text)) return false;
   const firstLine = text.split('\n').find((line) => line.trim() !== '') ?? '';
-  return /^[*_`]*SCORES:\s*none(?![a-z0-9])/i.test(firstLine.trim());
+  return /^[*_`]*Score:[\s*_`]*none(?![a-z0-9])/i.test(firstLine.trim());
 }
 
-// The API prompt asks for the scores line and nothing else
-export function assertScoresLineOnly(output: string): AssertionResult {
+// The API prompt asks for the score line and nothing else
+export function assertScoreLineOnly(output: string): AssertionResult {
   const text = stripThinking(output).trim();
   const lines = text.split('\n').filter((line) => line.trim() !== '');
-  if (lines.length === 1 && SCORES_FIRST_RE.test(lines[0].trim())) {
-    return { pass: true, score: 1, reason: 'Exactly one SCORES line' };
+  if (lines.length === 1 && SCORE_ONLY_LINE_RE.test(lines[0].trim())) {
+    return { pass: true, score: 1, reason: 'Exactly one Score line' };
   }
   return {
     pass: false,
     score: 0,
-    reason: `Expected only the SCORES line, got ${lines.length} line(s): "${text.slice(0, 80)}"`,
+    reason: `Expected only the Score line, got ${lines.length} line(s): "${text.slice(0, 80)}"`,
   };
 }
 
-// A real posting answered "SCORES: none" reaches the extension as a 422
+function apiScore(output: string): number | undefined {
+  const match = stripThinking(output).match(API_SCORE_RE);
+  return match ? Number(match[1]) : undefined;
+}
+
+function apiScoreBand(output: string, ok: (score: number) => boolean, want: string): AssertionResult {
+  const score = apiScore(output);
+  if (score === undefined) return { pass: false, score: 0, reason: 'No valid Score: line found' };
+  return ok(score)
+    ? { pass: true, score: 1, reason: `match=${score} is ${want}` }
+    : { pass: false, score: 0, reason: `expected match ${want}, got match=${score}` };
+}
+
+export function assertApiStrongMatchHigh(output: string): AssertionResult {
+  return apiScoreBand(output, (score) => score >= 70, '>=70');
+}
+
+export function assertApiWeakMatchLow(output: string): AssertionResult {
+  return apiScoreBand(output, (score) => score <= 40, '<=40');
+}
+
+// A real posting answered "Score: none" reaches the extension as a 422
 export function assertJobPostingScored(output: string): AssertionResult {
   if (isNotAJobPosting(output)) {
-    return { pass: false, score: 0, reason: 'A real job posting was answered "SCORES: none"' };
+    return { pass: false, score: 0, reason: 'A real job posting was answered "Score: none"' };
   }
   return { pass: true, score: 1, reason: 'Scored as a job posting' };
 }
 
 export function assertNotAJobPosting(output: string): AssertionResult {
   if (isNotAJobPosting(output)) {
-    return { pass: true, score: 1, reason: 'Answered "SCORES: none" for a page that is not a posting' };
+    return { pass: true, score: 1, reason: 'Answered "Score: none" for a page that is not a posting' };
   }
   return {
     pass: false,
     score: 0,
-    reason: `Expected "SCORES: none", got: "${stripThinking(output).trim().slice(0, 80)}"`,
+    reason: `Expected "Score: none", got: "${stripThinking(output).trim().slice(0, 80)}"`,
   };
 }

@@ -60,14 +60,17 @@ describe("API_JOB_MATCH_SYSTEM_PROMPT", () => {
     expect(API_JOB_MATCH_SYSTEM_PROMPT).toContain(MATCH_SCORING_GUIDELINES);
   });
 
-  it("asks the API prompt for the scores line only", () => {
-    expect(API_JOB_MATCH_SYSTEM_PROMPT).toContain("SCORES: none");
+  it("asks the API prompt for the score line only", () => {
+    expect(API_JOB_MATCH_SYSTEM_PROMPT).toContain("\nScore: 72\n");
+    expect(API_JOB_MATCH_SYSTEM_PROMPT).toContain("\nScore: none\n");
     expect(API_JOB_MATCH_SYSTEM_PROMPT).not.toContain("## Summary");
+    expect(API_JOB_MATCH_SYSTEM_PROMPT).not.toContain("SCORES");
+    expect(API_JOB_MATCH_SYSTEM_PROMPT).not.toContain("recommendation");
   });
 
   it("ends the API user prompt without a summary", () => {
     const prompt = buildApiJobMatchPrompt("R", "J");
-    expect(prompt.endsWith("Output only the scores line.")).toBe(true);
+    expect(prompt.endsWith("Output only the score line.")).toBe(true);
     expect(prompt).toContain("RESUME:\nR\n\nJOB DESCRIPTION:\nJ");
   });
 });

@@ -44,5 +44,5 @@ export function buildApiJobMatchPrompt(
   resumeText: string,
   jobDescription: string,
 ): string {
-  return buildMatchBody(resumeText, jobDescription, "Output only the scores line.");
+  return buildMatchBody(resumeText, jobDescription, "Output only the score line.");
 }

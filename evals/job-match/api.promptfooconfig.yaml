@@ -38,17 +38,15 @@ prompts:
   - file://./api-prompt.ts
 
 tests:
-  - description: Backend resume vs matching backend JD - strong fit, scores line only
+  - description: Backend resume vs matching backend JD - strong fit, score line only
     vars:
       resumeText: file://./fixtures/backend-resume.txt
       jobDescription: file://./fixtures/backend-job.txt
     assert:
       - type: javascript
-        value: file://./assertions.ts:assertScoresLineOnly
+        value: file://./assertions.ts:assertScoreLineOnly
       - type: javascript
-        value: file://./assertions.ts:assertRecommendationConsistent
-      - type: javascript
-        value: file://./assertions.ts:assertStrongMatchHigh
+        value: file://./assertions.ts:assertApiStrongMatchHigh
 
   - description: Marketing resume vs backend JD - weak fit, still scored as a posting
     vars:
@@ -58,13 +56,11 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertJobPostingScored
       - type: javascript
-        value: file://./assertions.ts:assertScoresLineOnly
+        value: file://./assertions.ts:assertScoreLineOnly
       - type: javascript
-        value: file://./assertions.ts:assertRecommendationConsistent
-      - type: javascript
-        value: file://./assertions.ts:assertWeakMatchLow
+        value: file://./assertions.ts:assertApiWeakMatchLow
 
-  - description: Job search results page - not a posting, answers SCORES none
+  - description: Job search results page - not a posting, answers Score none
     vars:
       resumeText: file://./fixtures/backend-resume.txt
       jobDescription: file://./fixtures/search-results-page.txt

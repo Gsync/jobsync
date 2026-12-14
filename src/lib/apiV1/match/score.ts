@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { classifyAiError, type AiErrorKind } from "@/lib/ai/classifyError";
-import { isNotAJobPosting, parseJobMatch } from "@/lib/ai/jobMatch/parse";
+import { isNotAJobPosting, parseMatchScore } from "@/lib/ai/jobMatch/parse";
 import { numCtxFor } from "@/lib/ai/numCtx";
 import { API_JOB_MATCH_SYSTEM_PROMPT, buildApiJobMatchPrompt } from "@/lib/ai/prompts/automation-match";
 import { PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
@@ -81,13 +81,13 @@ function replyOutcome(result: Generated, setup: MatchSetup, ctx: MatchFailureCon
   const { provider } = setup.ai;
   if (isNotAJobPosting(result.text)) return failed("notAJobPosting", ctx);
 
-  const { scores } = parseJobMatch(result.text);
-  if (!scores) return failed("aiNoScore", { ...ctx, finishReason: result.finishReason });
+  const matchScore = parseMatchScore(result.text);
+  if (matchScore === undefined) return failed("aiNoScore", { ...ctx, finishReason: result.finishReason });
 
   return {
     kind: "scored",
     body: {
-      matchScore: scores.matchScore,
+      matchScore,
       resume: {
         id: setup.resume.id,
         title: setup.resume.title,

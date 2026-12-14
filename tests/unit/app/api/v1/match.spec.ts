@@ -47,7 +47,7 @@ const job = {
   company: "Acme",
   jobDescription: "We build things. ".repeat(20),
 };
-const scored = { text: "SCORES: match=72 recommendation=good", finishReason: "stop", usage: { inputTokens: 900 } };
+const scored = { text: "Score: 72", finishReason: "stop", usage: { inputTokens: 900 } };
 
 function post(body: unknown, init: { signal?: AbortSignal } = {}) {
   return POST(
@@ -286,24 +286,24 @@ describe("POST /api/v1/match", () => {
   });
 
   describe("the reply", () => {
-    it("answers 422 notAJobPosting for SCORES: none", async () => {
-      reply({ text: "SCORES: none" });
+    it("answers 422 notAJobPosting for Score: none", async () => {
+      reply({ text: "Score: none" });
       expect(await failure(await post(job))).toMatchObject({ status: 422, reason: "notAJobPosting" });
     });
 
-    it("reads SCORES: none after a think block as notAJobPosting, not aiNoScore", async () => {
-      reply({ text: "<think>This is a login page.</think>\nSCORES: none" });
+    it("reads Score: none after a think block as notAJobPosting, not aiNoScore", async () => {
+      reply({ text: "<think>This is a login page.</think>\nScore: none" });
       expect(await failure(await post(job))).toMatchObject({ reason: "notAJobPosting" });
     });
 
-    it("answers 502 aiNoScore for a reply without a scores line", async () => {
+    it("answers 502 aiNoScore for a reply without a score line", async () => {
       reply({ text: "I think this is a decent fit." });
       const body = await failure(await post(job));
       expect(body).toMatchObject({ status: 502, reason: "aiNoScore" });
       expect(body.error).toContain("replied without a score");
     });
 
-    it("says the model ran out of room on a length finish with no scores line", async () => {
+    it("says the model ran out of room on a length finish with no score line", async () => {
       reply({ text: "<think>Let me weigh each requirement", finishReason: "length" });
       const body = await failure(await post(job));
       expect(body).toMatchObject({ status: 502, reason: "aiNoScore" });

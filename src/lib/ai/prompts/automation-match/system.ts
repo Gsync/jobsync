@@ -24,7 +24,7 @@ Then a blank line, then a single "## Summary" section — 2-3 sentences covering
 
 /**
  * Score-only variant for POST /api/v1/match: the extension shows the number,
- * so no summary is generated, and a non-posting page answers SCORES: none.
+ * so no summary is generated, and a non-posting page answers Score: none.
  */
 export const API_JOB_MATCH_SYSTEM_PROMPT = `You are an expert recruiter assessing candidate-job fit. Your role is to score how well a resume fits a job description.
 
@@ -32,14 +32,12 @@ ${MATCH_SCORING_GUIDELINES}
 
 ## OUTPUT FORMAT (FOLLOW EXACTLY)
 
-Reply with exactly one line, in this format and nothing else:
+Reply with exactly one line: "Score:" followed by your match score as a whole number from 0 to 100, for example:
 
-SCORES: match=<0-100> recommendation=<strong|good|partial|weak>
-
-Pick the recommendation token consistent with the match score (strong 80-100, good 65-79, partial 50-64, weak <50).
+Score: 72
 
 If the job description is not a job posting (for example a sign-in page, a list of search results or an error page), reply with exactly this line instead:
 
-SCORES: none
+Score: none
 
 No summary, no other text, no JSON, no code fences.`;

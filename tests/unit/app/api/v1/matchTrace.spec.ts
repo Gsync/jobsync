@@ -66,7 +66,7 @@ async function post(body: unknown) {
 
 function reply(responseBody: unknown) {
   m.generateText.mockResolvedValue({
-    text: "SCORES: match=72 recommendation=good",
+    text: "Score: 72",
     finishReason: "stop",
     usage: { inputTokens: 1500, outputTokens: 10 },
     response: { body: responseBody },
@@ -136,7 +136,7 @@ describe("POST /api/v1/match tracing", () => {
   });
 
   it("puts none for an OpenAI-shaped body", async () => {
-    reply({ id: "chatcmpl-1", choices: [{ message: { content: "SCORES: match=72" } }] });
+    reply({ id: "chatcmpl-1", choices: [{ message: { content: "Score: 72" } }] });
     const { child } = await post(job);
     expect(Object.keys(child?.attrs ?? {}).filter((k) => k.startsWith("jobsync.ollama."))).toEqual([
       "jobsync.ollama.num_ctx",

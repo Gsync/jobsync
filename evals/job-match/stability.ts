@@ -68,7 +68,7 @@ const PROMPTS: Record<string, Prompt> = {
 };
 const PROMPT: Prompt = Object.entries(PROMPTS).find(([flag]) => process.argv.includes(flag))?.[1] ?? {
   label: 'API score-only', system: API_JOB_MATCH_SYSTEM_PROMPT,
-  build: (p) => buildApiJobMatchPrompt(p.resume, p.job), scores: MATCH_RE, fields: MATCH_FIELDS,
+  build: (p) => buildApiJobMatchPrompt(p.resume, p.job), scores: /\bScore:[\s*_`]*<?(\d+)/i, fields: ['score'],
   temperature: TEMPERATURES.SCORING,
 };
 const REVIEW = PROMPT.label === 'resume review';
