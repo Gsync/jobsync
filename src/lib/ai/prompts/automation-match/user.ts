@@ -5,12 +5,10 @@
 
 import { buildDateNote } from "../dateNote";
 
-/**
- * Build user prompt for lean automation job match analysis
- */
-export function buildAutomationJobMatchPrompt(
+function buildMatchBody(
   resumeText: string,
   jobDescription: string,
+  closing: string,
 ): string {
   return `Compare this resume against the job description.
 
@@ -22,5 +20,29 @@ ${resumeText}
 JOB DESCRIPTION:
 ${jobDescription}
 
-Output the scores line first, then a 2-3 sentence Summary. Be specific and reference actual content from both documents.`;
+${closing}`;
+}
+
+/**
+ * Build user prompt for lean automation job match analysis
+ */
+export function buildAutomationJobMatchPrompt(
+  resumeText: string,
+  jobDescription: string,
+): string {
+  return buildMatchBody(
+    resumeText,
+    jobDescription,
+    "Output the scores line first, then a 2-3 sentence Summary. Be specific and reference actual content from both documents.",
+  );
+}
+
+/**
+ * Build user prompt for the score-only API match
+ */
+export function buildApiJobMatchPrompt(
+  resumeText: string,
+  jobDescription: string,
+): string {
+  return buildMatchBody(resumeText, jobDescription, "Output only the score line.");
 }

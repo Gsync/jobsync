@@ -155,7 +155,11 @@ export function runChatTurn(input: {
           abortSignal: turnSignal,
           providerOptions: {
             // qwen3.5 selected add_job 7/7 with thinking enabled versus 1/7 without.
-            ollama: { think: true, ...(numCtx !== undefined && { options: { num_ctx: numCtx } }) },
+            // options.temperature: Ollama ignores the provider's top-level one
+            ollama: {
+              think: true,
+              options: { ...(numCtx !== undefined && { num_ctx: numCtx }), temperature: TEMPERATURES.ANALYSIS },
+            },
             // Mirrors ollama.think; servers that ignore it follow their preset.
             openaiCompatible: { chat_template_kwargs: { enable_thinking: true } },
             // Replay history as text, not item_references to OpenAI storage.

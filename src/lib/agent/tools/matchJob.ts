@@ -99,7 +99,7 @@ export function buildMatchJobTool(ctx: MatchJobContext) {
           resumePre.data.normalizedText,
           jobPre.data.normalizedText,
         ),
-        temperature: TEMPERATURES.FEEDBACK,
+        temperature: TEMPERATURES.ANALYSIS,
         numCtx: numCtxFor("chat_nested"),
         timeoutMs: APP_CONSTANTS.AI_JOB_MATCH_TIMEOUT_MS,
         writer: ctx.writer,

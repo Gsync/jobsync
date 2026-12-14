@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { zodSchema } from "ai";
 import {
   ImportContactInfoSchema,
   ImportExperienceSchema,
@@ -280,5 +281,26 @@ describe("ResumeImportSchema", () => {
     if (result.success) {
       expect(result.data.unrecognizedSections).toEqual(["Projects", "Awards"]);
     }
+  });
+});
+
+// --- JSON schema sent to the model ---
+
+// Ollama turns this schema into a grammar; qwen3.5:9b skips any key it
+// does not require, which dropped the contact card and every location.
+describe("ResumeImportSchema as sent to the model", () => {
+  it("requires contactInfo and every experience/education location", async () => {
+    const json = (await zodSchema(ResumeImportSchema).jsonSchema) as any;
+    expect(json.required).toContain("contactInfo");
+    expect(json.properties.experience.items.required).toContain("location");
+    expect(json.properties.education.items.required).toContain("location");
+  });
+});
+
+describe("ResumeImportSchema contactInfo", () => {
+  it("falls back to an empty object when the model omits it", () => {
+    const result = ResumeImportSchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.contactInfo).toEqual({});
   });
 });

@@ -6,6 +6,7 @@ const SUITES = [
   "eval:resume-review",
   "eval:job-match",
   "eval:automation-match",
+  "eval:api-match",
   "eval:cover-letter",
   "eval:resume-import",
   "eval:mcp-tools",

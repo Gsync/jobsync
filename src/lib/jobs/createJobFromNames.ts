@@ -1,21 +1,18 @@
-import MarkdownIt from "markdown-it";
 import { addDays } from "date-fns";
-import prisma from "@/lib/db";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { normalizeJobUrl } from "@/lib/scraper/utils";
 import {
-  findExistingJobByUrl,
-  toDuplicateJobRef,
+  findDuplicateJob,
   type DuplicateJobRef,
+  type DuplicateLookup,
 } from "@/lib/jobs/jobDedupe";
 import { createJobRecord } from "@/lib/jobs/createJobRecord";
 import { companyBlockMessage, findCompanyBlock } from "@/lib/jobs/companyBlock";
 import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
+import { renderJobMarkdown } from "@/lib/jobs/jobMarkdown";
 import type { CompanyBlock, DescriptionCompleteness } from "@/models/job.model";
 import { serializeByUser } from "@/lib/jobs/serializeByUser";
 import {
-  findCompany,
-  findJobTitle,
   resolveCompany,
   resolveJobTitle,
   resolveLocation,
@@ -26,10 +23,6 @@ import {
   resolveTags,
   type ResolvedEntity,
 } from "./resolve";
-
-// html:false escapes any raw HTML in the input; TipTapContentViewer further
-// strips unrecognized tags, so the stored/rendered description is safe.
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true });
 
 export interface CreateJobFromNamesInput {
   company: string;
@@ -154,7 +147,7 @@ export async function createJobFromNames(
       // Markdown-rendered here, unlike UI-created jobs which store raw
       // Tiptap HTML directly — both are valid HTML for TipTapContentViewer,
       // but don't assume Tiptap-specific structure when reading this field.
-      description: md.render(jobDescription),
+      description: renderJobMarkdown(jobDescription),
       jobType: jobTypeValue,
       workplaceType: workplaceTypeValue,
       userId,
@@ -177,87 +170,19 @@ export async function createJobFromNames(
   });
 }
 
-interface DuplicateLookup {
-  userId: string;
-  company: string;
-  jobTitle: string;
-  jobUrl?: string;
-}
-
 // Read-only: names are looked up, never created, before the check
 async function findDuplicate(
   lookup: DuplicateLookup,
   onStep?: (step: CreateJobStep) => void,
 ): Promise<CreateJobFromNamesResult | null> {
-  const { userId, company, jobTitle, jobUrl } = lookup;
-  const [foundCompany, foundTitle] = await Promise.all([
-    findCompany(company, userId),
-    findJobTitle(jobTitle, userId),
-  ]);
-  onStep?.("duplicate");
-  const duplicate = await detectDuplicate({
-    userId,
-    companyId: foundCompany?.id,
-    jobTitleId: foundTitle?.id,
-    jobUrl,
-  });
+  const { duplicate, matched } = await findDuplicateJob(lookup, () => onStep?.("duplicate"));
   if (!duplicate) return null;
-
-  const matched = [foundCompany, foundTitle].filter((r): r is ResolvedEntity => r !== null);
   return {
     created: false,
     duplicateOf: duplicate,
     resolutions: matched,
     message: buildDuplicateMessage(duplicate, matched),
   };
-}
-
-interface DuplicateQuery {
-  userId: string;
-  companyId?: string;
-  jobTitleId?: string;
-  jobUrl?: string;
-}
-
-async function detectDuplicate(
-  query: DuplicateQuery,
-): Promise<DuplicateJobRef | null> {
-  const { userId, companyId, jobTitleId, jobUrl } = query;
-  // Tier 1 — URL match (no time window). Uses the same canonical key as
-  // automation dedup (jobDedupeKey folds host case, leading "www.", param
-  // order, and tracking params), so URL variants of the same posting are
-  // caught — not just exact-string matches.
-  if (jobUrl) {
-    const byUrl = await findExistingJobByUrl(userId, jobUrl);
-    if (byUrl) return byUrl;
-  }
-
-  // A company or title not yet in the Library can't have a saved job
-  if (!companyId || !jobTitleId) return null;
-
-  // Tier 2 — company + title within window. Location is not compared:
-  // spellings vary ("Toronto, ON" vs "Toronto, Ontario"), so it is reported
-  // in the message and the agent decides via allowDuplicate.
-  const windowDays = APP_CONSTANTS.MCP_DUPLICATE_WINDOW_DAYS;
-  const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
-  const byNameWindow = await prisma.job.findFirst({
-    where: {
-      userId,
-      companyId,
-      jobTitleId,
-      createdAt: { gte: since },
-    },
-    select: {
-      id: true,
-      createdVia: true,
-      Status: { select: { value: true } },
-      JobTitle: { select: { label: true } },
-      Company: { select: { label: true } },
-      Location: { select: { label: true } },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
-  return byNameWindow ? toDuplicateJobRef(byNameWindow) : null;
 }
 
 function buildSuccessMessage(

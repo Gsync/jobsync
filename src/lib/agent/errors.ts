@@ -1,12 +1,11 @@
 import {
-  APICallError,
   InvalidToolApprovalError,
   InvalidToolInputError,
   NoSuchToolError,
-  RetryError,
   ToolCallNotFoundForApprovalError,
 } from "ai";
-import { AIUnavailableError, MissingCredentialError } from "@/lib/ai";
+import { AIUnavailableError } from "@/lib/ai";
+import { classifyAiError } from "@/lib/ai/classifyError";
 import { PROVIDER_REGISTRY } from "@/lib/ai/provider-registry";
 import { log } from "@/lib/telemetry";
 
@@ -24,14 +23,6 @@ function nameOf(error: unknown): string {
   return error instanceof Error ? error.name : "";
 }
 
-// A retryable status arrives wrapped: the SDK exhausts its retries and throws
-// a RetryError whose lastError carries the provider's status code.
-function statusOf(error: unknown): number | undefined {
-  if (RetryError.isInstance?.(error)) return statusOf(error.lastError);
-  if (APICallError.isInstance?.(error)) return error.statusCode;
-  return undefined;
-}
-
 /**
  * One mapping shared by the route's pre-stream catch and by
  * toUIMessageStreamResponse's onError, so the same failure reads the same on
@@ -45,6 +36,7 @@ export function mapAgentError(
   const model = context.model;
   const message = messageOf(error);
   const name = nameOf(error);
+  const { kind, status } = classifyAiError(error);
 
   // Always log the real error; only the mapped string crosses the wire.
   log.error("[agent-chat] error", {
@@ -54,7 +46,7 @@ export function mapAgentError(
 
   if (error instanceof AIUnavailableError) return error.message;
 
-  if (error instanceof MissingCredentialError) {
+  if (kind === "missingCredential") {
     const entry = PROVIDER_REGISTRY[provider];
     if (entry?.credentialType === "base-url") {
       return `No base URL is set for ${entry.displayName}. Add one in Settings → API Keys, or switch provider.`;
@@ -62,11 +54,7 @@ export function mapAgentError(
     return `No API key is set for ${provider}. Add one in Settings, or switch provider.`;
   }
 
-  if (
-    name === "AbortError" ||
-    name === "TimeoutError" ||
-    /aborted|abort signal/i.test(message)
-  ) {
+  if (kind === "aborted" || kind === "timeout") {
     return "That response was stopped or took too long. Ask again to retry.";
   }
 
@@ -78,15 +66,13 @@ export function mapAgentError(
     return "That proposal has expired — the server no longer recognizes it. Use Clear and ask again.";
   }
 
-  if (/fetch failed|ECONNREFUSED|ENOTFOUND|ECONNRESET/i.test(message)) {
+  if (kind === "unreachable") {
     return `Cannot reach ${provider}. Make sure the service is running, or switch provider in Settings.`;
   }
 
-  if (provider === "openai-compatible" && /context length|context size|exceeds the available context|tokens to keep/i.test(message)) {
+  if (provider === "openai-compatible" && kind === "contextExceeded") {
     return `The prompt is longer than the context ${model ?? "the model"} was loaded with. Raise its context length to at least 16k in your server.`;
   }
-
-  const status = statusOf(error);
 
   if (status === 429) {
     return `${provider}${model ? ` / ${model}` : ""} is rate-limited right now. Wait a moment and ask again, or pick another model in Settings.`;
@@ -100,12 +86,7 @@ export function mapAgentError(
     return `${provider} rejected the API key. Re-save it in Settings.`;
   }
 
-  // OpenRouter phrases this as a 404 from its tool-compatibility routing step
-  if (
-    /does not support tools|no endpoints found that support tool|tool (use|calling) (is )?not supported|no tools support/i.test(
-      message,
-    )
-  ) {
+  if (kind === "toolsUnsupported") {
     return `${provider}${model ? ` / ${model}` : ""} cannot use tools, so it cannot review a resume, match a job, write a cover letter or add a job. Pick a tool-capable model in Settings.`;
   }
 

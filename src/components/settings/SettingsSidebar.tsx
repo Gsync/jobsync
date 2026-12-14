@@ -18,6 +18,8 @@ const SETTINGS_SECTIONS: {
   { id: "data", label: "Data", icon: Database },
 ];
 
+export const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id);
+
 interface SettingsSidebarProps {
   activeSection: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;

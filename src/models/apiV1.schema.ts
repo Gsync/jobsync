@@ -20,6 +20,7 @@ export type ApiV1PingResponse = {
 
 // Entity names stay under the (value, createdBy) unique index's size cap.
 const NAME_MAX = 200;
+const DESCRIPTION_MAX = 50_000;
 
 const blankToUndefined = (v: string) => (v === "" ? undefined : v);
 
@@ -58,7 +59,7 @@ export const ApiV1AddJobSchema = z.object({
   jobTitle: text("jobTitle", { required: true, max: NAME_MAX }).refine(
     ...usableName("jobTitle"),
   ),
-  jobDescription: text("jobDescription", { max: 50_000 })
+  jobDescription: text("jobDescription", { max: DESCRIPTION_MAX })
     .transform((v) => (v === "" ? "N/A" : v))
     .default("N/A"),
   jobUrl: text("jobUrl")
@@ -114,3 +115,73 @@ export type ApiV1AddJobDuplicate = {
 };
 
 export type ApiV1RateLimited = { error: "Rate limit exceeded"; retryAfterSeconds: number };
+
+// Add-job's own fields, so the lookup validates exactly as a save would.
+export const ApiV1LookupSchema = ApiV1AddJobSchema.pick({
+  company: true,
+  jobTitle: true,
+  jobUrl: true,
+});
+
+export type ApiV1LookupJob = {
+  id: string;
+  title: string;
+  status: string;
+  applied: boolean;
+  savedAt: string;
+  appliedDate: string | null;
+  jobPath: string;
+};
+
+export type ApiV1LookupResponse = {
+  saved: (Omit<ApiV1LookupJob, "appliedDate"> & { company: string }) | null;
+  blocked: { company: string; reason: string } | null;
+  companyHistory: {
+    company: string;
+    total: number;
+    appliedCount: number;
+    jobs: ApiV1LookupJob[];
+  } | null;
+};
+
+// Add-job's description can't be picked: it turns a blank into "N/A"
+export const ApiV1MatchSchema = ApiV1AddJobSchema.pick({
+  jobTitle: true,
+  company: true,
+  location: true,
+  workplaceType: true,
+}).extend({
+  jobDescription: text("jobDescription", { required: true, max: DESCRIPTION_MAX }),
+});
+
+export const API_V1_MATCH_FAILURE_REASONS = [
+  "aiNotConfigured",
+  "aiCredentialMissing",
+  "noDefaultResume",
+  "resumeTooThin",
+  "descriptionTooShort",
+  "notAJobPosting",
+  "aiUnreachable",
+  "aiRateLimited",
+  "aiAuthRejected",
+  "aiModelUnavailable",
+  "aiContextExceeded",
+  "aiBusy",
+  "aiNoScore",
+  "aiTimeout",
+  "aiError",
+] as const;
+
+export type ApiV1MatchFailureReason = (typeof API_V1_MATCH_FAILURE_REASONS)[number];
+
+export type ApiV1MatchScored = {
+  matchScore: number;
+  resume: { id: string; title: string; resumePath: string };
+  model: { provider: string; providerName: string; name: string };
+};
+
+export type ApiV1MatchFailure = {
+  error: string;
+  reason: ApiV1MatchFailureReason;
+  fixPath?: string;
+};

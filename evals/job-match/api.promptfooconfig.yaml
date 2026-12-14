@@ -1,0 +1,69 @@
+description: API (score-only) job match prompt regression tests
+
+# The prompt POST /api/v1/match sends. temperature 0 matches
+# TEMPERATURES.SCORING; run with --repeat 5 to check every repeat stays in band.
+providers:
+  - id: openai:chat:deepseek-v4-flash
+    label: deepseek-v4-flash
+    config:
+      apiBaseUrl: https://api.deepseek.com
+      apiKeyEnvar: DEEPSEEK_API_KEY
+      showThinking: false
+      temperature: 0
+      max_tokens: 4096
+
+  # Native /api/chat as the app; num_ctx is the api_match surface's chat size
+  - id: ollama:chat:qwen3.5:9b
+    label: ollama-qwen3.5-9b
+    config:
+      temperature: 0
+      think: false
+      num_ctx: 16384
+
+  # Any OpenAI-compatible local server (oMLX, LM Studio, ...). Run with
+  # --openai-compatible to use it in place of Ollama.
+  - id: openai:chat:{{ env.EVAL_OPENAI_COMPATIBLE_MODEL | default('Qwen3.5-9B-MLX-4bit') }}
+    label: openai-compatible
+    config:
+      apiBaseUrl: "{{ env.EVAL_OPENAI_COMPATIBLE_BASE_URL | default('http://localhost:8000/v1') }}"
+      apiKey: none
+      # Same as the app's openaiCompatible providerOptions for this surface
+      passthrough:
+        chat_template_kwargs:
+          enable_thinking: false
+      temperature: 0
+      max_tokens: 4096
+
+prompts:
+  - file://./api-prompt.ts
+
+tests:
+  - description: Backend resume vs matching backend JD - strong fit, score line only
+    vars:
+      resumeText: file://./fixtures/backend-resume.txt
+      jobDescription: file://./fixtures/backend-job.txt
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertScoreLineOnly
+      - type: javascript
+        value: file://./assertions.ts:assertApiStrongMatchHigh
+
+  - description: Marketing resume vs backend JD - weak fit, still scored as a posting
+    vars:
+      resumeText: file://./fixtures/marketing-resume.txt
+      jobDescription: file://./fixtures/backend-job.txt
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertJobPostingScored
+      - type: javascript
+        value: file://./assertions.ts:assertScoreLineOnly
+      - type: javascript
+        value: file://./assertions.ts:assertApiWeakMatchLow
+
+  - description: Job search results page - not a posting, answers Score none
+    vars:
+      resumeText: file://./fixtures/backend-resume.txt
+      jobDescription: file://./fixtures/search-results-page.txt
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNotAJobPosting

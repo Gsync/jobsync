@@ -1,17 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v1/jobs/route";
+import { POST as LOOKUP } from "@/app/api/v1/jobs/lookup/route";
+import { POST as MATCH } from "@/app/api/v1/match/route";
 import { GET } from "@/app/api/v1/ping/route";
 import { createJobFromNames } from "@/lib/jobs/createJobFromNames";
+import { findCompanyBlock } from "@/lib/jobs/companyBlock";
+import { getCompanyHistory } from "@/lib/jobs/companyHistory";
+import { findDuplicateJob } from "@/lib/jobs/jobDedupe";
 import { resolveMcpToken } from "@/lib/mcp/auth";
 import { checkMcpRateLimit } from "@/lib/mcp/rate-limit";
-import { ApiV1AddJobSchema } from "@/models/apiV1.schema";
+import { scoreJobMatch } from "@/lib/apiV1/match/score";
+import { ApiV1AddJobSchema, ApiV1LookupSchema, ApiV1MatchSchema } from "@/models/apiV1.schema";
 import { contractViolations } from "./contract/contractCheck";
-import { V1_REQUESTS, V1_RESPONSES } from "./contract/v1.contract";
+import {
+  V1_LOOKUP_REQUESTS, V1_MATCH_REQUESTS, V1_REQUESTS, V1_RESPONSES,
+} from "./contract/v1.contract";
 
 vi.mock("@/lib/mcp/auth", () => ({ resolveMcpToken: vi.fn() }));
 vi.mock("@/lib/mcp/rate-limit", () => ({ checkMcpRateLimit: vi.fn() }));
 vi.mock("@/lib/jobs/createJobFromNames", () => ({ createJobFromNames: vi.fn() }));
-vi.mock("@/lib/telemetry", () => ({ log: { error: vi.fn() } }));
+vi.mock("@/lib/jobs/jobDedupe", () => ({ findDuplicateJob: vi.fn() }));
+vi.mock("@/lib/jobs/companyBlock", () => ({ findCompanyBlock: vi.fn() }));
+vi.mock("@/lib/jobs/companyHistory", () => ({ getCompanyHistory: vi.fn() }));
+// Only scoreJobMatch is faked, so the real matchOutcomeResponse builds the body
+vi.mock("@/lib/apiV1/match/score", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/apiV1/match/score")>()),
+  scoreJobMatch: vi.fn(),
+}));
+vi.mock("@/lib/telemetry", () => ({
+  log: { error: vi.fn() },
+  withSpan: (_name: string, _attrs: unknown, fn: (span: unknown) => unknown) =>
+    fn({ setAttrs() {}, end() {} }),
+}));
 vi.mock("@/lib/db", () => ({ default: {} }));
 
 const rule = "Preserve public v1 clients (wiki/api.md and root CLAUDE.md, Public API v1).";
@@ -21,6 +41,18 @@ const token = {
 };
 const minimal = { company: "Acme", jobTitle: "Engineer" };
 const headers = { authorization: "Bearer t", "content-type": "application/json" };
+
+function lookup(body: unknown) {
+  return LOOKUP(new Request("http://localhost/api/v1/jobs/lookup", {
+    method: "POST", headers, body: JSON.stringify(body),
+  }));
+}
+
+function match(body: unknown) {
+  return MATCH(new Request("http://localhost/api/v1/match", {
+    method: "POST", headers, body: JSON.stringify(body),
+  }));
+}
 
 function post(body: unknown) {
   return POST(new Request("http://localhost/api/v1/jobs", {
@@ -36,6 +68,7 @@ const responses = {
       duplicateOf: {
         id: "j1", title: "Engineer", company: "Acme",
         location: null, status: "draft", updatable: true,
+        applied: false, savedAt: new Date("2026-11-03T14:02:11Z"),
       },
     });
     return post(minimal);
@@ -61,6 +94,37 @@ const responses = {
     return post(minimal);
   },
   ping: () => GET(new Request("http://localhost/api/v1/ping", { headers })),
+  lookupEmpty: () => lookup(minimal),
+  lookupFound() {
+    const savedAt = new Date("2026-11-03T14:02:11Z");
+    vi.mocked(findDuplicateJob).mockResolvedValue({
+      matched: [],
+      duplicate: {
+        id: "j1", title: "Engineer", company: "Acme", location: null, status: "applied",
+        updatable: false, applied: true, savedAt,
+      },
+    });
+    vi.mocked(findCompanyBlock).mockResolvedValue({ company: "Acme", reason: "Ghosted" });
+    vi.mocked(getCompanyHistory).mockResolvedValue({
+      company: "Acme", total: 1, appliedCount: 1,
+      jobs: [{ id: "j0", title: "Developer", status: "rejected", applied: true, savedAt, appliedDate: null }],
+    });
+    return lookup(minimal);
+  },
+  matchScored() {
+    vi.mocked(scoreJobMatch).mockResolvedValue({
+      kind: "scored",
+      body: {
+        matchScore: 72, resume: { id: "r1", title: "Main", resumePath: "/dashboard/profile/resume/r1" },
+        model: { provider: "ollama", providerName: "Ollama", name: "qwen3.5:9b" },
+      },
+    });
+    return match(V1_MATCH_REQUESTS[0].body);
+  },
+  matchFailure() {
+    vi.mocked(scoreJobMatch).mockResolvedValue({ kind: "failed", reason: "noDefaultResume", ctx: {} });
+    return match(V1_MATCH_REQUESTS[0].body);
+  },
 } satisfies Record<keyof typeof V1_RESPONSES, () => Promise<Response>>;
 
 describe("public API v1 contract", () => {
@@ -70,6 +134,17 @@ describe("public API v1 contract", () => {
     vi.mocked(createJobFromNames).mockResolvedValue({
       created: true, jobId: "j1", descriptionCompleteness: "full", resolutions: [], message: "Saved",
     });
+    vi.mocked(findDuplicateJob).mockResolvedValue({ duplicate: null, matched: [] });
+    vi.mocked(findCompanyBlock).mockResolvedValue(null);
+    vi.mocked(getCompanyHistory).mockResolvedValue(null);
+  });
+
+  it.each(V1_LOOKUP_REQUESTS)("still accepts the $name lookup body", ({ body, parsed, source }) => {
+    expect(ApiV1LookupSchema.parse(body), source).toEqual(parsed);
+  });
+
+  it.each(V1_MATCH_REQUESTS)("still accepts the $name match body", ({ body, parsed, source }) => {
+    expect(ApiV1MatchSchema.parse(body), source).toEqual(parsed);
   });
 
   it.each(V1_REQUESTS)("still accepts the $name body", async ({ body, parsed, source }) => {

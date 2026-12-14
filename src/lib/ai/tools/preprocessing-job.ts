@@ -34,7 +34,7 @@ export type JobPreprocessingResult =
 
 // VALIDATION THRESHOLDS
 
-const MIN_CHAR_COUNT = 200;
+export const MIN_CHAR_COUNT = 200;
 const MAX_CHAR_COUNT = 50000;
 
 // JOB DESCRIPTION TO TEXT CONVERSION

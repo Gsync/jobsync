@@ -95,6 +95,12 @@ export const APP_CONSTANTS = {
   // local model can take minutes; too low cuts the stream mid-analysis.
   AI_JOB_MATCH_TIMEOUT_MS: 180_000,
 
+  // POST /api/v1/match. The extension waits 70 s, so the route stops at 60 s.
+  AI_API_MATCH_TIMEOUT_MS: 60_000,
+  AI_API_MATCH_DESCRIPTION_MAX_CHARS: 20_000, // trimmed from the end, every provider
+  AI_API_MATCH_OUTPUT_RESERVE_TOKENS: 2_048, // scores line plus a <think> block
+  AI_API_MATCH_BUSY_RETRY_AFTER_S: 10,
+
   // Cover letter generation timeout. Shorter than match/review because the
   // output is a single 250-400 word letter, not a multi-section analysis.
   AI_COVER_LETTER_TIMEOUT_MS: 120_000,
@@ -150,6 +156,7 @@ export const APP_CONSTANTS = {
 
   // MCP server settings
   MCP_DUPLICATE_WINDOW_DAYS: 60,
+  API_LOOKUP_HISTORY_LIMIT: 5, // other jobs at the company listed by the v1 lookup
   MCP_FIND_JOB_MAX_MATCHES: 20,
   MCP_LIST_JOBS_DEFAULT_LIMIT: 50,
   MCP_LIST_JOBS_MAX_LIMIT: 100,
@@ -497,4 +504,6 @@ export const TEMPERATURES = {
   ANALYSIS: 0.1,
   /** Temperature for feedback agents (slightly higher for creativity) */
   FEEDBACK: 0.3,
+  /** Temperature for score-only calls and extraction (same input, same output) */
+  SCORING: 0,
 } as const;

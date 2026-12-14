@@ -108,7 +108,7 @@ describe("review_resume agent tool", () => {
     const args = streamText.mock.calls[0][0];
     expect(args.instructions).toBe(RESUME_REVIEW_SYSTEM_PROMPT);
     expect(args.prompt).toBe(buildResumeReviewPrompt(LONG_RESUME));
-    expect(args.temperature).toBe(TEMPERATURES.FEEDBACK);
+    expect(args.temperature).toBe(TEMPERATURES.ANALYSIS);
     expect(args.providerOptions.ollama.options.num_ctx).toBe(
       APP_CONSTANTS.AGENT_CHAT_NUM_CTX,
     );

@@ -1,6 +1,6 @@
 description: Resume review prompt regression tests
 
-# temperature 0.3 matches TEMPERATURES.FEEDBACK, which review_resume sends.
+# temperature 0.1 matches TEMPERATURES.ANALYSIS, which review_resume sends.
 providers:
   - id: openai:chat:deepseek-v4-flash
     label: deepseek-v4-flash
@@ -8,13 +8,13 @@ providers:
       apiBaseUrl: https://api.deepseek.com
       apiKeyEnvar: DEEPSEEK_API_KEY
       showThinking: false
-      temperature: 0.3
+      temperature: 0.1
       max_tokens: 8192
 
   - id: ollama:chat:qwen3.5:9b
     label: ollama-qwen3.5-9b
     config:
-      temperature: 0.3
+      temperature: 0.1
       think: false
       num_ctx: 16384
       num_predict: 8192
@@ -30,7 +30,7 @@ providers:
       passthrough:
         chat_template_kwargs:
           enable_thinking: false
-      temperature: 0.3
+      temperature: 0.1
       max_tokens: 8192
 
 prompts:

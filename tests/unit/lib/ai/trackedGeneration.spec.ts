@@ -45,7 +45,11 @@ it("returns the generation and records its usage once with the provider's defaul
   expect(generateText.mock.calls[0][0]).toStrictEqual({
     model: input.ai.model, instructions: input.system, prompt: input.prompt,
     temperature: input.temperature, abortSignal,
-    providerOptions: { openaiCompatible: { chat_template_kwargs: { enable_thinking: false } } },
+    providerOptions: {
+      ollama: { options: { temperature: input.temperature } },
+      openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
+    },
+    include: { responseBody: true },
   });
   expect(startAiCall).toHaveBeenCalledExactlyOnceWith({
     userId: input.userId, feature: input.feature, provider: "ollama", model: "local",
@@ -66,7 +70,7 @@ it("sends and records an explicit Ollama context size", async () => {
   generateText.mockResolvedValueOnce(result);
   await runTrackedGeneration({ ...input, ai: { ...input.ai, numCtx: 4096 } });
   expect(generateText.mock.calls[0][0].providerOptions).toEqual({
-    ollama: { options: { num_ctx: 4096 } },
+    ollama: { options: { num_ctx: 4096, temperature: input.temperature } },
     openaiCompatible: { chat_template_kwargs: { enable_thinking: false } },
   });
   expect(startAiCall).toHaveBeenCalledWith(expect.objectContaining({ numCtx: 4096 }));
@@ -86,4 +90,39 @@ it("classifies a cancelled generation as stopped", async () => {
   await expect(runTrackedGeneration({ ...input, abortSignal })).rejects.toBe(abortSignal.reason);
   expect(finish).toHaveBeenCalledExactlyOnceWith({ error: abortSignal.reason, abortedBy: abortSignal });
   expect(statusOf(finish.mock.calls[0][0])).toBe("stopped");
+});
+
+it("adds Ollama timings to the generation span and returns them", async () => {
+  const body = { done: true, prompt_eval_count: 900, load_duration: 2e9, prompt_eval_duration: 3e9, eval_duration: 1e9 };
+  generateText.mockResolvedValueOnce({ ...result, response: { body } });
+  const generated = await runTrackedGeneration(input);
+  expect(setAttrs).toHaveBeenCalledWith(expect.objectContaining({
+    "jobsync.ollama.load_ms": 2000, "jobsync.ollama.prompt_eval_ms": 3000,
+    "jobsync.ollama.prompt_eval_tokens": 900, "jobsync.ollama.eval_ms": 1000,
+  }));
+  expect(generated.ollama?.promptEvalTokens).toBe(900);
+});
+
+it("adds no Ollama attributes for an OpenAI-shaped body", async () => {
+  generateText.mockResolvedValueOnce({ ...result, response: { body: { id: "chatcmpl-1", choices: [] } } });
+  const generated = await runTrackedGeneration(input);
+  const keys = Object.keys(setAttrs.mock.calls[0][0]);
+  expect(keys.some((key) => key.startsWith("jobsync.ollama."))).toBe(false);
+  expect(generated.ollama).toBeUndefined();
+});
+
+it("keeps the response body only for Ollama", async () => {
+  generateText.mockResolvedValue(result);
+  await runTrackedGeneration(input);
+  await runTrackedGeneration({ ...input, ai: { ...input.ai, provider: "openai" } });
+  expect(generateText.mock.calls[0][0].include).toEqual({ responseBody: true });
+  expect(generateText.mock.calls[1][0]).not.toHaveProperty("include");
+});
+
+it("passes maxRetries only when given", async () => {
+  generateText.mockResolvedValue(result);
+  await runTrackedGeneration({ ...input, maxRetries: 0 });
+  await runTrackedGeneration(input);
+  expect(generateText.mock.calls[0][0].maxRetries).toBe(0);
+  expect(generateText.mock.calls[1][0]).not.toHaveProperty("maxRetries");
 });

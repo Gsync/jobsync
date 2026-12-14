@@ -4,6 +4,7 @@ import { buildLlmMatchData } from "@/lib/ai/jobMatch/matchResult";
 import db from "@/lib/db";
 import { requireUser } from "../shared";
 import { runTrackedGeneration } from "@/lib/ai/trackedGeneration";
+import { TEMPERATURES } from "@/lib/constants";
 import {
   getModel,
   parseJobMatch,
@@ -90,7 +91,7 @@ export async function analyzeDiscoveredJob(jobId: string): Promise<{
       ai: { ...ai, model },
       system: JOB_MATCH_SYSTEM_PROMPT,
       prompt: promptText,
-      temperature: 0.3,
+      temperature: TEMPERATURES.ANALYSIS,
       attrs: {
         ...inputSizeAttrs({
           resumeChars: resumePre.data.normalizedText.length,

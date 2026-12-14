@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import { jobDedupeKey, normalizeJobUrl } from "@/lib/scraper/utils";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { entityLabelValue } from "@/lib/jobs/canonicalize";
+import { findCompany, findJobTitle, type ResolvedEntity } from "@/lib/jobs/resolve";
 
 export interface ExistingJobRef {
   id: string;
@@ -15,6 +16,8 @@ export interface DuplicateJobRef extends ExistingJobRef {
   location: string | null;
   status: string;
   updatable: boolean;
+  applied: boolean;
+  savedAt: Date;
 }
 
 // Builds a dedupe-key -> job identity map over a user's saved jobs, using the
@@ -62,6 +65,8 @@ const existingJobByUrlSelect = {
   id: true,
   jobUrl: true,
   createdVia: true,
+  applied: true,
+  createdAt: true,
   Status: { select: { value: true } },
   JobTitle: { select: { label: true } },
   Company: { select: { label: true } },
@@ -71,6 +76,8 @@ const existingJobByUrlSelect = {
 interface DuplicateJobRow {
   id: string;
   createdVia: string | null;
+  applied: boolean;
+  createdAt: Date;
   Status: { value: string };
   JobTitle: { label: string };
   Company: { label: string };
@@ -85,6 +92,8 @@ export function toDuplicateJobRef(job: DuplicateJobRow): DuplicateJobRef {
     location: job.Location?.label ?? null,
     status: job.Status.value,
     updatable: job.createdVia != null,
+    applied: job.applied,
+    savedAt: job.createdAt,
   };
 }
 
@@ -113,6 +122,85 @@ export async function findExistingJobByUrl(
     if (jobDedupeKey({ url: job.jobUrl }) === key) return toDuplicateJobRef(job);
   }
   return null;
+}
+
+export interface DuplicateLookup {
+  userId: string;
+  company: string;
+  jobTitle: string;
+  jobUrl?: string;
+}
+
+// Add-job's duplicate rule, shared with the v1 lookup. Read-only: names are
+// looked up, never created, before the check.
+export async function findDuplicateJob(
+  lookup: DuplicateLookup,
+  onNamesFound?: () => void,
+): Promise<{ duplicate: DuplicateJobRef | null; matched: ResolvedEntity[] }> {
+  const { userId, company, jobTitle, jobUrl } = lookup;
+  const [foundCompany, foundTitle] = await Promise.all([
+    findCompany(company, userId),
+    findJobTitle(jobTitle, userId),
+  ]);
+  onNamesFound?.();
+  const duplicate = await detectDuplicate({
+    userId,
+    companyId: foundCompany?.id,
+    jobTitleId: foundTitle?.id,
+    jobUrl,
+  });
+  const matched = [foundCompany, foundTitle].filter((r): r is ResolvedEntity => r !== null);
+  return { duplicate, matched };
+}
+
+interface DuplicateQuery {
+  userId: string;
+  companyId?: string;
+  jobTitleId?: string;
+  jobUrl?: string;
+}
+
+async function detectDuplicate(
+  query: DuplicateQuery,
+): Promise<DuplicateJobRef | null> {
+  const { userId, companyId, jobTitleId, jobUrl } = query;
+  // Tier 1 — URL match (no time window). Uses the same canonical key as
+  // automation dedup (jobDedupeKey folds host case, leading "www.", param
+  // order, and tracking params), so URL variants of the same posting are
+  // caught — not just exact-string matches.
+  if (jobUrl) {
+    const byUrl = await findExistingJobByUrl(userId, jobUrl);
+    if (byUrl) return byUrl;
+  }
+
+  // A company or title not yet in the Library can't have a saved job
+  if (!companyId || !jobTitleId) return null;
+
+  // Tier 2 — company + title within window. Location is not compared:
+  // spellings vary ("Toronto, ON" vs "Toronto, Ontario"), so it is reported
+  // in the message and the agent decides via allowDuplicate.
+  const windowDays = APP_CONSTANTS.MCP_DUPLICATE_WINDOW_DAYS;
+  const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+  const byNameWindow = await prisma.job.findFirst({
+    where: {
+      userId,
+      companyId,
+      jobTitleId,
+      createdAt: { gte: since },
+    },
+    select: {
+      id: true,
+      createdVia: true,
+      applied: true,
+      createdAt: true,
+      Status: { select: { value: true } },
+      JobTitle: { select: { label: true } },
+      Company: { select: { label: true } },
+      Location: { select: { label: true } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  return byNameWindow ? toDuplicateJobRef(byNameWindow) : null;
 }
 
 export interface JobNameLookup {

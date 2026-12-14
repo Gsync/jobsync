@@ -14,6 +14,9 @@ import { stripThinking } from "@/lib/ai/stripThinking";
 const SCORES_RE =
   /SCORES:\s*match=(\d+)\s+recommendation=(strong|good|partial|weak)/i;
 
+// The API's "Score: 72" line; tolerates markdown and a copied <placeholder>
+const API_SCORE_RE = /\bScore:[\s*_`]*<?(\d+)/i;
+
 const RECOMMENDATION_LABELS: Record<string, JobMatchRecommendation> = {
   strong: "strong match",
   good: "good match",
@@ -42,4 +45,19 @@ export function parseJobMatch(raw: string): JobMatchResult {
   body = body.replace(/^\s+/, "");
 
   return { scores, body };
+}
+
+export function parseMatchScore(raw: string): number | undefined {
+  const match = stripThinking(raw).match(API_SCORE_RE);
+  return match ? Math.max(0, Math.min(100, Number(match[1]))) : undefined;
+}
+
+// The score-only prompt answers "Score: none" for a page that is not a
+// posting; a small model may add prose after it, so only the first line counts.
+export function isNotAJobPosting(raw: string): boolean {
+  const text = stripThinking(raw);
+  if (API_SCORE_RE.test(text)) return false;
+  const firstLine = text.split("\n").find((line) => line.trim() !== "") ?? "";
+  // API_SCORE_RE matches inside markdown emphasis, so the none line does too
+  return /^[*_`]*Score:[\s*_`]*none(?![a-z0-9])/i.test(firstLine.trim());
 }
