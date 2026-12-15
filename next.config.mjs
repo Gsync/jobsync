@@ -2,6 +2,8 @@
 const nextConfig = {
   output: "standalone",
   devIndicators: false,
+  // Avoid reload loops on warm dev restarts (vercel/next.js#100251).
+  experimental: { turbopackFileSystemCacheForDev: false },
   // Nothing uses next/image; unoptimized makes /_next/image 404 before sharp
   images: { unoptimized: true },
   outputFileTracingExcludes: {
