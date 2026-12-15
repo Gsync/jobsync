@@ -167,6 +167,14 @@ When you add a job with a substantial description and you've set a **default res
 
 #### 2. Add it to your MCP client
 
+**Let your agent set it up.** Agents that can edit their own config, such as Claude Code, Codex and Hermes, can connect themselves. You need a running JobSync instance, on your own machine or a homelab server, that the agent's computer can reach, plus the token from step 1. Paste this into the agent:
+
+> Read https://raw.githubusercontent.com/Gsync/jobsync/main/skills/jobsync-mcp/SKILL.md and follow it to connect JobSync.
+
+It asks for your JobSync URL, lets you paste the token or store it yourself, writes the config and tells you how to apply it. In Claude Desktop it gives you the JSON to paste instead. To keep the skill around for troubleshooting later, copy the [`skills/jobsync-mcp`](skills/jobsync-mcp) folder into your agent's skills directory.
+
+Or add it by hand:
+
 <details>
 <summary><strong>Claude Desktop</strong></summary>
 
@@ -182,8 +190,9 @@ When you add a job with a substantial description and you've set a **default res
         "mcp-remote",
         "http://<your-jobsync-url>/api/mcp",
         "--header",
-        "Authorization: Bearer <your-token>"
-      ]
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <your-token>" }
     }
   }
 }

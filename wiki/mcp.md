@@ -3,7 +3,7 @@ type: how-to
 title: MCP Access
 description: Connecting an external AI agent such as Claude Desktop to JobSync over MCP — generating a token, adding the connector, the tools an agent gets, and the limits.
 feature: mcp
-tags: [mcp, claude desktop, agent, connector, personal access token, integration, add job from chat, mcp-remote, streamable-http, token, revoke]
+tags: [mcp, skill, setup, claude desktop, agent, connector, personal access token, integration, add job from chat, mcp-remote, streamable-http, token, revoke]
 aliases: [model context protocol, connect claude, claude desktop integration, api token, personal access token, agent access, external agent]
 status: stable
 stale_after: 2027-09-02
@@ -42,8 +42,9 @@ Open Claude Desktop, go to **Settings → Developer → Edit Config** to open `c
         "mcp-remote",
         "http://<your-jobsync-url>/api/mcp",
         "--header",
-        "Authorization: Bearer <your-token>"
-      ]
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <your-token>" }
     }
   }
 }
@@ -70,6 +71,16 @@ Use the streamable-HTTP snippet instead — clients such as OpenClaw and Hermes 
 ```
 
 Both snippets are shown in the token dialog with your real URL and token already filled in, so copying from there is safer than typing this out.
+
+## Can my agent set up the connection for me?
+
+Yes, if your agent can edit its own config, as Claude Code, Codex and Hermes can. Paste this into it:
+
+> Read https://raw.githubusercontent.com/Gsync/jobsync/main/skills/jobsync-mcp/SKILL.md and follow it to connect JobSync.
+
+The agent asks for your JobSync URL, then lets you choose how to hand over the token: paste it in the chat and the agent writes it into its own config, or store it yourself so the agent never sees it. It then checks the connection. In Claude Desktop, which can't edit its own config, the agent gives you the full JSON to paste instead.
+
+To keep the instructions available for later, such as troubleshooting a connection after a token expires, copy the `skills/jobsync-mcp` folder from the JobSync repository into your agent's skills directory.
 
 ## Which tools does a connected agent get?
 

@@ -107,9 +107,26 @@ function TokenRevealDialog({
     }
   })();
 
-  const claudeSnippet = `npx mcp-remote ${mcpUrl} --header "Authorization: Bearer ${token}"${
-    isInsecureNonLocalhost ? " --allow-http" : ""
-  }`;
+  // Token in env, not args: Claude Desktop on Windows doesn't escape spaces in args
+  const claudeSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        jobsync: {
+          command: "npx",
+          args: [
+            "mcp-remote",
+            mcpUrl,
+            "--header",
+            "Authorization:${AUTH_HEADER}",
+            ...(isInsecureNonLocalhost ? ["--allow-http"] : []),
+          ],
+          env: { AUTH_HEADER: `Bearer ${token}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
