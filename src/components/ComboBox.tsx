@@ -34,6 +34,7 @@ interface ComboboxProps {
     disabled?: boolean;
   };
   onCreate?: (label: string) => Promise<string>;
+  stripLegalSuffix?: boolean;
   clearable?: boolean;
   freeText?: boolean;
   label?: string;
@@ -42,15 +43,16 @@ interface ComboboxProps {
   fullWidth?: boolean;
 }
 
-function searchOptions(options: readonly ComboOption[], query: string) {
+function searchOptions(options: readonly ComboOption[], query: string, stripLegalSuffix: boolean) {
   if (!query) return { results: options, exact: false };
 
+  const key = stripLegalSuffix ? canonicalizeEntityValue(query, { stripLegalSuffix }) : query;
   const matches: ComboOption[] = [];
   let exact: ComboOption | undefined;
   for (const option of options) {
     const label = canonicalizeEntityValue(option.label);
     const value = canonicalizeEntityValue(option.value);
-    if (!exact && (label === query || value === query)) {
+    if (!exact && (label === query || value === key)) {
       exact = option;
     } else if (label.includes(query) || value.includes(query)) {
       matches.push(option);
@@ -63,6 +65,7 @@ export function Combobox({
   options,
   field: { name, value: selected, onChange, onBlur, ref, disabled },
   onCreate,
+  stripLegalSuffix = false,
   clearable,
   freeText,
   label,
@@ -76,7 +79,7 @@ export function Combobox({
   const text = search.trim();
   const query = canonicalizeEntityValue(text);
   const creatable = freeText || !!onCreate;
-  const { results, exact } = searchOptions(options, query);
+  const { results, exact } = searchOptions(options, query, stripLegalSuffix);
 
   function changeOpen(open: boolean) {
     setIsPopoverOpen(open);
@@ -123,7 +126,7 @@ export function Combobox({
             <span className="min-w-0 truncate">
               {selected
                 ? (options.find((option) => option.id === selected)?.label ??
-                  (freeText ? selected : null))
+                  (freeText ? selected : "Selection unavailable"))
                 : `Select ${displayName}`}
             </span>
 
@@ -136,6 +139,7 @@ export function Combobox({
         </FormControl>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={`Search ${displayName}`}
         className={cn(
           "p-0",
           fullWidth

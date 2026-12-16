@@ -32,7 +32,7 @@ Open **Automations** in the sidebar and click **Create Automation**. The wizard 
 
 At least one company is required. Everything else has a working default, but defaults alone will not give you good results.
 
-If you have built a watchlist, the company picker in step 2 shows a **Watched** group at the top listing the companies you watch on that automation's job board, with an **Add all watched** button that selects them in one click. Only companies on the matching board appear — a watchlist spanning all three providers contributes a different subset to each automation.
+In step 2, the company picker’s **Watched** group shows only companies you watch on this automation’s board. Click **Add all watched** to select them together. Use **Tab** to focus that button or a board link and **Enter** to activate it.
 
 ## Which companies can I track, and how many?
 

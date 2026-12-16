@@ -40,5 +40,9 @@ export function useComboOptions(
   };
 
   const local = added.filter((item) => !options.some((o) => o.id === item.id));
-  return { options: local.length ? [...local, ...options] : options, onCreate };
+  return {
+    options: local.length ? [...local, ...options] : options,
+    onCreate,
+    stripLegalSuffix: create === createOption.company,
+  };
 }

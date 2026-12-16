@@ -84,7 +84,7 @@ function Harness({
         render={({ field }) => (
           <FormItem>
             <Combobox
-              options={picker.options}
+              {...picker}
               field={{
                 ...field,
                 onChange: (v: string) => {
@@ -128,6 +128,29 @@ beforeEach(() => {
 });
 
 describe("Combobox search", () => {
+  it.each(["company", "workedAtCompany"])("matches legal suffixes for %s", async (name) => {
+    const { user, input, onChange } = await openCombobox({
+      name,
+      options: [{ id: "acme-id", label: "Acme Inc", value: "acme" }],
+    });
+    await user.type(input, "Acme LLC{Enter}");
+    expect(onChange).toHaveBeenCalledWith("acme-id");
+    expect(addCompany).not.toHaveBeenCalled();
+  });
+
+  it("shows an unavailable selection until its label loads again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<Harness onChange={onChange} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByText("Acme Corp"));
+    rerender(<Harness onChange={onChange} options={[]} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Selection unavailable");
+    rerender(<Harness onChange={onChange} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Acme Corp");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it("matches a displayed label even when the stored value drops the suffix", async () => {
     const { user, input, onChange } = await openCombobox({
       options: [{ id: "acme", label: "Acme Corp", value: "acme" }],
