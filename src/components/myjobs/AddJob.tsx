@@ -47,6 +47,7 @@ import {
 } from "../ui/input-group";
 import { redirect, useRouter, useSearchParams } from "next/navigation";
 import { Combobox } from "../ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { NotesCollapsibleSection } from "./NotesCollapsibleSection";
 import { CoverLetter, Resume } from "@/models/profile.model";
 import { getResumeList } from "@/actions/profile.actions";
@@ -145,6 +146,11 @@ export function AddJob({
     location: lastUsedLocation,
     source: lastUsedSource,
   };
+
+  const companyPicker = useComboOptions(companies, createOption.company);
+  const titlePicker = useComboOptions(jobTitles, createOption.title);
+  const locationPicker = useComboOptions(locations, createOption.location);
+  const sourcePicker = useComboOptions(jobSources, createOption.source);
 
   const form = useForm<z.infer<typeof AddJobFormSchema>>({
     resolver: zodResolver(AddJobFormSchema) as any,
@@ -300,7 +306,6 @@ export function AddJob({
     <span className="ml-auto text-xs leading-none text-muted-foreground">last used</span>
   );
 
-  // Combobox does not forward field.ref, so focus via the wrapper instead
   const jumpToField = (f: RequiredField) => {
     const el = document.getElementById(`add-job-field-${f}`);
     el?.scrollIntoView({ block: "center" });
@@ -398,9 +403,8 @@ export function AddJob({
                               </div>
                               <FormControl>
                                 <Combobox
-                                  options={jobTitles}
+                                  {...titlePicker}
                                   field={field}
-                                  creatable
                                   fullWidth
                                 />
                               </FormControl>
@@ -422,9 +426,8 @@ export function AddJob({
                               </div>
                               <FormControl>
                                 <Combobox
-                                  options={companies}
+                                  {...companyPicker}
                                   field={field}
-                                  creatable
                                   fullWidth
                                 />
                               </FormControl>
@@ -450,9 +453,8 @@ export function AddJob({
                               </div>
                               <FormControl>
                                 <Combobox
-                                  options={locations}
+                                  {...locationPicker}
                                   field={field}
-                                  creatable
                                   fullWidth
                                 />
                               </FormControl>
@@ -471,7 +473,7 @@ export function AddJob({
                             <Combobox
                               options={SALARY_RANGES}
                               field={field}
-                              creatable
+                              clearable
                               freeText
                               label="Salary Range"
                               fullWidth
@@ -617,9 +619,8 @@ export function AddJob({
                                   lastUsedHint}
                               </div>
                               <Combobox
-                                options={jobSources}
+                                {...sourcePicker}
                                 field={field}
-                                creatable
                                 fullWidth
                               />
                               <FormMessage />

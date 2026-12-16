@@ -21,6 +21,7 @@ import {
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Combobox } from "./ComboBox";
+import { type ComboOption, createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { DatePicker } from "./DatePicker";
 import { FormDialogFooter } from "./FormDialogFooter";
 import Loading from "./Loading";
@@ -30,7 +31,7 @@ import {
   AddContactFormSchema,
   type ContactFormValues,
 } from "@/models/addContactForm.schema";
-import type { Contact, ContactRef, ContactRole } from "@/models/contact.model";
+import type { Contact, ContactRef } from "@/models/contact.model";
 import type { Company, JobLocation } from "@/models/job.model";
 
 type AddContactProps = {
@@ -41,7 +42,7 @@ type AddContactProps = {
   setDialogOpen: (open: boolean) => void;
   companies: Company[];
   locations: JobLocation[];
-  roles: ContactRole[];
+  roles: readonly ComboOption[];
   prefillName?: string;
   prefillCompanyId?: string;
   hideTrigger?: boolean;
@@ -105,6 +106,10 @@ function AddContact({
     ...(prefillCompanyId ? { company: prefillCompanyId } : {}),
   };
 
+  const companyPicker = useComboOptions(companies, createOption.company);
+  const locationPicker = useComboOptions(locations, createOption.location);
+  const contactRolePicker = useComboOptions(roles, createOption.contactRole);
+
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(AddContactFormSchema),
     defaultValues: prefilled,
@@ -114,7 +119,7 @@ function AddContact({
 
   // The shared-history fields only make sense for a reference
   const roleId = useWatch({ control: form.control, name: "contactRole" });
-  const isReference = roles.some(
+  const isReference = contactRolePicker.options.some(
     (role) => role.id === roleId && role.value === REFERENCE_ROLE_VALUE,
   );
 
@@ -125,7 +130,7 @@ function AddContact({
     value: string,
   ) => {
     field.onChange(value);
-    const stillReference = roles.some(
+    const stillReference = contactRolePicker.options.some(
       (role) => role.id === value && role.value === REFERENCE_ROLE_VALUE,
     );
     if (stillReference) return;
@@ -313,7 +318,7 @@ function AddContact({
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Company</FormLabel>
-                    <Combobox options={companies} field={field} creatable fullWidth />
+                    <Combobox {...companyPicker} field={field} clearable fullWidth />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -325,7 +330,7 @@ function AddContact({
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Location</FormLabel>
-                    <Combobox options={locations} field={field} creatable fullWidth />
+                    <Combobox {...locationPicker} field={field} clearable fullWidth />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -338,12 +343,12 @@ function AddContact({
                   <FormItem className="flex flex-col">
                     <FormLabel>Role</FormLabel>
                     <Combobox
-                      options={roles}
+                      {...contactRolePicker}
+                      clearable
                       field={{
                         ...field,
                         onChange: (value: string) => onRoleChange(field, value),
                       }}
-                      creatable
                       fullWidth
                       label="role"
                     />
@@ -377,9 +382,9 @@ function AddContact({
                       <FormItem className="flex flex-col">
                         <FormLabel>Worked together at</FormLabel>
                         <Combobox
-                          options={companies}
+                          {...companyPicker}
+                          clearable
                           field={field}
-                          creatable
                           fullWidth
                           label="company"
                         />

@@ -13,7 +13,7 @@ stale_after: 2027-08-31
 
 ## How do I add a job manually?
 
-Open **Jobs** in the sidebar and click **Add Job** at the top-right of the Jobs card. The form is grouped into four parts — Role details, Tracking, Skills & documents and Job description — and required fields carry a red `*`. Job Title, Company, Job Location and Job Source are the fields you must fill in — each is a combo box that either picks an existing entry or creates a new one as you type, and Location and Source come pre-selected with whatever you used on your last job, marked "last used".
+Open **Jobs** in the sidebar and click **Add Job** at the top-right of the Jobs card. The form is grouped into four parts — Role details, Tracking, Skills & documents and Job description — and required fields carry a red `*`. Job Title, Company, Job Location and Job Source are the fields you must fill in — type to search and pick a result. If there’s no exact match, choose **Create** below the suggestions, even when similar names appear. Location and Source come pre-selected with whatever you used on your last job, marked "last used".
 
 Status, Due Date and Job Type are required too, but the form opens with them already set — Status on Draft, Due Date three days from today (with a hint such as "In 3 days") and Job Type on its first option; Workplace Type starts on Onsite and Job Description on the placeholder `N/A`. Status, Workplace Type and Job Type are one-click choices: the common statuses sit in a row and the rest (Rejected, Withdrawn and so on) are under **More**. Picking Applied fills Date Applied with today, and the form says so.
 

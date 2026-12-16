@@ -29,6 +29,8 @@ Click a contact's row to expand it — the expanded row shows their email, phone
 
 Open the job, go to its **Contacts** tab and click **Add Contact**. Pick the person and the role they played on *this* job, and save — the role is per link, so the same person can be the referrer on one job and the interviewer on another.
 
+If you create a role here, you can reuse it the next time you open **Add Contact**, even if you cancel the link.
+
 If the person is not in your contacts yet, the same tab's **New Contact** opens the full contact dialog with whatever you typed already in the Name field, so you can create the person and link them in one pass.
 
 Each linked contact shows their title, company, role, contact details and, when the person has one set, the date you last contacted them.
