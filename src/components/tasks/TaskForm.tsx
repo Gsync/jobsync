@@ -32,6 +32,7 @@ import { DatePicker } from "../DatePicker";
 import TiptapEditor from "../TiptapEditor";
 import { Input } from "../ui/input";
 import { Combobox } from "../ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { Slider } from "../ui/slider";
 import { ActivityType } from "@/models/activity.model";
 
@@ -61,6 +62,8 @@ export function TaskForm({
   onSaveAndStart,
 }: TaskFormProps) {
   const [isPending, startTransition] = useTransition();
+  const activityTypePicker = useComboOptions(activityTypes, createOption.activityType);
+
   const form = useForm<z.infer<typeof AddTaskFormSchema>>({
     resolver: zodResolver(AddTaskFormSchema),
     defaultValues: {
@@ -186,12 +189,9 @@ export function TaskForm({
                       <FormLabel>Activity Type</FormLabel>
                       <FormControl>
                         <Combobox
-                          options={activityTypes}
-                          field={{
-                            ...field,
-                            name: "activityType",
-                          }}
-                          creatable
+                          {...activityTypePicker}
+                          field={field}
+                          label="activityType"
                         />
                       </FormControl>
                       <FormMessage />

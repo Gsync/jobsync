@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, ChevronsUpDown, CirclePlus, Loader } from "lucide-react";
-import { ControllerRenderProps } from "react-hook-form";
+import { useState, useTransition, type RefCallback } from "react";
+import type { ComboOption } from "./combo-box/useComboOptions";
+import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -19,21 +21,21 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { useState, useTransition } from "react";
-import { delay } from "@/utils/delay";
-import { createLocation } from "@/actions/job.actions";
-import { JobForm } from "@/models/job.model";
-import { addCompany } from "@/actions/company.actions";
-import { createJobTitle } from "@/actions/jobtitle.actions";
 import { toastError } from "@/lib/toast";
-import { createActivityType } from "@/actions/activity.actions";
-import { createJobSource } from "@/actions/job.actions";
-import { createContactRole } from "@/actions/contactRole.actions";
 
 interface ComboboxProps {
-  options: any[];
-  field: ControllerRenderProps<any, any>;
-  creatable?: boolean;
+  options: readonly ComboOption[];
+  field: {
+    name: string;
+    value?: string | null;
+    onChange: (value: string) => void;
+    onBlur: () => void;
+    ref: RefCallback<HTMLButtonElement>;
+    disabled?: boolean;
+  };
+  onCreate?: (label: string) => Promise<string>;
+  stripLegalSuffix?: boolean;
+  clearable?: boolean;
   freeText?: boolean;
   label?: string;
   onSearchChange?: (search: string) => void;
@@ -41,117 +43,90 @@ interface ComboboxProps {
   fullWidth?: boolean;
 }
 
+function searchOptions(options: readonly ComboOption[], query: string, stripLegalSuffix: boolean) {
+  if (!query) return { results: options, exact: false };
+
+  const key = stripLegalSuffix ? canonicalizeEntityValue(query, { stripLegalSuffix }) : query;
+  const matches: ComboOption[] = [];
+  let exact: ComboOption | undefined;
+  for (const option of options) {
+    const label = canonicalizeEntityValue(option.label);
+    const value = canonicalizeEntityValue(option.value);
+    if (!exact && (label === query || value === key)) {
+      exact = option;
+    } else if (label.includes(query) || value.includes(query)) {
+      matches.push(option);
+    }
+  }
+  return { results: exact ? [exact, ...matches] : matches, exact: !!exact };
+}
+
 export function Combobox({
   options,
-  field,
-  creatable,
+  field: { name, value: selected, onChange, onBlur, ref, disabled },
+  onCreate,
+  stripLegalSuffix = false,
+  clearable,
   freeText,
   label,
   onSearchChange,
   fullWidth,
 }: ComboboxProps) {
-  // Placeholder text only; the accessible name comes from FormLabel/FormControl
-  const displayName = label ?? field.name;
-  const [newOption, setNewOption] = useState<string>("");
-  const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false);
-
+  const displayName = label ?? name;
+  const [search, setSearch] = useState("");
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const handleEnterKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
+  const text = search.trim();
+  const query = canonicalizeEntityValue(text);
+  const creatable = freeText || !!onCreate;
+  const { results, exact } = searchOptions(options, query, stripLegalSuffix);
 
-    // Scope to this Command; a global query matches other mounted cmdk lists
-    const hasHighlightedItem = !!e.currentTarget
-      .closest("[cmdk-root]")
-      ?.querySelector('[cmdk-item][aria-selected="true"]');
-
-    if (hasHighlightedItem) return;
-
-    if (!creatable) return;
-
-    const label = newOption.trim();
-    if (!label) return;
-
-    e.preventDefault();
-    onCreateOption(label);
-    setNewOption("");
-  };
-  const onCreateOption = (label: string) => {
-    if (!label) return;
-    // A free-text field has no reference record behind it — the typed text is
-    // itself the stored value, so there is nothing to create server-side.
-    if (freeText) {
-      // CommandEmpty's onClick passes the raw input; only Enter pre-trims
-      field.onChange(label.trim());
-      setIsPopoverOpen(false);
-      return;
+  function changeOpen(open: boolean) {
+    setIsPopoverOpen(open);
+    if (!open) {
+      setSearch("");
+      onBlur();
     }
+  }
+
+  function select(value: string) {
+    onChange(value);
+    changeOpen(false);
+  }
+
+  function create() {
+    if (isPending) return;
+    if (freeText) return select(text);
+    if (!onCreate) return;
     startTransition(async () => {
-      let response;
-      switch (field.name) {
-        case "company":
-          const res = await addCompany({ company: label });
-          response = res.data;
-          break;
-        case "title":
-          response = await createJobTitle(label);
-          break;
-        case "location":
-          const { data, success, message } = await createLocation(label);
-          if (!success) {
-            toastError(message);
-          }
-          response = data;
-          break;
-        case "source":
-          const sourceRes = await createJobSource(label);
-          if (!sourceRes.success) {
-            toastError(sourceRes.message);
-          }
-          response = sourceRes.data;
-          if (!sourceRes.success) return;
-          break;
-        case "workedAtCompany":
-          const workedRes = await addCompany({ company: label });
-          response = workedRes.data;
-          break;
-        case "contactRole":
-          const roleRes = await createContactRole(label);
-          if (!roleRes.success) {
-            toastError(roleRes.message);
-            return;
-          }
-          response = roleRes.data;
-          break;
-        case "activityType":
-          response = await createActivityType(label);
-          break;
-        default:
-          break;
+      try {
+        select(await onCreate(text));
+      } catch (error) {
+        toastError(error instanceof Error ? error.message : "Could not create option.");
       }
-      if (!response?.id) return;
-      options.unshift(response);
-      field.onChange(response.id);
-      setIsPopoverOpen(false);
     });
-  };
+  }
 
   return (
-    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen} modal>
+    <Popover open={isPopoverOpen} onOpenChange={isPending ? undefined : changeOpen} modal>
       <PopoverTrigger asChild>
         <FormControl>
           <Button
+            ref={ref}
+            disabled={disabled}
+            onBlur={() => !isPopoverOpen && onBlur()}
             variant="outline"
             role="combobox"
             className={cn(
               "justify-between",
               fullWidth ? "w-full" : "md:w-[240px] lg:w-[280px]",
-              !field.value && "text-muted-foreground"
+              !selected && "text-muted-foreground"
             )}
           >
             <span className="min-w-0 truncate">
-              {field.value
-                ? (options.find((option) => option.id === field.value)?.label ??
-                  (freeText ? field.value : null))
+              {selected
+                ? (options.find((option) => option.id === selected)?.label ??
+                  (freeText ? selected : "Selection unavailable"))
                 : `Select ${displayName}`}
             </span>
 
@@ -164,6 +139,7 @@ export function Combobox({
         </FormControl>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={`Search ${displayName}`}
         className={cn(
           "p-0",
           fullWidth
@@ -171,64 +147,47 @@ export function Combobox({
             : "md:w-[240px] lg:w-[280px]"
         )}
       >
-        <Command
-          filter={(value, search) =>
-            value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0
-          }
-        >
+        <Command label={`Search ${displayName}`} shouldFilter={false}>
           <CommandInput
-            value={newOption}
-            onValueChange={(val: string) => {
-              setNewOption(val);
+            value={search}
+            readOnly={isPending}
+            onValueChange={(val) => {
+              setSearch(val);
               onSearchChange?.(val);
             }}
             placeholder={`${creatable ? "Create or " : ""}Search ${displayName}`}
-            onKeyDown={(e) => handleEnterKey(e)}
           />
-          <CommandList>
-            <CommandEmpty
-              onClick={() => {
-                onCreateOption(newOption);
-                setNewOption("");
-              }}
-              className={cn(
-                "flex cursor-pointer items-center justify-center gap-1 italic mt-2",
-                !newOption && "text-muted-foreground cursor-default"
-              )}
-            >
-              {creatable ? (
-                <>
-                  <CirclePlus className="h-4 w-4" />
-                  <p>Create: </p>
-                  <p className="block max-w-48 truncate font-semibold text-primary">
-                    {newOption}
-                  </p>
-                </>
-              ) : (
-                <p className="font-semibold text-primary">No source found!</p>
-              )}
-            </CommandEmpty>
+          <CommandList aria-busy={isPending}>
+            <CommandEmpty>No matches found.</CommandEmpty>
             <CommandGroup>
-              {options.map((option) => (
+              {results.map((option) => (
                 <CommandItem
-                  value={option.value}
+                  value={option.id}
                   key={option.id}
-                  onSelect={() => {
-                    if (field.onChange) {
-                      field.onChange(option.id);
-                      setIsPopoverOpen(false);
-                    }
-                  }}
+                  disabled={isPending}
+                  onSelect={() => select(option.id)}
                 >
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      option.id === field.value ? "opacity-100" : "opacity-0"
+                      option.id === selected ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}
                 </CommandItem>
               ))}
+              {creatable && query && !exact && (
+                <CommandItem value="create-option" disabled={isPending} onSelect={create}>
+                  <CirclePlus className="mr-2 h-4 w-4 shrink-0" />
+                  Create:{" "}
+                  <p className="ml-1 truncate font-semibold text-primary">{text}</p>
+                </CommandItem>
+              )}
+              {clearable && selected && !text && (
+                <CommandItem value="clear-option" onSelect={() => select("")}>
+                  Clear selection
+                </CommandItem>
+              )}
             </CommandGroup>
           </CommandList>
         </Command>

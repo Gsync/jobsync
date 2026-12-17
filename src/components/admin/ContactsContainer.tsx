@@ -6,6 +6,7 @@ import { ResponsiveCardHeader } from "../ResponsiveCardHeader";
 import Loading from "../Loading";
 import { RecordsCount } from "../RecordsCount";
 import { SearchInput } from "../SearchInput";
+import { createOption, useComboOptions } from "../combo-box/useComboOptions";
 import AddContact from "../AddContact";
 import ContactsTable from "./ContactsTable";
 import { ContactRoleFilter } from "./contacts-container/ContactRoleFilter";
@@ -25,6 +26,7 @@ function ContactsContainer() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [locations, setLocations] = useState<JobLocation[]>([]);
   const [roles, setRoles] = useState<ContactRole[]>([]);
+  const contactRolePicker = useComboOptions(roles, createOption.contactRole);
   const [pickersLoading, setPickersLoading] = useState(false);
   const pickersRequested = useRef(false);
 
@@ -74,7 +76,7 @@ function ContactsContainer() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
             <ContactRoleFilter
-              roles={roles}
+              roles={contactRolePicker.options}
               roleId={roleId}
               onRoleChange={setRoleId}
             />
@@ -92,7 +94,7 @@ function ContactsContainer() {
               pickersLoading={pickersLoading}
               companies={companies}
               locations={locations}
-              roles={roles}
+              contactRolePicker={contactRolePicker}
             />
           </div>
         </ResponsiveCardHeader>

@@ -1,4 +1,5 @@
 import { Combobox } from "@/components/ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { addCompany } from "@/actions/company.actions";
@@ -56,6 +57,7 @@ const companies = [
 function Harness({
   onChange,
   creatable = true,
+  clearable,
   name = "company",
   options = companies,
   freeText = false,
@@ -64,12 +66,15 @@ function Harness({
 }: {
   onChange: (v: string) => void;
   creatable?: boolean;
+  clearable?: boolean;
   name?: string;
   options?: { id: string; value: string; label: string }[];
   freeText?: boolean;
   label?: string;
   onSearchChange?: (search: string) => void;
 }) {
+  const creator = name === "workedAtCompany" ? "company" : name;
+  const picker = useComboOptions(options, createOption[creator as keyof typeof createOption]);
   const form = useForm({ defaultValues: { [name]: "" } });
   return (
     <Form {...form}>
@@ -79,7 +84,7 @@ function Harness({
         render={({ field }) => (
           <FormItem>
             <Combobox
-              options={[...options]}
+              {...picker}
               field={{
                 ...field,
                 onChange: (v: string) => {
@@ -87,7 +92,8 @@ function Harness({
                   field.onChange(v);
                 },
               }}
-              creatable={creatable}
+              onCreate={creatable && !freeText ? picker.onCreate : undefined}
+              clearable={clearable}
               freeText={freeText}
               label={label}
               onSearchChange={onSearchChange}
@@ -119,6 +125,97 @@ beforeEach(() => {
     success: true,
     data: { id: "new-id", label: "acme", value: "acme" },
   } as never);
+});
+
+describe("Combobox search", () => {
+  it.each(["company", "workedAtCompany"])("matches legal suffixes for %s", async (name) => {
+    const { user, input, onChange } = await openCombobox({
+      name,
+      options: [{ id: "acme-id", label: "Acme Inc", value: "acme" }],
+    });
+    await user.type(input, "Acme LLC{Enter}");
+    expect(onChange).toHaveBeenCalledWith("acme-id");
+    expect(addCompany).not.toHaveBeenCalled();
+  });
+
+  it("shows an unavailable selection until its label loads again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<Harness onChange={onChange} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByText("Acme Corp"));
+    rerender(<Harness onChange={onChange} options={[]} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Selection unavailable");
+    rerender(<Harness onChange={onChange} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Acme Corp");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("matches a displayed label even when the stored value drops the suffix", async () => {
+    const { user, input, onChange } = await openCombobox({
+      options: [{ id: "acme", label: "Acme Corp", value: "acme" }],
+    });
+    await user.type(input, "Acme Corp{Enter}");
+    expect(onChange).toHaveBeenCalledWith("acme");
+    expect(addCompany).not.toHaveBeenCalled();
+  });
+
+  it("offers keyboard creation alongside partial matches", async () => {
+    const { user, input } = await openCombobox();
+    await user.type(input, "Metal");
+    const create = screen.getByRole("option", { name: /Create.*Metal/ });
+    expect(create).toBeVisible();
+    expect(create.textContent).toBe("Create: Metal");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(addCompany).toHaveBeenCalledWith({ company: "Metal" });
+  });
+
+  it("prioritizes an exact label after a partial match", async () => {
+    const { user, input, onChange } = await openCombobox({
+      options: [
+        { id: "partial", label: "Greater Montréal", value: "greater montreal" },
+        { id: "exact", label: "Montréal", value: "montreal" },
+      ],
+    });
+    await user.type(input, "Montreal{Enter}");
+    expect(onChange).toHaveBeenCalledWith("exact");
+  });
+
+  it("ignores a repeated Enter while creation is pending", async () => {
+    let finish!: () => void;
+    vi.mocked(addCompany).mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return { success: true, data: { id: "z", label: "Zebra", value: "zebra" } };
+    });
+    const { user, input, onChange } = await openCombobox();
+    await user.type(input, "Zebra{Enter}{Enter}");
+    expect(addCompany).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("z"));
+  });
+
+  it("allows clearing an optional selection", async () => {
+    const { user, onChange } = await openCombobox({ clearable: true });
+    await user.click(screen.getByText("Acme Corp"));
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("option", { name: "Clear selection" }));
+    expect(onChange).toHaveBeenLastCalledWith("");
+  });
+
+  it("resets the search on dismissal", async () => {
+    const { user, input } = await openCombobox();
+    await user.type(input, "Zebra{Escape}");
+    await user.click(screen.getByRole("combobox"));
+    expect(screen.getByPlaceholderText(/Search company/)).toHaveValue("");
+  });
+
+  it("keeps the search for retry when creation fails", async () => {
+    vi.mocked(addCompany).mockResolvedValue({ success: false, message: "Duplicate" });
+    const { user, input } = await openCombobox();
+    await user.type(input, "Zebra{Enter}");
+    expect(toastError).toHaveBeenCalledWith("Duplicate");
+    expect(input).toHaveValue("Zebra");
+  });
 });
 
 describe("Combobox Enter key", () => {
@@ -155,7 +252,7 @@ describe("Combobox Enter key", () => {
     });
 
     it("routes to the right action for each field name", async () => {
-      vi.mocked(createJobTitle).mockResolvedValue({ id: "t1" } as never);
+      vi.mocked(createJobTitle).mockResolvedValue({ id: "t1", label: "Staff Engineer" } as never);
       const { user, input } = await openCombobox({
         name: "title",
         options: [],
@@ -170,7 +267,7 @@ describe("Combobox Enter key", () => {
     });
 
     it("routes activityType to createActivityType", async () => {
-      vi.mocked(createActivityType).mockResolvedValue({ id: "a1" } as never);
+      vi.mocked(createActivityType).mockResolvedValue({ id: "a1", label: "Networking" } as never);
       const { user, input } = await openCombobox({
         name: "activityType",
         options: [],
@@ -481,14 +578,13 @@ describe("Combobox freeText", () => {
       freeText: true,
     });
 
-    // CommandEmpty's onClick passes the raw input, unlike the Enter path
     await user.type(input, "  Negotiable  ");
     await user.click(screen.getByText("Negotiable", { selector: "p" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("Negotiable"));
   });
 
-  it("still renders blank for an unknown value without freeText", async () => {
+  it("keeps the created label across renders without exposing the raw id", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Harness onChange={onChange} options={companies} />);
@@ -497,10 +593,9 @@ describe("Combobox freeText", () => {
     const input = screen.getByPlaceholderText(/Search company/i);
     await user.type(input, "Zebra{Enter}");
 
-    // options.unshift doesn't survive the re-render, so the created entry has
-    // no label to find — the trigger must stay blank, never show the raw id.
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("new-id"));
     expect(screen.getByRole("combobox")).not.toHaveTextContent("new-id");
+    expect(screen.getByRole("combobox")).toHaveTextContent("acme");
   });
 });
 

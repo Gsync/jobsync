@@ -146,11 +146,17 @@ export async function createAccessToken(
   await page.goto("/dashboard/settings");
   await page.getByText("Access Tokens").click();
   await page.getByRole("button", { name: "Generate" }).click();
-  await page.getByPlaceholder("e.g. Claude Desktop").fill(name);
-  await page.getByRole("button", { name: "Generate" }).click();
+  const generateDialog = page.getByRole("dialog", { name: "Generate Access Token" });
+  await generateDialog.getByPlaceholder("e.g. Claude Desktop").fill(name);
+  await generateDialog.getByRole("button", { name: "Generate" }).click();
   cleanup.mcpToken(name);
 
   const revealDialog = page.getByRole("dialog", { name: "Token Created" });
+  const errorToast = page.locator('[data-sonner-toast][data-type="error"]').first();
+  await expect(revealDialog.or(errorToast).first()).toBeVisible();
+  if (await errorToast.isVisible()) {
+    throw new Error(`Token creation failed: ${await errorToast.innerText()}`);
+  }
   await expect(revealDialog).toBeVisible();
   const token = await revealDialog.getByRole("textbox").inputValue();
   expect(token).toMatch(/^jsync_/);
@@ -228,6 +234,7 @@ export const test = base.extend<Fixtures>({
     // page.request carries the session cookie; page is still alive here
     // because cleanup tears down before the page fixture.
     const res = await page.request.post("/api/test/cleanup", {
+      maxRetries: 2,
       data: {
         jobIds,
         resumes,

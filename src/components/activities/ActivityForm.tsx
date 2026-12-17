@@ -25,6 +25,7 @@ import { DatePicker } from "../DatePicker";
 import { TimePicker } from "../TimePicker";
 import TiptapEditor from "../TiptapEditor";
 import { Combobox } from "../ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { memo, useEffect, useMemo, useState } from "react";
 import { ActivityType } from "@/models/activity.model";
 import {
@@ -60,6 +61,8 @@ const ActivityFormComponent = ({
       endTime: estimatedEndTime,
     };
   }, []);
+  const activityTypePicker = useComboOptions(activityTypes, createOption.activityType);
+
   const form = useForm<z.infer<typeof AddActivityFormSchema>>({
     resolver: zodResolver(AddActivityFormSchema),
     defaultValues,
@@ -175,7 +178,7 @@ const ActivityFormComponent = ({
               <FormItem>
                 <FormLabel>Activity Type</FormLabel>
                 <FormControl>
-                  <Combobox options={activityTypes} field={field} creatable />
+                  <Combobox {...activityTypePicker} field={field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

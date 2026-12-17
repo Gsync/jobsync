@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { resolveAtsBoard } from "@/actions/atsCompany.actions";
 import { getBlockedBoardTokens } from "@/actions/company.actions";
@@ -180,4 +181,19 @@ it("checks again before allowing selections when switching back to a previous pr
 
   fireEvent.click(screen.getByRole("option", { name: /Acme/i }));
   expect(onAdd).not.toHaveBeenCalled();
+});
+
+it("lets Enter activate the watched button and board links independently", async () => {
+  const user = userEvent.setup();
+  vi.mocked(useWatchedBoards).mockReturnValue({ watched: [globex], loading: false });
+  const { onAdd, onAddMany } = renderPicker();
+  await screen.findByRole("option", { name: /Acme.*Blocked/i });
+  fireEvent.pointerMove(screen.getByRole("option", { name: /Globex/i }));
+  screen.getByRole("button", { name: "Add all watched" }).focus();
+  await user.keyboard("{Enter}");
+  expect(onAddMany).toHaveBeenCalledExactlyOnceWith([globex]);
+  const link = screen.getByRole("link", { name: "Open Globex job board" });
+  expect(fireEvent.keyDown(link, { key: "Enter" })).toBe(true);
+  expect(onAdd).not.toHaveBeenCalled();
+  expect(screen.getByRole("combobox", { name: "Search companies" })).toBeVisible();
 });

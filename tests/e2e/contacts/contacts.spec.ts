@@ -106,6 +106,31 @@ async function linkContactToJob(
 }
 
 test.describe("Contacts Library", () => {
+  test("clears a saved optional contact role", async ({ page, cleanup }) => {
+    const name = uniqueName("Taylor Morgan");
+    const role = uniqueName("Advisor");
+    await navigateToContacts(page);
+    await createContact(page, cleanup, name, { role });
+    await searchContacts(page, name);
+    const row = contactRow(page, name);
+    await expect(row).toContainText(role);
+    await row.getByRole("button", { name: "Toggle menu" }).click();
+    await page.getByRole("menuitem", { name: "Edit Contact" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Edit Contact" });
+    const trigger = dialog.getByLabel("Role", { exact: true });
+    await expect(trigger).toHaveText(role);
+    await trigger.click();
+    await page.getByRole("option", { name: "Clear selection" }).click();
+    await expect(trigger).toHaveText("Select role");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await navigateToContacts(page);
+    await searchContacts(page, name);
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText(role);
+  });
+
   test("creates a contact with an inline company and role", async ({
     page,
     cleanup,
@@ -232,6 +257,35 @@ test.describe("Contacts Library", () => {
 });
 
 test.describe("Job Contacts tab", () => {
+  test("retains an inline role while creating a new job contact", async ({
+    page,
+    cleanup,
+  }) => {
+    const name = uniqueName("Alex Jordan");
+    const role = uniqueName("Interview Lead");
+    const jobId = await createNewJob(page, uniqueName("Role retention"), cleanup);
+    await openJobContactsTab(page, jobId);
+    await page.getByRole("button", { name: "Add Contact" }).click();
+    cleanup.contactRole(role);
+    await pick(page, page, "Role", "Create or Search role", role);
+    const trigger = page.getByLabel("Role", { exact: true });
+    await expect(trigger).toHaveText(role);
+
+    await page.getByRole("button", { name: "New contact" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    cleanup.contact(name);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel("Contact", { exact: true })).toContainText(name);
+    await expect(trigger).toHaveText(role);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const link = page.getByRole("listitem").filter({ hasText: name });
+    await expect(link).toContainText(role);
+    await page.reload();
+    await expect(link).toContainText(role);
+  });
+
   test("links a contact with a role and unlinks it without deleting the contact", async ({
     page,
     cleanup,

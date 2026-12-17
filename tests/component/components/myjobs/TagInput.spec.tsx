@@ -85,6 +85,40 @@ describe("TagInput Component", () => {
     vi.clearAllMocks();
   });
 
+  it("matches pasted skill names with surrounding spaces", async () => {
+    render(<ControlledTagInput availableTags={MOCK_TAGS} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.type(screen.getByPlaceholderText("Type a skill..."), " React ");
+    expect(screen.getByRole("option", { name: "React" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Search skills" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Search skills" })).toBeVisible();
+  });
+
+  it("explains when a skill is already selected", async () => {
+    render(<ControlledTagInput availableTags={MOCK_TAGS} initialIds={["tag-1"]} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.type(screen.getByPlaceholderText("Type a skill..."), "Réact");
+    expect(screen.getByText("Already selected.")).toBeVisible();
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("locks other skills until creation finishes", async () => {
+    let finish!: () => void;
+    vi.mocked(createTag).mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return { success: true, data: { ...MOCK_TAGS[0], id: "new", label: "Re", value: "re" } };
+    });
+    render(<ControlledTagInput availableTags={MOCK_TAGS} initialIds={["tag-2"]} />);
+    await user.click(screen.getByRole("combobox"));
+    const input = screen.getByPlaceholderText("Type a skill...");
+    await user.type(input, "Re");
+    await user.click(screen.getByText('Create "Re"'));
+    expect(screen.getByRole("option", { name: "React" })).toHaveAttribute("aria-disabled", "true");
+    expect(input).toHaveAttribute("readonly");
+    finish();
+    await waitFor(() => expect(selectedLabels()).toEqual(["TypeScript", "Re"]));
+  });
+
   it("renders the trigger button with default placeholder text", () => {
     render(<ControlledTagInput availableTags={MOCK_TAGS} />);
     expect(screen.getByRole("combobox")).toBeInTheDocument();

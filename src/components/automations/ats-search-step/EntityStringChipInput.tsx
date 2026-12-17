@@ -115,10 +115,11 @@ export function EntityStringChipInput({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          aria-label={`Search ${label}`}
           className="p-0 w-(--radix-popover-trigger-width)"
           align="start"
         >
-          <Command shouldFilter={false}>
+          <Command label={`Search ${label}`} shouldFilter={false}>
             <CommandInput
               placeholder={`Search or create ${noun}...`}
               value={input}

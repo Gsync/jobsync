@@ -27,6 +27,7 @@ import TiptapEditor from "../TiptapEditor";
 import { useEffect, useState, useTransition } from "react";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { Combobox } from "../ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { JobLocation } from "@/models/job.model";
 import { addEducation, updateEducation } from "@/actions/profile.actions";
 import { getAllJobLocations } from "@/actions/jobLocation.actions";
@@ -65,6 +66,8 @@ function AddEducation({
     : "Add an education entry to your resume.";
   const [isPending, startTransition] = useTransition();
   const [locations, setLocations] = useState<JobLocation[]>([]);
+
+  const locationPicker = useComboOptions(locations, createOption.location);
 
   const form = useForm<z.infer<typeof AddEducationFormSchema>>({
     resolver: zodResolver(AddEducationFormSchema),
@@ -192,7 +195,7 @@ function AddEducation({
                   <FormItem className="flex flex-col">
                     <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Combobox options={locations!} field={field} creatable />
+                      <Combobox {...locationPicker} field={field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

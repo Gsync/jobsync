@@ -2,6 +2,7 @@ import ContactsContainer from "@/components/admin/ContactsContainer";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getContactList, deleteContactById } from "@/actions/contact.actions";
+import { createContactRole, getAllContactRoles } from "@/actions/contactRole.actions";
 
 vi.mock("@/actions/contact.actions", () => ({
   getContactList: vi.fn(),
@@ -113,6 +114,26 @@ describe("ContactsContainer", () => {
     expect(await screen.findByText("dave@shopify.com")).toBeInTheDocument();
     expect(screen.getByText(/Happy to be a reference/)).toBeInTheDocument();
     expect(screen.getByText(/Staff Engineer/)).toBeInTheDocument();
+  });
+
+  it("offers a role created in the contact dialog for filtering without refetching", async () => {
+    vi.mocked(createContactRole).mockResolvedValueOnce({
+      success: true,
+      data: { id: "r2", label: "Interviewer" },
+    });
+    render(<ContactsContainer />);
+
+    await user.click(screen.getByRole("button", { name: /new contact/i }));
+    await user.click(await screen.findByRole("combobox", { name: "Role" }));
+    await user.type(screen.getByPlaceholderText(/Search role/i), "Interviewer{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Role" })).toHaveTextContent("Interviewer"),
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("combobox", { name: /filter by role/i }));
+    expect(screen.getByRole("option", { name: "Interviewer" })).toBeVisible();
+    expect(getAllContactRoles).toHaveBeenCalledTimes(1);
   });
 
   it("refetches with the selected role when the filter changes", async () => {

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/models/job.model";
 import { createTag } from "@/actions/tag.actions";
 import { toastError } from "@/lib/toast";
+import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
 import { cn } from "@/lib/utils";
 import { APP_CONSTANTS } from "@/lib/constants";
 
@@ -71,17 +72,16 @@ export function TagInput({
     .filter((t): t is Tag => !!t);
   const isMaxReached = selectedTagIds.length >= max;
 
-  // Tags not yet selected, filtered by input
+  const query = canonicalizeEntityValue(inputValue);
   const filteredOptions = localTags.filter(
     (t) =>
       !selectedTagIds.includes(t.id) &&
-      t.label.toLowerCase().includes(inputValue.toLowerCase()),
+      (t.value.includes(query) || canonicalizeEntityValue(t.label).includes(query)),
   );
-
-  // Whether the typed value exactly matches an existing tag (case-insensitive)
-  const exactMatchExists = localTags.some(
-    (t) => t.value === inputValue.trim().toLowerCase(),
+  const exactMatch = localTags.find(
+    (t) => t.value === query || canonicalizeEntityValue(t.label) === query,
   );
+  const alreadySelected = exactMatch && selectedTagIds.includes(exactMatch.id);
 
   const addTagById = (id: string) => {
     if (selectedTagIds.length >= max) return;
@@ -94,7 +94,7 @@ export function TagInput({
 
   const handleCreate = () => {
     const label = inputValue.trim();
-    if (!label || isMaxReached) return;
+    if (!label || isMaxReached || isPending) return;
 
     startTransition(async () => {
       const result = await createTag(label);
@@ -122,7 +122,7 @@ export function TagInput({
 
   return (
     <div className="flex flex-col gap-2">
-      <Popover open={open} onOpenChange={setOpen} modal>
+      <Popover open={open} onOpenChange={isPending ? undefined : setOpen} modal>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
@@ -140,22 +140,24 @@ export function TagInput({
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
-          <Command shouldFilter={false}>
+        <PopoverContent aria-label={`Search ${noun}`} className="w-full p-0" align="start">
+          <Command label={`Search ${noun}`} shouldFilter={false}>
             <CommandInput
               placeholder="Type a skill..."
               value={inputValue}
+              readOnly={isPending}
               onValueChange={setInputValue}
             />
-            <CommandList>
-              {filteredOptions.length === 0 && !inputValue && (
-                <CommandEmpty>No skills found.</CommandEmpty>
-              )}
+            <CommandList aria-busy={isPending}>
+              <CommandEmpty>
+                {alreadySelected ? "Already selected." : `No ${noun} found.`}
+              </CommandEmpty>
               {filteredOptions.length > 0 && (
                 <CommandGroup>
                   {filteredOptions.map((tag) => (
                     <CommandItem
                       key={tag.id}
+                      disabled={isPending}
                       onSelect={() => handleSelect(tag.id)}
                     >
                       {tag.label}
@@ -163,7 +165,7 @@ export function TagInput({
                   ))}
                 </CommandGroup>
               )}
-              {inputValue.trim() && !exactMatchExists && (
+              {query && !exactMatch && (
                 <CommandGroup>
                   <CommandItem
                     onSelect={handleCreate}
@@ -191,6 +193,7 @@ export function TagInput({
               {tag.label}
               <button
                 type="button"
+                disabled={isPending}
                 onClick={() => removeTagById(tag.id)}
                 className="ml-1 rounded-full hover:bg-muted-foreground/20 p-0.5"
                 aria-label={`Remove ${tag.label}`}

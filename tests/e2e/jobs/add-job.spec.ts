@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns";
-import { test, expect, createNewJob, uniqueName } from "../fixtures";
+import { test, expect, createNewJob, selectOrCreate, uniqueName } from "../fixtures";
 
 test.describe("Add New Job", () => {
   test("should allow me to add a new job", async ({ page, cleanup }) => {
@@ -420,5 +420,127 @@ test.describe("Add New Job", () => {
       .click();
     await expect(page.getByTestId("add-job-dialog-title")).toBeVisible();
     await expect(page.getByText(tagText, { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("Job pickers", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole("button", { name: "Add Job", exact: true }).click();
+    await expect(page.getByTestId("add-job-dialog-title")).toBeVisible();
+  });
+
+  test("matches the displayed company suffix without offering a duplicate", async ({
+    page,
+    cleanup,
+  }) => {
+    const base = uniqueName("Northwind");
+    const company = `${base} LLC`;
+    cleanup.company(base);
+    await selectOrCreate(page, "Company", "Create or Search company", company);
+
+    await page.getByLabel("Company").click();
+    const input = page.getByRole("combobox", { name: "Search company" });
+    const option = page.getByRole("option", { name: company, exact: true });
+    // A partial suffix can only match the displayed label, not the stored key.
+    await input.fill(`${base} LL`);
+    await expect(option).toBeVisible();
+    await input.fill(company);
+    await expect(option).toBeVisible();
+    await expect(page.getByRole("option", { name: /^Create:/ })).toHaveCount(0);
+    await input.press("Enter");
+    await expect(input).toBeHidden();
+    await expect(page.getByLabel("Company")).toHaveText(company);
+  });
+
+  test("creates a title by keyboard alongside a partial match", async ({
+    page,
+    cleanup,
+  }) => {
+    const title = uniqueName("Designer");
+    const partial = `Senior ${title}`;
+    cleanup.title(partial);
+    await selectOrCreate(page, "Job Title", "Create or Search title", partial);
+
+    await page.getByLabel("Job Title").click();
+    const input = page.getByRole("combobox", { name: "Search title" });
+    await input.fill(title);
+    await expect(page.getByRole("option", { name: partial })).toHaveAttribute("aria-selected", "true");
+    await input.press("ArrowDown");
+    await expect(page.getByRole("option", { name: `Create: ${title}` })).toHaveAttribute("aria-selected", "true");
+    cleanup.title(title);
+    await input.press("Enter");
+    await expect(page.getByLabel("Job Title")).toHaveText(title, { timeout: 15000 });
+  });
+
+  test("Enter prefers an exact title over a newer partial match", async ({
+    page,
+    cleanup,
+  }) => {
+    const title = uniqueName("Analyst");
+    const partial = `Lead ${title}`;
+    for (const value of [title, partial]) {
+      cleanup.title(value);
+      await selectOrCreate(page, "Job Title", "Create or Search title", value);
+    }
+
+    await page.getByLabel("Job Title").click();
+    const input = page.getByRole("combobox", { name: "Search title" });
+    await input.fill(title);
+    await expect(page.getByRole("option")).toHaveText([title, partial]);
+    await input.press("Enter");
+    await expect(input).toBeHidden();
+    await expect(page.getByLabel("Job Title")).toHaveText(title);
+  });
+
+  test("Escape resets the search and restores focus inside Add Job", async ({ page }) => {
+    const trigger = page.getByLabel("Job Title");
+    await trigger.click();
+    const input = page.getByRole("combobox", { name: "Search title" });
+    await input.fill("designer");
+    await input.press("Escape");
+    await expect(page.getByTestId("add-job-dialog-title")).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+  });
+
+  test("arrow keys change the salary selection without submitting the job", async ({ page }) => {
+    const trigger = page.getByLabel("Salary Range", { exact: true });
+    await trigger.click();
+    const input = page.getByRole("combobox", { name: "Search Salary Range" });
+    const selected = page.getByRole("option", { selected: true });
+    await expect(selected).toHaveText("Under 50,000");
+    await input.press("ArrowDown");
+    await expect(selected).toHaveText("50,000 - 60,000");
+    await input.press("ArrowDown");
+    await expect(selected).toHaveText("60,000 - 70,000");
+    await input.press("ArrowUp");
+    await expect(selected).toHaveText("50,000 - 60,000");
+    await input.press("Enter");
+    await expect(trigger).toHaveText("50,000 - 60,000");
+    await expect(page.getByText("Job title is required.")).toBeHidden();
+  });
+
+  test("rejects an already selected skill despite casing and whitespace", async ({
+    page,
+    cleanup,
+  }) => {
+    const skill = uniqueName("Design");
+    cleanup.tag(skill);
+    const trigger = page.getByRole("combobox", { name: "Search or add a skill..." });
+    await trigger.click();
+    const input = page.getByPlaceholder("Type a skill...");
+    await input.fill(skill);
+    await page.getByText(`Create "${skill}"`).click();
+    const badge = page.getByRole("button", { name: `Remove ${skill}` });
+    await expect(badge).toBeVisible({ timeout: 15000 });
+
+    await trigger.click();
+    await input.fill(`  ${skill.toUpperCase()}  `);
+    await expect(page.getByText("Already selected.")).toBeVisible();
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await input.press("Escape");
+    await expect(badge).toHaveCount(1);
   });
 });

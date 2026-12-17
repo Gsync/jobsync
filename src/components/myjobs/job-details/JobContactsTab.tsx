@@ -5,6 +5,7 @@ import { PlusCircle, Trash, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DeleteAlertDialog } from "@/components/DeleteAlertDialog";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { toastActionResult } from "@/lib/toast";
 import {
   getAllContacts,
@@ -39,6 +40,7 @@ export function JobContactsTab({
   const [showForm, setShowForm] = useState(false);
   const [contacts, setContacts] = useState<ContactRef[]>([]);
   const [roles, setRoles] = useState<ContactRole[]>([]);
+  const contactRolePicker = useComboOptions(roles, createOption.contactRole);
   const [removeTarget, setRemoveTarget] = useState<JobContactLink | null>(null);
   const loadedRef = useRef(false);
 
@@ -91,7 +93,7 @@ export function JobContactsTab({
         <AddJobContactForm
           jobId={jobId}
           contacts={contacts}
-          roles={roles}
+          contactRolePicker={contactRolePicker}
           companies={companies}
           locations={locations}
           onCancel={() => setShowForm(false)}

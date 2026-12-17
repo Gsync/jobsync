@@ -25,6 +25,7 @@ import { Input } from "../ui/input";
 import TiptapEditor from "../TiptapEditor";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { Combobox } from "../ComboBox";
+import { createOption, useComboOptions } from "@/components/combo-box/useComboOptions";
 import { DatePicker } from "../DatePicker";
 import { Company, JobLocation, JobTitle } from "@/models/job.model";
 import { getAllCompanies } from "@/actions/company.actions";
@@ -61,6 +62,10 @@ function AddExperience({
     ? "Update this work experience on your resume."
     : "Add a work experience to your resume.";
   const [isPending, startTransition] = useTransition();
+  const companyPicker = useComboOptions(companies, createOption.company);
+  const titlePicker = useComboOptions(jobTitles, createOption.title);
+  const locationPicker = useComboOptions(locations, createOption.location);
+
   const form = useForm<z.infer<typeof AddExperienceFormSchema>>({
     resolver: zodResolver(AddExperienceFormSchema),
     defaultValues: emptyValues(resumeId, sectionId),
@@ -173,7 +178,7 @@ function AddExperience({
                   <FormItem className="flex flex-col">
                     <FormLabel>Job Title</FormLabel>
                     <FormControl>
-                      <Combobox options={jobTitles} field={field} creatable />
+                      <Combobox {...titlePicker} field={field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -190,7 +195,7 @@ function AddExperience({
                   <FormItem className="flex flex-col">
                     <FormLabel>Company</FormLabel>
                     <FormControl>
-                      <Combobox options={companies} field={field} creatable />
+                      <Combobox {...companyPicker} field={field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -206,7 +211,7 @@ function AddExperience({
                   <FormItem className="flex flex-col">
                     <FormLabel>Job Location</FormLabel>
                     <FormControl>
-                      <Combobox options={locations!} field={field} creatable />
+                      <Combobox {...locationPicker} field={field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

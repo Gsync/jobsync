@@ -7,13 +7,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ContactRole } from "@/models/contact.model";
+import type { EntityRef } from "@/models/contact.model";
 
 // Select cannot hold an empty-string value, so all-roles gets a sentinel
 const ALL = "all";
 
 type Props = {
-  roles: ContactRole[];
+  roles: readonly EntityRef[];
   roleId?: string;
   onRoleChange: (roleId?: string) => void;
 };

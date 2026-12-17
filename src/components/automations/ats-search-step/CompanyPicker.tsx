@@ -141,10 +141,11 @@ export function CompanyPicker({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          aria-label="Search companies"
           className="p-0 w-(--radix-popover-trigger-width)"
           align="start"
         >
-          <Command shouldFilter={false}>
+          <Command label="Search companies" shouldFilter={false}>
             <CommandInput
               placeholder="Search or browse companies..."
               value={query}
@@ -161,6 +162,7 @@ export function CompanyPicker({
                   type="button"
                   disabled={atLimit || checking}
                   onClick={addAllWatched}
+                  onKeyDown={(e) => e.stopPropagation()}
                   className="text-xs text-primary hover:underline disabled:opacity-50"
                 >
                   Add all watched
@@ -245,6 +247,7 @@ export function CompanyPicker({
                         title="Open job board"
                         onClick={(e) => e.stopPropagation()}
                         onPointerDown={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
                         className="ml-auto text-muted-foreground hover:text-foreground"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />

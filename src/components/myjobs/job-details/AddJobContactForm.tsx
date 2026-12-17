@@ -12,10 +12,11 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Combobox } from "@/components/ComboBox";
+import type { useComboOptions } from "@/components/combo-box/useComboOptions";
 import AddContact from "@/components/AddContact";
 import { toastActionResult } from "@/lib/toast";
 import { addJobContact } from "@/actions/contact.actions";
-import type { ContactRef, ContactRole } from "@/models/contact.model";
+import type { ContactRef } from "@/models/contact.model";
 import type { Company, JobLocation } from "@/models/job.model";
 
 const LinkContactSchema = z.object({
@@ -28,7 +29,7 @@ type LinkContactValues = z.infer<typeof LinkContactSchema>;
 type AddJobContactFormProps = {
   jobId: string;
   contacts: ContactRef[];
-  roles: ContactRole[];
+  contactRolePicker: ReturnType<typeof useComboOptions>;
   companies: Company[];
   locations: JobLocation[];
   onCancel: () => void;
@@ -39,7 +40,7 @@ type AddJobContactFormProps = {
 export function AddJobContactForm({
   jobId,
   contacts,
-  roles,
+  contactRolePicker,
   companies,
   locations,
   onCancel,
@@ -98,7 +99,7 @@ export function AddJobContactForm({
           render={({ field }) => (
             <FormItem className="flex flex-col">
               <FormLabel>Role</FormLabel>
-              <Combobox options={roles} field={field} creatable label="role" />
+              <Combobox {...contactRolePicker} field={field} label="role" />
               <FormMessage />
             </FormItem>
           )}
@@ -134,7 +135,7 @@ export function AddJobContactForm({
         setDialogOpen={setNewContactOpen}
         companies={companies}
         locations={locations}
-        roles={roles}
+        contactRolePicker={contactRolePicker}
         reloadContacts={() => {}}
         resetEditContact={() => {}}
         onSaved={(contact) => {
