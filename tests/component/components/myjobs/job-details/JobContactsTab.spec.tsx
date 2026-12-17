@@ -165,6 +165,28 @@ describe("JobContactsTab", () => {
     expect(getAllContactRoles).toHaveBeenCalledTimes(1);
   });
 
+  it("offers a role created in the contact dialog for linking without refetching", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.mocked(createContactRole).mockResolvedValueOnce({
+      success: true,
+      data: { id: "r2", label: "Interviewer" },
+    });
+    render(<JobContactsTab jobId="j1" links={[]} onLinksChange={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Add Contact" }));
+    await user.click(screen.getByRole("button", { name: /new contact/i }));
+    await user.click(await screen.findByRole("combobox", { name: "Role" }));
+    await user.type(screen.getByPlaceholderText(/Search role/i), "Interviewer{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Role" })).toHaveTextContent("Interviewer"),
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("combobox", { name: "Role" }));
+    expect(screen.getByRole("option", { name: "Interviewer" })).toBeVisible();
+    expect(getAllContactRoles).toHaveBeenCalledTimes(1);
+  });
+
   it("unlinks a contact and hands the refreshed list to the parent", async () => {
     (removeJobContact as any).mockResolvedValue({ success: true });
     (getJobContacts as any).mockResolvedValue([]);

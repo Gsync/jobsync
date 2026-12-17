@@ -135,7 +135,7 @@ export function AddJobContactForm({
         setDialogOpen={setNewContactOpen}
         companies={companies}
         locations={locations}
-        roles={contactRolePicker.options}
+        contactRolePicker={contactRolePicker}
         reloadContacts={() => {}}
         resetEditContact={() => {}}
         onSaved={(contact) => {

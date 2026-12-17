@@ -42,13 +42,15 @@ type AddContactProps = {
   setDialogOpen: (open: boolean) => void;
   companies: Company[];
   locations: JobLocation[];
-  roles: readonly ComboOption[];
   prefillName?: string;
   prefillCompanyId?: string;
   hideTrigger?: boolean;
   pickersLoading?: boolean;
   onSaved?: (contact: ContactRef) => void;
-};
+} & (
+  | { roles: readonly ComboOption[]; contactRolePicker?: never }
+  | { contactRolePicker: ReturnType<typeof useComboOptions>; roles?: never }
+);
 
 const REFERENCE_ROLE_VALUE = "reference";
 
@@ -89,7 +91,8 @@ function AddContact({
   setDialogOpen,
   companies,
   locations,
-  roles,
+  roles = [],
+  contactRolePicker: sharedRolePicker,
   prefillName,
   prefillCompanyId,
   hideTrigger,
@@ -108,7 +111,8 @@ function AddContact({
 
   const companyPicker = useComboOptions(companies, createOption.company);
   const locationPicker = useComboOptions(locations, createOption.location);
-  const contactRolePicker = useComboOptions(roles, createOption.contactRole);
+  const localRolePicker = useComboOptions(roles, createOption.contactRole);
+  const contactRolePicker = sharedRolePicker ?? localRolePicker;
 
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(AddContactFormSchema),
