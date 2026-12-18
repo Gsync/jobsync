@@ -65,13 +65,17 @@ libpq_url() {
     printf '%s' "$DATABASE_URL" | sed -E 's/([?&])(schema|connection_limit|pool_timeout|pgbouncer|statement_cache_size|socket_timeout|uselibpqcompat)=[^&]*/\1/g; s/\?&+/?/; s/&&+/\&/g; s/[?&]$//'
 }
 
+# The session secret stays on the instance; a restore generates a new one.
+# Any schema: ?schema= is stripped, and bare names follow the search path
+EXCLUDE_SECRETS='--exclude-table-data=*."AppSecret"'
+
 if [ "$(db_mode)" = "external" ]; then
     DATABASE_URL="$(libpq_url)"
     echo "Backing up the external database with $PG_DUMP_IMAGE..."
     # pg_dump comes from a container: a Docker-only host has no client tools
     dump() {
         docker run --rm -e DATABASE_URL --add-host=host.docker.internal:host-gateway \
-            "$PG_DUMP_IMAGE" sh -c 'pg_dump "$DATABASE_URL"'
+            "$PG_DUMP_IMAGE" sh -c 'pg_dump "$1" "$DATABASE_URL"' sh "$EXCLUDE_SECRETS"
     }
 else
     if [ "$BUNDLED_DB" = "0" ]; then
@@ -79,7 +83,7 @@ else
         exit 1
     fi
     echo "Backing up the bundled database..."
-    dump() { $COMPOSE_CMD exec -T db pg_dump -U jobsync jobsync; }
+    dump() { $COMPOSE_CMD exec -T db pg_dump -U jobsync "$EXCLUDE_SECRETS" jobsync; }
 fi
 
 if ! dump 2>"$ERR" | gzip > "$TMP"; then

@@ -737,3 +737,13 @@ model ChatConversation {
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+// Instance-wide secrets the app generates for itself; read only by boot scripts.
+// Only for secrets that give no more than database write access already does
+// (session signing). Never encryption keys, peppers or one-time setup secrets:
+// those must live outside the database. Never exported or exposed.
+model AppSecret {
+  name      String   @id
+  value     String
+  createdAt DateTime @default(now())
+}

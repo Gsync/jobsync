@@ -14,6 +14,7 @@ const NOT_BACKED_UP = [
   "JobStatus",        // global lookup, seeded, never exported
   "ApiKey",           // secrets stay on the instance
   "McpAccessToken",   // secrets stay on the instance
+  "AppSecret",        // secrets stay on the instance
   "ChatConversation", // wiped on import, never exported
   "Notification",     // deliberately not in the data backup
   "AiCall",           // deliberately not in the data backup

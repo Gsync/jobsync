@@ -25,12 +25,6 @@ EOF
   while :; do sleep 3600 & wait $!; done
 fi
 
-# Auto-generate AUTH_SECRET if not provided
-if [ -z "$AUTH_SECRET" ]; then
-  export AUTH_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
-  echo "AUTH_SECRET was not set — generated a temporary secret for this container."
-fi
-
 # Resolve DATABASE_URL once for every step below. A separate assignment, so
 # set -e sees a failure that `export VAR="$(...)"` would hide.
 RESOLVED_DATABASE_URL="$(node scripts/dist/resolve-db-url.js)"
@@ -41,6 +35,11 @@ node scripts/dist/wait-for-db.js
 
 # Apply pending migrations as root (before switching users); no network needed
 node scripts/dist/migrate-deploy.js
+
+# Generate AUTH_SECRET once and keep it in the database, so restarts keep
+# sessions. A separate assignment, so set -e sees a failure.
+RESOLVED_AUTH_SECRET="$(node scripts/dist/resolve-auth-secret.js)"
+export AUTH_SECRET="$RESOLVED_AUTH_SECRET"
 
 # Fix /data permissions and run app as nextjs user
 chown -R nextjs:nodejs /data

@@ -65,7 +65,7 @@ Because Postgres is empty but your old `dev.db` was already imported earlier, wh
 
 ## How do I back up JobSync now?
 
-Run `./backup-db.sh`, which writes a dated dump into `jobsyncdb/data/backups/`. On Windows run it from WSL or Git Bash; there is no PowerShell version yet. The database no longer lives in the `jobsyncdb` folder, so a folder-level backup on its own no longer covers it; the dump puts a copy back inside that folder. On Linux you may need `sudo`, and the script says so when it does. Restore with `./restore-db.sh <file>`, which only loads into an empty database.
+Run `./backup-db.sh`, which writes a dated dump into `jobsyncdb/data/backups/`. On Windows run it from WSL or Git Bash; there is no PowerShell version yet. The database no longer lives in the `jobsyncdb` folder, so a folder-level backup on its own no longer covers it; the dump puts a copy back inside that folder. On Linux you may need `sudo`, and the script says so when it does. Restore with `./restore-db.sh <file>`, which only loads into an empty database. The dump leaves out the sign-in secret, so after a restore everyone signs in again once. A `backup-db.sh` that does not mention `AppSecret` is from an older release and does include it: if you update with `docker compose pull` alone, get the current `backup-db.sh` and `restore-db.sh` (`git pull`, or download them again) before your next backup. The current `restore-db.sh` removes the secret from older dumps as it loads them.
 
 Copying Postgres's data directory while it is running is not a valid backup. The in-app Data Backup is still the way to move one account's data, but it leaves out accounts, API keys and MCP tokens, so it does not replace a dump. Take a dump before you ever delete `dev.db`.
 
