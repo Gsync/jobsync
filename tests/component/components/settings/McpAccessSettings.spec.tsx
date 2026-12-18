@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import McpAccessSettings from "@/components/settings/McpAccessSettings";
+import { APP_CONSTANTS } from "@/lib/constants";
 
 const TOKEN = "jsync_test";
 
@@ -70,5 +71,17 @@ describe("McpAccessSettings — Claude Desktop snippet", () => {
       "Authorization:${AUTH_HEADER}",
       "--allow-http",
     ]);
+  });
+});
+
+describe("McpAccessSettings — token name", () => {
+  it("caps the name at the length the server accepts", async () => {
+    render(<McpAccessSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: /Generate/ }));
+
+    expect(screen.getByPlaceholderText("e.g. Claude Desktop")).toHaveAttribute(
+      "maxLength",
+      String(APP_CONSTANTS.MCP_TOKEN_NAME_MAX_LENGTH),
+    );
   });
 });

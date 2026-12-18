@@ -38,6 +38,18 @@ describe("buildContactParts", () => {
     expect(part.href).toBe("https://www.example.com/ada");
   });
 
+  // Rows saved before the server checked links may hold anything
+  it.each([
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "data:text/html,hi",
+    "example.com/ada",
+  ])("prints %s as text with no link", (url) => {
+    const [part] = buildContactParts(contact({ url1: url }));
+    expect(part.text).toBe(url);
+    expect(part.href).toBeUndefined();
+  });
+
   it("gives non-URL parts no href", () => {
     const [part] = buildContactParts(contact({ email: "ada@example.com" }));
     expect(part.href).toBeUndefined();

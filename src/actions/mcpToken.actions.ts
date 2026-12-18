@@ -26,6 +26,18 @@ export async function createMcpToken(input: {
   try {
     const user = await requireUser();
 
+    if (!APP_CONSTANTS.MCP_TOKEN_EXPIRY_PRESETS.includes(input.expiryDays)) {
+      return { success: false, message: "Invalid expiry." };
+    }
+
+    const name = input.name.trim();
+    if (!name) {
+      return { success: false, message: "Name is required." };
+    }
+    if (name.length > APP_CONSTANTS.MCP_TOKEN_NAME_MAX_LENGTH) {
+      return { success: false, message: "Name is too long." };
+    }
+
     const count = await prisma.mcpAccessToken.count({ where: { userId: user.id } });
     if (count >= APP_CONSTANTS.MCP_TOKEN_MAX_PER_USER) {
       return {
@@ -40,7 +52,7 @@ export async function createMcpToken(input: {
     const record = await prisma.mcpAccessToken.create({
       data: {
         userId: user.id,
-        name: input.name.trim(),
+        name,
         tokenHash: hash,
         tokenPrefix: prefix,
         scopes: JSON.stringify(["jobs:write", "questions:write", "resume:write"]),

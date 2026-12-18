@@ -4,6 +4,7 @@ import prisma from "@/lib/db";
 import { getModel } from "@/lib/ai";
 import { startAiCall } from "@/lib/aiUsage/tracker";
 import { genAiRequestAttrs } from "@/lib/telemetry";
+import { checkRateLimit } from "@/lib/ai/rate-limiter";
 
 vi.mock("@/lib/db", () => ({
   default: {
@@ -45,6 +46,9 @@ vi.mock("@/lib/telemetry", async (importOriginal) => {
 vi.mock("@/lib/aiUsage/tracker", () => ({
   startAiCall: vi.fn(() => ({ finish: vi.fn() })),
 }));
+vi.mock("@/lib/ai/rate-limiter", () => ({
+  checkRateLimit: vi.fn(() => ({ allowed: true, remaining: 4, resetIn: 60000 })),
+}));
 
 const db = vi.mocked(prisma, true);
 const settings = (ai: Record<string, string>) => {
@@ -64,6 +68,21 @@ beforeEach(() => {
     automation: { resumeId: "res-1" },
   } as unknown as Awaited<ReturnType<typeof prisma.job.findFirst>>);
   db.job.update.mockResolvedValue({} as Awaited<ReturnType<typeof prisma.job.update>>);
+});
+
+describe("analyze discovered job rate limit", () => {
+  it("refuses before any AI call once the user's analysis budget is spent", async () => {
+    settings({ provider: "openai" });
+    vi.mocked(checkRateLimit).mockReturnValueOnce({ allowed: false, remaining: 0, resetIn: 42_000 });
+
+    expect(await analyzeDiscoveredJob("job-1")).toEqual({
+      success: false,
+      message: "Rate limit exceeded. Try again in 42 seconds.",
+    });
+    expect(checkRateLimit).toHaveBeenCalledWith("user-1");
+    expect(getModel).not.toHaveBeenCalled();
+    expect(db.job.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("analyze discovered job model", () => {

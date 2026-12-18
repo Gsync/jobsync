@@ -21,6 +21,8 @@ const optDt = z.coerce.date().nullable();
 const int = z.number().int();
 const optInt = z.number().int().nullable();
 const bool = z.boolean();
+// The profile form's http(s) rule; anything else is dropped, not rejected
+const httpLink = optStr.transform((v) => (v && /^https?:\/\//i.test(v) ? v : null));
 
 // The watch and block columns are optional, not just nullable: a backup before
 // they existed has no such key, and undefined leaves Prisma on the default.
@@ -95,9 +97,9 @@ const ContactInfo = z.object({
   email: str,
   phone: str,
   address: optStr,
-  url1: optStr,
+  url1: httpLink,
   url1Label: optStr,
-  url2: optStr,
+  url2: httpLink,
   url2Label: optStr,
 });
 

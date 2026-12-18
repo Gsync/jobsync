@@ -146,6 +146,18 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `1332eb63` | The Ollama model list asks for the final address on a redirect | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
 | `1332eb63` | The OpenAI-compatible model list asks for the final address on a redirect | unit/app/api/ai/openai-compatible/models/openai-compatible-models-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
 | `1332eb63` | The Ollama model list reads the signed-in user's URL | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
+| `d3b420f7` | A backup restores only a built-in job status, with its built-in label | unit/lib/backup/backupImportGuards.spec.ts › refuses a status that is not built in before writing anything | 2026-12-18 |
+| `d3b420f7` | A backup with an unknown status leaves no pre-import snapshot | unit/lib/backup/backupImportGuards.spec.ts › refuses an unknown status before snapshotting a non-empty target | 2026-12-18 |
+| `253ec126` | Two same-second uploads of one name land in separate files | unit/lib/resumeFiles.spec.ts › keeps two same-second uploads of one name in separate files | 2026-12-18 |
+| `253ec126` | A long resume name still fits the 255-byte limit after a restore | unit/lib/resumeFiles.spec.ts › shortens a long name so it still fits after a restore | 2026-12-18 |
+| `baae8a5e` | Analyze on a discovered job shares the per-user AI rate limit | unit/actions/automation/analyzeDiscoveredJob.spec.ts › refuses before any AI call once the user's analysis budget is spent | 2026-12-18 |
+| `acabc8ad` | An MCP token's expiry is one of the presets | unit/actions/mcpToken.actions.spec.ts › refuses an expiry of %s days without creating a token | 2026-12-18 |
+| `acabc8ad` | An MCP token's name is not blank and at most 100 characters | unit/actions/mcpToken.actions.spec.ts › refuses %s without creating a token | 2026-12-18 |
+| `9578c8b5` | The job status list requires sign-in | unit/actions/job/job.actions.spec.ts › getStatusList › returns Not authenticated when there is no user | 2026-12-18 |
+| `2294bf53` | The contact actions refuse a link that is not http(s) | unit/actions/profile/contactInfo.actions.spec.ts › refuses a link that is not http(s) without writing | 2026-12-18 |
+| `2294bf53` | A backup restore drops a contact link that is not http(s) | unit/lib/backup/backupSchema.spec.ts › drops a contact link that is not http(s) and keeps the rest | 2026-12-18 |
+| `2294bf53` | Resume and cover letter PDFs link only http(s) contact links | unit/components/profile/pdfContactParts.spec.ts › prints %s as text with no link | 2026-12-18 |
+| `25dd438a` | A restored resume name keeps one length across repeated restores | unit/lib/backup/backupNormalize.spec.ts › keeps the name the same length across repeated restores | 2026-12-18 |
 
 ## Mutation testing
 

@@ -78,10 +78,23 @@ export function getTimestampedFileName(originalName: string): string {
   const safe = base.replace(/[\x00-\x1f\x7f]/g, "");
 
   const lastDot = safe.lastIndexOf(".");
-  const ext = lastDot >= 0 ? safe.slice(lastDot + 1) : "";
-  const name = lastDot >= 0 ? safe.slice(0, lastDot) : safe;
+  const ext = truncateUtf8(lastDot >= 0 ? safe.slice(lastDot + 1) : "", 10);
+  const name = truncateUtf8(lastDot >= 0 ? safe.slice(0, lastDot) : safe, 100);
 
   return `${name || "file"}_${timestamp}${ext ? "." + ext : ""}`;
+}
+
+// Whole characters only: names get two 37-byte prefixes under a 255-byte cap
+export function truncateUtf8(value: string, maxBytes: number): string {
+  const encoder = new TextEncoder();
+  let out = "";
+  let bytes = 0;
+  for (const char of value) {
+    bytes += encoder.encode(char).length;
+    if (bytes > maxBytes) break;
+    out += char;
+  }
+  return out;
 }
 
 export const combineDateAndTime = (date: Date, time: string): Date => {

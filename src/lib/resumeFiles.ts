@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import { APP_CONSTANTS } from "@/lib/constants";
@@ -27,8 +28,10 @@ export async function saveResumeUpload(
 ): Promise<ResumeUpload> {
   const dir = path.join(APP_CONSTANTS.UPLOADS_DIR, "files", "resumes");
   await fs.mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, getTimestampedFileName(fileName));
-  await fs.writeFile(filePath, bytes);
+  // Random prefix: two accounts can upload one name in the same second
+  const storedName = `${randomUUID()}-${getTimestampedFileName(fileName)}`;
+  const filePath = path.join(dir, storedName);
+  await fs.writeFile(filePath, bytes, { flag: "wx" });
   return { fileName, filePath };
 }
 

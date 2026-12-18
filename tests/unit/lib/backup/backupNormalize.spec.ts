@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import path from "path";
 import {
   safeEntryName,
@@ -61,6 +62,30 @@ describe("importedFilePath", () => {
     expect(importedFilePath("id-a", "resume.pdf", "pdf")).not.toBe(
       importedFilePath("id-b", "resume.pdf", "pdf"),
     );
+  });
+
+  // Each export carries the stored name and each restore adds an id, so a
+  // kept prefix would grow the name until a restore fails with ENAMETOOLONG
+  it("keeps the name the same length across repeated restores", () => {
+    const uploaded = `${randomUUID()}-${"a".repeat(100)}_2026-12-18T10-15-03.pdf`;
+    const first = path.basename(importedFilePath(randomUUID(), uploaded, "pdf"));
+
+    let carried = first;
+    for (let i = 0; i < 10; i++) {
+      carried = path.basename(importedFilePath(randomUUID(), carried, "pdf"));
+    }
+
+    expect(carried.length).toBe(first.length);
+    expect(carried).toMatch(/^[0-9a-f-]{36}-a{100}_2026-12-18T10-15-03\.pdf$/);
+  });
+
+  it("shortens a long carried name to fit the file-name limit", () => {
+    const p = importedFilePath(randomUUID(), `${"履".repeat(200)}.pdf`, "pdf");
+    const name = path.basename(p);
+
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+    expect(name).not.toContain("\uFFFD");
+    expect(name).toMatch(/\.pdf$/);
   });
 });
 
