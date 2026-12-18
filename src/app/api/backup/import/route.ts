@@ -5,11 +5,8 @@ import { BackupError, importBackup } from "@/lib/backup";
 import { isOverUploadCap } from "@/lib/backup/upload";
 import { log } from "@/lib/telemetry";
 
-// The app's first destructive route handler. Route handlers get none of the
-// Origin/Host checking Next.js applies to Server Actions; what stands in for it
-// is Auth.js's explicit sameSite: "lax" session cookie, so a cross-site POST
-// never carries a session. Anything that later weakens that cookie has to add
-// an Origin check here.
+// Route handlers get none of the Origin checking Next.js gives Server Actions;
+// the proxy refuses cross-origin writes instead (src/lib/crossOrigin.ts).
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {

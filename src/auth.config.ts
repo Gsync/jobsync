@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { isCrossOriginWrite } from "@/lib/crossOrigin";
 
 declare module "next-auth" {
   interface Session {
@@ -17,10 +18,18 @@ export const authConfig = {
   },
   secret: process.env.AUTH_SECRET,
   callbacks: {
-    authorized({ auth, request: { nextUrl } }) {
+    authorized({ auth, request }) {
+      const { nextUrl } = request;
       const isLoggedIn = !!auth?.user;
       const isOnDashboard = nextUrl.pathname.startsWith("/dashboard");
       const isApiRoute = nextUrl.pathname.startsWith("/api");
+
+      if (isApiRoute && isCrossOriginWrite(request)) {
+        return Response.json(
+          { error: "Cross-origin request refused" },
+          { status: 403 },
+        );
+      }
 
       if (isOnDashboard || isApiRoute) {
         return isLoggedIn;
