@@ -4,6 +4,7 @@ import { handleError } from "@/lib/utils";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { Activity } from "@/models/activity.model";
 import { revalidatePath } from "next/cache";
+import { assertActivityTypeOwned } from "../shared";
 import { requireUser } from "./shared";
 
 // Completed activities carry duration but no break state
@@ -81,6 +82,7 @@ export const createActivity = async (
       duration,
       description,
     } = data;
+    await assertActivityTypeOwned(activityType as string, user.id);
 
     const activity = await prisma.activity.create({
       data: {

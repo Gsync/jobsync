@@ -4,7 +4,7 @@ import { handleError } from "@/lib/utils";
 import { TaskStatus } from "@/models/task.model";
 import { AddTaskFormSchema } from "@/models/addTaskForm.schema";
 import { z } from "zod";
-import { requireUser } from "../shared";
+import { assertActivityTypeOwned, requireUser } from "../shared";
 
 const WITH_ACTIVITY_TYPE = {
   activityType: true,
@@ -17,6 +17,7 @@ export const createTask = async (
     const user = await requireUser();
 
     const validatedData = AddTaskFormSchema.parse(data);
+    await assertActivityTypeOwned(validatedData.activityTypeId, user.id);
 
     const task = await prisma.task.create({
       data: {
@@ -50,6 +51,7 @@ export const updateTask = async (
     }
 
     const validatedData = AddTaskFormSchema.parse(data);
+    await assertActivityTypeOwned(validatedData.activityTypeId, user.id);
 
     const task = await prisma.task.update({
       where: {

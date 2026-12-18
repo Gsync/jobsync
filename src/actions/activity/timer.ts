@@ -9,6 +9,7 @@ import {
   breakMinutesSince,
   requireUser,
 } from "./shared";
+import { assertActivityTypeOwned } from "../shared";
 
 export const startActivityById = async (
   activityId: string
@@ -42,6 +43,8 @@ export const startActivityById = async (
       throw new Error("Activity not found");
     }
     const { activityName, activityTypeId, description } = activity;
+    // Activities saved before the ownership check may hold another user's type
+    await assertActivityTypeOwned(activityTypeId, user.id);
 
     const newActivity = await prisma.activity.create({
       data: {

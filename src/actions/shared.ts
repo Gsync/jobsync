@@ -21,3 +21,15 @@ export const assertTagsOwned = async (tagIds: string[], userId: string) => {
   });
   if (owned !== ids.length) throw new Error("Tag not found");
 };
+
+// Same reason as assertTagsOwned; a task's type is optional
+export const assertActivityTypeOwned = async (
+  activityTypeId: string | null | undefined,
+  userId: string,
+) => {
+  if (!activityTypeId) return;
+  const owned = await prisma.activityType.count({
+    where: { id: activityTypeId, createdBy: userId },
+  });
+  if (owned === 0) throw new Error("Activity type not found");
+};
