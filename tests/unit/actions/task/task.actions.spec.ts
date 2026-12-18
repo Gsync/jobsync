@@ -30,6 +30,7 @@ vi.mock("@/generated/prisma/client", () => {
     },
     activityType: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
   };
   return { PrismaClient: vi.fn(function() { return mPrismaClient; }) };
@@ -63,6 +64,7 @@ describe("taskActions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    (prisma.activityType.count as any).mockResolvedValue(1);
   });
 
   describe("getTasksList", () => {
@@ -409,6 +411,22 @@ describe("taskActions", () => {
       });
     });
 
+    it("should reject an activity type owned by another user", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.activityType.count as any).mockResolvedValue(0);
+
+      const result = await createTask(taskData);
+
+      expect(result).toEqual({
+        success: false,
+        message: "Activity type not found",
+      });
+      expect(prisma.activityType.count).toHaveBeenCalledWith({
+        where: { id: taskData.activityTypeId, createdBy: mockUser.id },
+      });
+      expect(prisma.task.create).not.toHaveBeenCalled();
+    });
+
     it("should handle validation errors", async () => {
       (getCurrentUser as any).mockResolvedValue(mockUser);
 
@@ -504,6 +522,22 @@ describe("taskActions", () => {
         success: false,
         message: "Not authenticated",
       });
+    });
+
+    it("should reject an activity type owned by another user", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.activityType.count as any).mockResolvedValue(0);
+
+      const result = await updateTask(updateData);
+
+      expect(result).toEqual({
+        success: false,
+        message: "Activity type not found",
+      });
+      expect(prisma.activityType.count).toHaveBeenCalledWith({
+        where: { id: updateData.activityTypeId, createdBy: mockUser.id },
+      });
+      expect(prisma.task.update).not.toHaveBeenCalled();
     });
 
     it("should handle database errors", async () => {
