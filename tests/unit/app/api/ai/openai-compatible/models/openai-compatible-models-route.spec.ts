@@ -52,6 +52,15 @@ it("preserves an upstream failure status", async () => {
   expect(await response.json()).toEqual({ error: "Failed to fetch OpenAI-compatible models" });
 });
 
+it("asks for the final address when the server redirects", async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 308, headers: { Location: "https://h/v1/models" } }));
+  const response = await GET();
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: "The server redirected to another address. Save the final address instead.",
+  });
+});
+
 it("reports an unavailable server", async () => {
   fetchMock.mockRejectedValue(new Error("fetch failed"));
   const response = await GET();

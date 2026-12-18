@@ -2,7 +2,6 @@ import {
   getUserApiKeys,
   saveApiKey,
   deleteApiKey,
-  getOllamaBaseUrl,
   getDefaultOllamaBaseUrl,
   getDefaultOpenaiCompatibleBaseUrl,
 } from "@/actions/apiKey.actions";
@@ -67,35 +66,5 @@ describe("saveApiKey — local server URLs", () => {
     expect(result.success).toBe(false);
     expect(result.message).toContain('The URL cannot contain \\"?\\" or \\"#\\".');
     expect(db.apiKey.upsert).not.toHaveBeenCalled();
-  });
-});
-
-describe("getOllamaBaseUrl — ignores a client-supplied user id", () => {
-  // A browser can send any arguments to a server action over the wire.
-  const callWithUserId = getOllamaBaseUrl as (userId?: string) => Promise<string>;
-  const mockedFindUnique = vi.mocked(db.apiKey.findUnique);
-
-  beforeEach(() => {
-    mockedFindUnique.mockImplementation((async ({ where }: any) => ({
-      encryptedKey: `http://${where.userId_provider.userId}:11434`,
-      iv: "",
-    })) as any);
-  });
-
-  it("reads the session user's URL, not the passed user's", async () => {
-    mockedGetCurrentUser.mockResolvedValue({ id: "user-a" } as any);
-
-    const result = await callWithUserId("user-b");
-
-    expect(result).toBe("http://user-a:11434");
-  });
-
-  it("returns the default without a session, even with a passed id", async () => {
-    mockedGetCurrentUser.mockResolvedValue(null);
-
-    const result = await callWithUserId("user-b");
-
-    expect(result).not.toBe("http://user-b:11434");
-    expect(mockedFindUnique).not.toHaveBeenCalled();
   });
 });

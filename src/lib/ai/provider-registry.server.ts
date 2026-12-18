@@ -7,7 +7,7 @@ import { createOllama } from "ollama-ai-provider-v2";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { APP_CONSTANTS } from "@/lib/constants";
-import { aiBaseUrlProblem, checkedAiBaseUrl } from "@/lib/ai/baseUrl";
+import { aiBaseUrlProblem, checkedAiBaseUrl, isRedirect, REDIRECTED } from "@/lib/ai/baseUrl";
 
 export function openaiCompatibleV1Url(baseUrl: string): string {
   const url = checkedAiBaseUrl(baseUrl);
@@ -30,9 +30,6 @@ export function fetchOpenaiCompatibleModels(baseUrl: string) {
     signal: AbortSignal.timeout(APP_CONSTANTS.AI_OLLAMA_LIST_TIMEOUT_MS),
   });
 }
-
-const REDIRECTED = "The server redirected to another address. Save the final address instead.";
-const isRedirect = (res: Response) => res.status >= 300 && res.status < 400;
 
 // A redirect could lead to an address the base URL check never saw
 const noRedirectFetch: typeof fetch = (url, init) =>

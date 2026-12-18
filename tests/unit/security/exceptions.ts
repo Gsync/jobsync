@@ -284,7 +284,6 @@ const requireUserException = (
 export const ACTION_EXCEPTIONS: SecurityException[] = [
   requireUserException("auth.actions.ts", "signup", "public", "Account creation runs before a session exists"),
   requireUserException("auth.actions.ts", "authenticate", "public", "Sign-in runs before a session exists"),
-  requireUserException("apiKey.actions.ts", "getOllamaBaseUrl", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "searchAtsCompanies", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "getAtsCompanyCount", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "resolveAtsBoard", "contract-exception", DEGRADE),

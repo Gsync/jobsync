@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { resolveApiKey } from "@/lib/api-key-resolver";
 import { fetchOpenaiCompatibleModels } from "@/lib/ai/provider-registry.server";
 import { log } from "@/lib/telemetry";
-import { aiBaseUrlProblem } from "@/lib/ai/baseUrl";
+import { aiBaseUrlProblem, isRedirect, REDIRECTED } from "@/lib/ai/baseUrl";
 
 export async function GET() {
   const session = await auth();
@@ -23,6 +23,7 @@ export async function GET() {
 
   try {
     const response = await fetchOpenaiCompatibleModels(baseUrl);
+    if (isRedirect(response)) return NextResponse.json({ error: REDIRECTED }, { status: 400 });
     if (!response.ok) {
       return NextResponse.json({ error: "Failed to fetch OpenAI-compatible models" }, { status: response.status });
     }

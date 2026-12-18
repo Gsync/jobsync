@@ -15,6 +15,9 @@ export function aiBaseUrlProblem(value: string): string | undefined {
   }
 }
 
+export const REDIRECTED = "The server redirected to another address. Save the final address instead.";
+export const isRedirect = (res: Response) => res.status >= 300 && res.status < 400;
+
 export function checkedAiBaseUrl(value: string): string {
   const problem = aiBaseUrlProblem(value);
   if (problem) throw new Error(problem);
