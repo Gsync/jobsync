@@ -103,7 +103,6 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `9ebb7004` | Job update checks ownership of newly attached ids only | unit/actions/job/job.actions.spec.ts › checks only the tags being added | 2026-11-23 |
 | `9ebb7004` | Contact create and update check company, location and role ownership | unit/actions/contact/contact.actions.spec.ts › create rejects another user's company | 2026-11-23 |
 | `f98d5184` | The AI model-list routes answer 401 before resolving a key | unit/app/api/api-auth-contract.spec.ts › GET /api/ai/openai/models -> 401 before resolving a key | 2026-11-23 |
-| `9802a22c` | `getOllamaBaseUrl` ignores a client-supplied user id | unit/actions/apiKey.actions.spec.ts › reads the session user's URL, not the passed user's | 2026-11-23 |
 | `c522ba47` | The resume download route serves only paths inside the resumes directory | unit/app/api/profile/resume/resume-download-route.spec.ts › refuses a stored path outside the resumes directory | 2026-11-23 |
 | `c522ba47` | A resume file entry is created only for a path inside the resumes directory | unit/actions/profile/resumeUpload.actions.spec.ts › refuses a path outside the resumes directory before writing | 2026-11-23 |
 | `c522ba47` | Deleting a resume file never unlinks outside the resumes directory | unit/actions/profile/profileFiles.actions.spec.ts › skips the unlink for a stored path outside the directory but still deletes the row | 2026-11-23 |
@@ -136,6 +135,17 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `7c82fb3f` | A task's activity type is ownership-checked when starting an activity from it | unit/actions/task/task.actions.spec.ts › startActivityFromTask › should reject a task linked to another user's activity type | 2026-12-18 |
 | `fca1e991` | An activity's type is ownership-checked when restarting it | unit/actions/activity/activity.actions.spec.ts › startActivityById › rejects restarting an activity linked to another user's type | 2026-12-18 |
 | `2bf43f56` | A cross-origin write to a cookie-authenticated API route gets 403 | unit/authConfig.spec.ts › refuses a signed-in cross-origin POST to an API route with 403 | 2026-12-18 |
+| `8d4dacce` | A local AI base URL with `?` or `#` is refused on save | unit/actions/apiKey.actions.spec.ts › saveApiKey — local server URLs › refuses a %s URL that cancels the API path | 2026-12-18 |
+| `8d4dacce` | A saved local AI base URL with `?` or `#` is refused before any request | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › refuses the saved URL %s without sending a request | 2026-12-18 |
+| `8d4dacce` | Ollama model calls refuse a base URL with `?` or `#` | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_FACTORIES – ollama › refuses the base URL %s | 2026-12-18 |
+| `8d4dacce` | Ollama model calls do not follow redirects | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_FACTORIES – ollama › refuses redirects by default | 2026-12-18 |
+| `8d4dacce` | The Ollama model list does not follow redirects | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
+| `8d4dacce` | The key check asks for the final address on a redirect | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_VERIFIERS – ollama › asks for the final address when the server redirects | 2026-12-18 |
+| `8d4dacce` | The env default AI URLs need a session | unit/actions/apiKey.actions.spec.ts › apiKey actions — unauthenticated path › %o does not reveal the server's AI URL | 2026-12-18 |
+| `1332eb63` | The Ollama model list drops a trailing slash before adding the API path | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › drops a trailing slash before adding the API path | 2026-12-18 |
+| `1332eb63` | The Ollama model list asks for the final address on a redirect | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
+| `1332eb63` | The OpenAI-compatible model list asks for the final address on a redirect | unit/app/api/ai/openai-compatible/models/openai-compatible-models-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
+| `1332eb63` | The Ollama model list reads the signed-in user's URL | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
 
 ## Mutation testing
 

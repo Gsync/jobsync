@@ -7,15 +7,16 @@ import { createOllama } from "ollama-ai-provider-v2";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { aiBaseUrlProblem, checkedAiBaseUrl, isRedirect, REDIRECTED } from "@/lib/ai/baseUrl";
 
 export function openaiCompatibleV1Url(baseUrl: string): string {
-  const url = baseUrl.replace(/\/+$/, "");
+  const url = checkedAiBaseUrl(baseUrl);
   return url.endsWith("/v1") ? url : url + "/v1";
 }
 
 function openaiCompatibleApiKey(v1: string): string | undefined {
   const configured = process.env.OPENAI_COMPATIBLE_BASE_URL;
-  if (configured && openaiCompatibleV1Url(configured) === v1) {
+  if (configured && !aiBaseUrlProblem(configured) && openaiCompatibleV1Url(configured) === v1) {
     return process.env.OPENAI_COMPATIBLE_API_KEY;
   }
 }
@@ -25,15 +26,20 @@ export function fetchOpenaiCompatibleModels(baseUrl: string) {
   const apiKey = openaiCompatibleApiKey(v1);
   return fetch(v1 + "/models", {
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
+    redirect: "manual",
     signal: AbortSignal.timeout(APP_CONSTANTS.AI_OLLAMA_LIST_TIMEOUT_MS),
   });
 }
+
+// A redirect could lead to an address the base URL check never saw
+const noRedirectFetch: typeof fetch = (url, init) =>
+  fetch(url, { ...init, redirect: "manual" });
 
 export type ModelOptions = { ollamaNoTruncate?: boolean };
 
 // The chat model drops providerOptions.truncate; without it Ollama cuts silently
 const ollamaNoTruncateFetch: typeof fetch = (url, init) =>
-  fetch(
+  noRedirectFetch(
     url,
     typeof init?.body === "string"
       ? { ...init, body: JSON.stringify({ ...JSON.parse(init.body), truncate: false }) }
@@ -48,7 +54,7 @@ export const PROVIDER_FACTORIES: Record<
     const baseURL = openaiCompatibleV1Url(url);
     const provider = createOpenAICompatible({
       name: "openai-compatible", baseURL, apiKey: openaiCompatibleApiKey(baseURL),
-      includeUsage: true, supportsStructuredOutputs: true,
+      fetch: noRedirectFetch, includeUsage: true, supportsStructuredOutputs: true,
     });
     return wrapLanguageModel({
       model: provider.chatModel(model),
@@ -61,8 +67,8 @@ export const PROVIDER_FACTORIES: Record<
   deepseek: (apiKey, model) => createDeepSeek({ apiKey })(model),
   ollama: (baseURL, model, options) =>
     createOllama({
-      baseURL: baseURL + "/api",
-      ...(options?.ollamaNoTruncate && { fetch: ollamaNoTruncateFetch }),
+      baseURL: checkedAiBaseUrl(baseURL) + "/api",
+      fetch: options?.ollamaNoTruncate ? ollamaNoTruncateFetch : noRedirectFetch,
     })(model),
   gemini: (apiKey, model) => createGoogleGenerativeAI({ apiKey })(model),
 };
@@ -122,11 +128,15 @@ export const PROVIDER_VERIFIERS: Record<
   },
 
   ollama: async (key) => {
+    const problem = aiBaseUrlProblem(key);
+    if (problem) return { success: false, error: problem };
     const baseUrl = key.replace(/\/+$/, "");
     try {
       const res = await fetch(`${baseUrl}/api/tags`, {
+        redirect: "manual",
         signal: AbortSignal.timeout(APP_CONSTANTS.AI_OLLAMA_LIST_TIMEOUT_MS),
       });
+      if (isRedirect(res)) return { success: false, error: REDIRECTED };
       if (!res.ok)
         return {
           success: false,
@@ -157,10 +167,13 @@ export const PROVIDER_VERIFIERS: Record<
   },
 
   "openai-compatible": async (url) => {
+    const problem = aiBaseUrlProblem(url);
+    if (problem) return { success: false, error: problem };
     const v1 = openaiCompatibleV1Url(url);
     try {
       const response = await fetchOpenaiCompatibleModels(url);
       if (response.ok) return { success: true };
+      if (isRedirect(response)) return { success: false, error: REDIRECTED };
       if (response.status === 401 || response.status === 403) {
         return {
           success: false,

@@ -1,7 +1,6 @@
 "use server";
 
 import db from "@/lib/db";
-import { getCurrentUser } from "@/utils/user.utils";
 import { requireUser } from "./shared";
 import { handleError } from "@/lib/utils";
 import { encrypt, getLast4 } from "@/lib/encryption";
@@ -158,30 +157,11 @@ export async function deleteApiKey(provider: string): Promise<{
 }
 
 export async function getDefaultOllamaBaseUrl(): Promise<string> {
+  await requireUser();
   return process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
 }
 
 export async function getDefaultOpenaiCompatibleBaseUrl(): Promise<string | null> {
+  await requireUser();
   return process.env.OPENAI_COMPATIBLE_BASE_URL || null;
-}
-
-export async function getOllamaBaseUrl(): Promise<string> {
-  try {
-    const user = await getCurrentUser();
-    if (user) {
-      const apiKey = await db.apiKey.findUnique({
-        where: {
-          userId_provider: { userId: user.id, provider: "ollama" },
-        },
-      });
-      if (apiKey) {
-        if (apiKey.iv === "") return apiKey.encryptedKey;
-        const { decrypt } = await import("@/lib/encryption");
-        return decrypt(apiKey.encryptedKey, apiKey.iv);
-      }
-    }
-  } catch {
-    // Fall through to defaults
-  }
-  return process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
 }

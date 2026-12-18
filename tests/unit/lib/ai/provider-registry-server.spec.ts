@@ -183,10 +183,11 @@ describe("OpenAI-compatible server", () => {
     });
     expect(createOpenAICompatible).toHaveBeenCalledWith({
       name: "openai-compatible", baseURL: base + "/v1", apiKey: key,
-      includeUsage: true, supportsStructuredOutputs: true,
+      fetch: expect.any(Function), includeUsage: true, supportsStructuredOutputs: true,
     });
     const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe(base + "/v1/chat/completions");
+    expect(request.redirect).toBe("manual");
     expect(JSON.parse(request.body)).toMatchObject({ model: "m", chat_template_kwargs: { enable_thinking: false } });
     expect(new Headers(request.headers).get("authorization")).toBe(key ? "Bearer k" : null);
     expect(result.text).toBe("Answer");
@@ -201,6 +202,7 @@ describe("OpenAI-compatible server", () => {
     expect(await verify(url)).toEqual({ success: true });
     const [requestUrl, request] = fetchMock.mock.calls[0];
     expect(requestUrl).toBe(url + "/v1/models");
+    expect(request.redirect).toBe("manual");
     expect(request.signal).toBeInstanceOf(AbortSignal);
     expect(new Headers(request.headers).get("authorization")).toBe(header);
   });
@@ -227,6 +229,53 @@ describe("OpenAI-compatible server", () => {
     expect(result).toMatchObject({ success: false, error: expect.stringMatching(message) });
     expect(result.reason).toBe(reason);
   });
+
+  it.each(["http://10.0.0.5/admin#", "http://10.0.0.5/admin?x="])(
+    "refuses %s without sending a request", async url => {
+      expect(await verify(url)).toEqual({ success: false, error: 'The URL cannot contain "?" or "#".' });
+      expect(() => factory(url, "m")).toThrow('The URL cannot contain "?" or "#".');
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("asks for the final address when the server redirects", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 302 });
+    expect(await verify(base)).toEqual({
+      success: false,
+      error: "The server redirected to another address. Save the final address instead.",
+    });
+  });
+});
+
+describe("PROVIDER_VERIFIERS – ollama", () => {
+  const verify = PROVIDER_VERIFIERS.ollama;
+  const fetchMock = vi.fn();
+
+  beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("checks the tags endpoint without following redirects", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    expect(await verify("http://ollama:11434/")).toEqual({ success: true });
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://ollama:11434/api/tags");
+    expect(request.redirect).toBe("manual");
+  });
+
+  it.each(["http://10.0.0.5/admin#", "http://10.0.0.5/admin?x="])(
+    "refuses %s without sending a request", async url => {
+      expect(await verify(url)).toEqual({ success: false, error: 'The URL cannot contain "?" or "#".' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("asks for the final address when the server redirects", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 301 });
+    expect(await verify("http://ollama:11434")).toEqual({
+      success: false,
+      error: "The server redirected to another address. Save the final address instead.",
+    });
+  });
 });
 
 describe("PROVIDER_FACTORIES – ollama", () => {
@@ -234,9 +283,20 @@ describe("PROVIDER_FACTORIES – ollama", () => {
     vi.mocked(createOllama).mockReturnValue(vi.fn() as never);
   });
 
-  it("leaves fetch alone by default", () => {
+  it("refuses redirects by default", async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response("{}"));
     PROVIDER_FACTORIES.ollama("http://ollama:11434", "llama3.2");
-    expect(vi.mocked(createOllama).mock.calls[0][0]).toEqual({ baseURL: "http://ollama:11434/api" });
+    const { baseURL, fetch: noRedirect } = vi.mocked(createOllama).mock.calls[0][0]!;
+    expect(baseURL).toBe("http://ollama:11434/api");
+
+    await noRedirect!("http://ollama:11434/api/chat", { method: "POST" });
+
+    expect(vi.mocked(global.fetch).mock.calls[0][1]).toEqual({ method: "POST", redirect: "manual" });
+  });
+
+  it.each(["http://10.0.0.5/admin#", "http://10.0.0.5/admin?x="])("refuses the base URL %s", url => {
+    expect(() => PROVIDER_FACTORIES.ollama(url, "llama3.2")).toThrow('The URL cannot contain "?" or "#".');
+    expect(createOllama).not.toHaveBeenCalled();
   });
 
   it("sends truncate: false when asked, so Ollama refuses instead of cutting", async () => {
@@ -251,5 +311,6 @@ describe("PROVIDER_FACTORIES – ollama", () => {
 
     const sent = vi.mocked(global.fetch).mock.calls[0][1]!;
     expect(JSON.parse(sent.body as string)).toEqual({ model: "llama3.2", messages: [], truncate: false });
+    expect(sent.redirect).toBe("manual");
   });
 });

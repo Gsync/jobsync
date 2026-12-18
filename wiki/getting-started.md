@@ -23,6 +23,8 @@ Ollama uses the default URL shown under **Settings → API Keys**. Enter a custo
 
 For oMLX, LM Studio, llama.cpp or vLLM, save the server's base URL under **Settings → API Keys → OpenAI-compatible**. From Docker, use `http://host.docker.internal:<port>` and configure the server to listen on the network (in LM Studio, enable **Serve on Local Network**). You can also set `OPENAI_COMPATIBLE_BASE_URL` on the JobSync server. If your model server requires a key, set `OPENAI_COMPATIBLE_API_KEY` alongside its matching base URL. After switching servers, select and save a model in **Settings → AI Provider** if the new server lists it under a different ID. Load the model with at least 16k context for chat. If the server ignores the app's thinking setting, its model preset controls thinking.
 
+A local server's base URL must use `http://` or `https://`, without `?`, `#` or a password. JobSync does not follow redirects, so save the address the server answers on.
+
 Select both a provider and a model for resume review, job matching, cover letters and chat. If a local model list is empty, check that JobSync can reach the server and that it lists a chat model.
 
 ## What do the AI chat header buttons do?
