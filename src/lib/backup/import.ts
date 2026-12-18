@@ -21,6 +21,7 @@ import {
 import { writeSnapshot } from "./snapshot";
 import { log } from "@/lib/telemetry";
 import { sanitizeString } from "@/lib/postgresText";
+import { JOB_STATUSES } from "@/lib/constants";
 import { BackupDataSchema, type BackupData, type BackupManifest } from "./schema";
 
 export interface PreflightResult {
@@ -120,9 +121,10 @@ async function assertNoActiveRun(userId: string): Promise<void> {
   }
 }
 
-// Resolved against the target's global JobStatus table, creating any the target
-// lacks from the carried label/value. Runs before the transaction: it is the
-// only write outside the user's own data and it is idempotent.
+// Resolved against the target's global JobStatus table, creating only a
+// built-in status the target lacks, with the built-in label: every account
+// sees this table. Runs before the transaction: it is the only write outside
+// the user's own data and it is idempotent.
 async function resolveJobStatuses(
   data: BackupData,
 ): Promise<Map<string, string>> {
@@ -132,8 +134,14 @@ async function resolveJobStatuses(
 
   for (const status of data.jobStatuses) {
     if (byValue.has(status.value)) continue;
+    const builtIn = JOB_STATUSES.find((s) => s.value === status.value);
+    if (!builtIn) {
+      throw new BackupError(
+        `The backup names an unknown job status "${status.value}".`,
+      );
+    }
     const created = await db.jobStatus.create({
-      data: { label: status.label, value: status.value },
+      data: { label: builtIn.label, value: builtIn.value },
     });
     byValue.set(created.value, created.id);
   }
@@ -198,6 +206,9 @@ export async function importBackup(
 
   await assertNoActiveRun(userId);
 
+  // Before the snapshot, so a refused file leaves no stray snapshot behind
+  const statusByValue = await resolveJobStatuses(data);
+
   // The safety net, and the last thing that happens before this function is
   // able to destroy anything. The transaction below protects against a crash;
   // nothing except this protects against importing the wrong file. Skipped on
@@ -206,8 +217,6 @@ export async function importBackup(
   if (!targetIsEmpty) {
     snapshotPath = await writeSnapshot(userId, userEmail);
   }
-
-  const statusByValue = await resolveJobStatuses(data);
 
   // Mint every non-lookup id up front so the file writes below can name their
   // targets, and so a forward reference in the FK rewrite never misses.

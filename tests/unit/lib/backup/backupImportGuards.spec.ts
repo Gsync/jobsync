@@ -130,6 +130,56 @@ describe("importBackup guards", () => {
     });
   });
 
+  // JobStatus is the one table every account shares, so a backup may only
+  // restore a missing built-in status, never add one of its own.
+  it("refuses a status that is not built in before writing anything", async () => {
+    const data = BackupDataSchema.parse({
+      jobStatuses: [{ label: "Click here", value: "click-here" }],
+    });
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify(buildManifest(data, EMAIL)));
+    zip.file("data.json", JSON.stringify(data));
+    const bytes = await zip.generateAsync({ type: "nodebuffer" });
+
+    await expect(importBackup(bytes, "user-1", EMAIL, true)).rejects.toThrow(
+      new BackupError('The backup names an unknown job status "click-here".'),
+    );
+    expect(mockDb.jobStatus.create).not.toHaveBeenCalled();
+    expect(mockDb.job.deleteMany).not.toHaveBeenCalled();
+  });
+
+  // Each retry would otherwise leave another snapshot behind
+  it("refuses an unknown status before snapshotting a non-empty target", async () => {
+    mockDb.job.count.mockResolvedValueOnce(4);
+    const data = BackupDataSchema.parse({
+      jobStatuses: [{ label: "Click here", value: "click-here" }],
+    });
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify(buildManifest(data, EMAIL)));
+    zip.file("data.json", JSON.stringify(data));
+    const bytes = await zip.generateAsync({ type: "nodebuffer" });
+
+    await expect(importBackup(bytes, "user-1", EMAIL, true)).rejects.toThrow(
+      BackupError,
+    );
+    expect(writeSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("restores a missing built-in status with its built-in label", async () => {
+    const data = BackupDataSchema.parse({
+      jobStatuses: [{ label: "Click here", value: "new" }],
+    });
+    mockDb.jobStatus.create.mockResolvedValueOnce({ id: "s-new", value: "new" });
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify(buildManifest(data, EMAIL)));
+    zip.file("data.json", JSON.stringify(data));
+    await importBackup(await zip.generateAsync({ type: "nodebuffer" }), "user-1", EMAIL, true);
+
+    expect(mockDb.jobStatus.create).toHaveBeenCalledWith({
+      data: { label: "New", value: "new" },
+    });
+  });
+
   it("wipes ChatConversation but never ApiKey or McpAccessToken", async () => {
     await importBackup(await emptyBackup(), "user-1", EMAIL, true);
     expect(mockDb.chatConversation.deleteMany).toHaveBeenCalled();
