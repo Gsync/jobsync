@@ -39,7 +39,7 @@ services:
       - BUNDLED_DATABASE_URL=postgres://jobsync:${POSTGRES_PASSWORD:-jobsync}@db:5432/jobsync
       - BUNDLED_DB=${BUNDLED_DB:-1}
       - CREATE_DATABASE_IF_MISSING=${CREATE_DATABASE_IF_MISSING:-}
-      - AUTH_SECRET=${AUTH_SECRET:-your-auth-secret}
+      - AUTH_SECRET=${AUTH_SECRET:-}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-you-encryption-key-here}
       - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3737}
       - AUTH_TRUST_HOST=${AUTH_TRUST_HOST:-true}

@@ -79,7 +79,7 @@ Environment variables are set in a `.env` file beside `docker-compose.yml` (copy
 | Variable | Description |
 |---|---|
 | `TZ` | Your timezone (e.g. `America/Edmonton`). **Set this on remote servers** to avoid activity time shifts. |
-| `AUTH_SECRET` | Auto-generated if not set. To set manually: `openssl rand -base64 32` |
+| `AUTH_SECRET` | Signs sign-in sessions. Leave it unset: a random one is generated on first start and kept in the database (`backup-db.sh` leaves it out). On a public site, with a hosted database, or if you copy the Postgres volume or give out read-only database access, set your own (`openssl rand -base64 32`), because snapshots, volume copies and statement logs can carry it; setting it deletes the generated one. Changing it signs everyone out. |
 | `ENCRYPTION_KEY` | Encrypts the API keys you save in Settings. **Set your own** (`openssl rand -base64 32`) before adding any keys, and never change it afterwards — a new value makes every stored API key unrecoverable. |
 | `NEXTAUTH_URL` | The address you open JobSync at. Defaults to `http://localhost:3737`; on a homelab server, use the server's IP or hostname. |
 | `MCP_ENABLED` | Set to `false` to turn off the [MCP server](#mcp-server-ai-agent-integration). Enabled by default. |

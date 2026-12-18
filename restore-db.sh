@@ -116,8 +116,11 @@ if ! echo "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" | run_psql -q; the
 fi
 
 echo "Loading $FILE..."
+# A dump from an older backup-db.sh carries the session secret: delete it in
+# the same transaction. Dumps older than the table have none, hence the guard
+CLEAR_SECRETS='DO $$ BEGIN IF to_regclass('\''public."AppSecret"'\'') IS NOT NULL THEN DELETE FROM public."AppSecret"; END IF; END $$;'
 # One transaction: a failed load rolls back to an empty schema, never half
-if ! gunzip -c "$FILE" | run_psql -q -1 >/dev/null; then
+if ! { gunzip -c "$FILE" && printf '%s\n' "$CLEAR_SECRETS"; } | run_psql -q -1 >/dev/null; then
     echo "Restore FAILED and was rolled back. The database is empty and the app is stopped."
     echo "Fix the cause and re-run this script."
     exit 1
