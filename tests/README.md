@@ -130,6 +130,10 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `1171f7ef` | The chat provider counts only `add_job` results as created jobs | component/components/agent/AgentChatProvider.spec.tsx › 1171f7ef: does not announce another tool's created:true result as a job write | 2026-11-23 |
 | `1171f7ef` | Turn logs report a status-carrying result by its status | unit/app/api/ai/chat/agentChatRoute.spec.ts › logs a status-carrying result from an unrecognised tool by its status | 2026-11-23 |
 | `5553a6a1` | A placeholder AUTH_SECRET is never used to sign sessions | unit/scripts/authSecret.spec.ts › stores a generated secret when AUTH_SECRET is "your-auth-secret" | 2026-12-17 |
+| `24682d95` | Activity type ids are ownership-checked on activity create | unit/actions/activity/activity.actions.spec.ts › createActivity › rejects an activity type owned by another user | 2026-12-18 |
+| `24682d95` | Activity type ids are ownership-checked on task create | unit/actions/task/task.actions.spec.ts › createTask › should reject an activity type owned by another user | 2026-12-18 |
+| `24682d95` | Activity type ids are ownership-checked on task update | unit/actions/task/task.actions.spec.ts › updateTask › should reject an activity type owned by another user | 2026-12-18 |
+| `2bf43f56` | A cross-origin write to a cookie-authenticated API route gets 403 | unit/authConfig.spec.ts › refuses a signed-in cross-origin POST to an API route with 403 | 2026-12-18 |
 
 ## Mutation testing
 
