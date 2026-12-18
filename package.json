@@ -39,6 +39,7 @@
     "eval:view": "npm --prefix evals run eval:view"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.125",
     "@ai-sdk/deepseek": "^3.0.80",
     "@ai-sdk/google": "^4.0.113",
     "@ai-sdk/openai": "^4.0.110",

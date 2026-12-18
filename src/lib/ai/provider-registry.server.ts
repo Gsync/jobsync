@@ -5,6 +5,7 @@ import { extractReasoningMiddleware, wrapLanguageModel } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOllama } from "ollama-ai-provider-v2";
 import { createDeepSeek } from "@ai-sdk/deepseek";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { APP_CONSTANTS } from "@/lib/constants";
 
@@ -26,6 +27,14 @@ export function fetchOpenaiCompatibleModels(baseUrl: string) {
   return fetch(v1 + "/models", {
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     signal: AbortSignal.timeout(APP_CONSTANTS.AI_OLLAMA_LIST_TIMEOUT_MS),
+  });
+}
+
+// The models list is authenticated, so it doubles as the key check.
+export function fetchAnthropicModels(apiKey: string) {
+  return fetch("https://api.anthropic.com/v1/models?limit=100", {
+    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    signal: AbortSignal.timeout(APP_CONSTANTS.AI_VERIFY_TIMEOUT_MS),
   });
 }
 
@@ -59,6 +68,7 @@ export const PROVIDER_FACTORIES: Record<
   openrouter: (apiKey, model) =>
     createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1" }).chat(model),
   deepseek: (apiKey, model) => createDeepSeek({ apiKey })(model),
+  anthropic: (apiKey, model) => createAnthropic({ apiKey })(model),
   ollama: (baseURL, model, options) =>
     createOllama({
       baseURL: baseURL + "/api",
@@ -101,6 +111,19 @@ export const PROVIDER_VERIFIERS: Record<
           res.status === 401
             ? "Invalid API key"
             : `OpenRouter returned ${res.status}`,
+      };
+    return { success: true };
+  },
+
+  anthropic: async (key) => {
+    const res = await fetchAnthropicModels(key);
+    if (!res.ok)
+      return {
+        success: false,
+        error:
+          res.status === 401
+            ? "Invalid API key"
+            : `Anthropic returned ${res.status}`,
       };
     return { success: true };
   },
