@@ -136,6 +136,13 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `7c82fb3f` | A task's activity type is ownership-checked when starting an activity from it | unit/actions/task/task.actions.spec.ts › startActivityFromTask › should reject a task linked to another user's activity type | 2026-12-18 |
 | `fca1e991` | An activity's type is ownership-checked when restarting it | unit/actions/activity/activity.actions.spec.ts › startActivityById › rejects restarting an activity linked to another user's type | 2026-12-18 |
 | `2bf43f56` | A cross-origin write to a cookie-authenticated API route gets 403 | unit/authConfig.spec.ts › refuses a signed-in cross-origin POST to an API route with 403 | 2026-12-18 |
+| `8d4dacce` | A local AI base URL with `?` or `#` is refused on save | unit/actions/apiKey.actions.spec.ts › saveApiKey — local server URLs › refuses a %s URL that cancels the API path | 2026-12-18 |
+| `8d4dacce` | A saved local AI base URL with `?` or `#` is refused before any request | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › refuses the saved URL %s without sending a request | 2026-12-18 |
+| `8d4dacce` | Ollama model calls refuse a base URL with `?` or `#` | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_FACTORIES – ollama › refuses the base URL %s | 2026-12-18 |
+| `8d4dacce` | Ollama model calls do not follow redirects | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_FACTORIES – ollama › refuses redirects by default | 2026-12-18 |
+| `8d4dacce` | The Ollama model list does not follow redirects | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
+| `8d4dacce` | The key check asks for the final address on a redirect | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_VERIFIERS – ollama › asks for the final address when the server redirects | 2026-12-18 |
+| `8d4dacce` | The env default AI URLs need a session | unit/actions/apiKey.actions.spec.ts › apiKey actions — unauthenticated path › %o does not reveal the server's AI URL | 2026-12-18 |
 
 ## Mutation testing
 
