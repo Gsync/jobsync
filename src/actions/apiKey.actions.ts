@@ -158,10 +158,12 @@ export async function deleteApiKey(provider: string): Promise<{
 }
 
 export async function getDefaultOllamaBaseUrl(): Promise<string> {
+  await requireUser();
   return process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
 }
 
 export async function getDefaultOpenaiCompatibleBaseUrl(): Promise<string | null> {
+  await requireUser();
   return process.env.OPENAI_COMPATIBLE_BASE_URL || null;
 }
 

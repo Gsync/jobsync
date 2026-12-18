@@ -3,6 +3,8 @@ import {
   saveApiKey,
   deleteApiKey,
   getOllamaBaseUrl,
+  getDefaultOllamaBaseUrl,
+  getDefaultOpenaiCompatibleBaseUrl,
 } from "@/actions/apiKey.actions";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/utils/user.utils";
@@ -40,6 +42,31 @@ describe("apiKey actions — unauthenticated path", () => {
   it("deleteApiKey returns the Not authenticated envelope", async () => {
     const result = await deleteApiKey("openai");
     expect(result).toEqual({ success: false, message: "Not authenticated" });
+  });
+
+  it.each([getDefaultOllamaBaseUrl, getDefaultOpenaiCompatibleBaseUrl])(
+    "%o does not reveal the server's AI URL", async action => {
+      vi.stubEnv("OLLAMA_BASE_URL", "http://10.0.0.9:11434");
+      vi.stubEnv("OPENAI_COMPATIBLE_BASE_URL", "http://10.0.0.9:1234");
+      await expect(action()).rejects.toThrow("Not authenticated");
+      vi.unstubAllEnvs();
+    },
+  );
+});
+
+describe("saveApiKey — local server URLs", () => {
+  beforeEach(() => {
+    mockedGetCurrentUser.mockResolvedValue({ id: "user-a" } as any);
+  });
+
+  it.each([
+    ["ollama", "http://10.0.0.5/admin#"],
+    ["openai-compatible", "http://10.0.0.5/admin?x="],
+  ])("refuses a %s URL that cancels the API path", async (provider, key) => {
+    const result = await saveApiKey({ provider, key, sensitive: false });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('The URL cannot contain \\"?\\" or \\"#\\".');
+    expect(db.apiKey.upsert).not.toHaveBeenCalled();
   });
 });
 

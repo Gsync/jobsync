@@ -40,6 +40,7 @@ it.each([undefined, "k"])("passes through the models response with optional auth
   expect(await response.json()).toEqual(models);
   const [url, request] = fetchMock.mock.calls[0];
   expect(url).toBe("http://h:1234/v1/models");
+  expect(request.redirect).toBe("manual");
   expect(request.signal).toBeInstanceOf(AbortSignal);
   expect(new Headers(request.headers).get("Authorization")).toBe(key ? "Bearer k" : null);
 });
@@ -57,3 +58,13 @@ it("reports an unavailable server", async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "Cannot connect to the OpenAI-compatible server" });
 });
+
+it.each(["http://10.0.0.5/admin#", "http://10.0.0.5/admin?x="])(
+  "refuses the saved URL %s without sending a request", async url => {
+    resolveApiKey.mockResolvedValue(url);
+    const response = await GET();
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'The URL cannot contain "?" or "#".' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  },
+);

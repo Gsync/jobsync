@@ -1,0 +1,1 @@
+Refuse an Ollama or OpenAI-compatible base URL that is not a plain http:// or https:// address, and stop following redirects from these servers, so an account cannot make JobSync send requests to other addresses on its network.
