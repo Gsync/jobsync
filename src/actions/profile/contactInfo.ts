@@ -8,11 +8,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "./shared";
 
+// The form's own link rule, repeated here: a direct call skips the form
+const ContactLinksSchema = AddContactInfoFormSchema.pick({ url1: true, url2: true });
+
+function invalidLinkMessage(data: { url1?: string; url2?: string }): string | null {
+  const parsed = ContactLinksSchema.safeParse(data);
+  return parsed.success ? null : parsed.error.issues[0].message;
+}
+
 export const addContactInfo = async (
   data: z.infer<typeof AddContactInfoFormSchema>,
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
+    const linkError = invalidLinkMessage(data);
+    if (linkError) return { success: false, message: linkError };
 
     const res = await prisma.resume.update({
       where: {
@@ -52,6 +62,8 @@ export const updateContactInfo = async (
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
+    const linkError = invalidLinkMessage(data);
+    if (linkError) return { success: false, message: linkError };
 
     const res = await prisma.contactInfo.update({
       where: {

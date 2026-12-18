@@ -99,6 +99,19 @@ describe("addContactInfo", () => {
 
     expect(result.success).toBe(false);
   });
+
+  it("refuses a link that is not http(s) without writing", async () => {
+    const result = await addContactInfo({
+      ...baseForm,
+      url1: "javascript:alert(1)",
+    } as any);
+
+    expect(result).toEqual({
+      success: false,
+      message: "URL must start with http:// or https://",
+    });
+    expect(prisma.resume.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("updateContactInfo", () => {
@@ -146,6 +159,20 @@ describe("updateContactInfo", () => {
     } as any);
 
     expect(result).toEqual({ success: false, message: "Not authenticated" });
+    expect(prisma.contactInfo.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a link that is not http(s) without writing", async () => {
+    const result = await updateContactInfo({
+      ...baseForm,
+      id: "contact-1",
+      url2: "file:///etc/passwd",
+    } as any);
+
+    expect(result).toEqual({
+      success: false,
+      message: "URL must start with http:// or https://",
+    });
     expect(prisma.contactInfo.update).not.toHaveBeenCalled();
   });
 });

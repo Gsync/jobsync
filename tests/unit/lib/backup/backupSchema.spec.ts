@@ -61,6 +61,34 @@ describe("data schema", () => {
     });
   });
 
+  // The profile form only saves http(s) links; a file may carry anything
+  it("drops a contact link that is not http(s) and keeps the rest", () => {
+    const contact = {
+      id: "ci1",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      resumeId: "r1",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      headline: "Engineer",
+      email: "ada@example.com",
+      phone: "555-0100",
+      address: null,
+      url1: "javascript:alert(1)",
+      url1Label: "Site",
+      url2: "https://linkedin.com/in/ada",
+      url2Label: "LinkedIn",
+    };
+    const parsed = BackupDataSchema.parse({ ContactInfo: [contact] });
+
+    expect(parsed.ContactInfo[0]).toMatchObject({
+      firstName: "Ada",
+      url1: null,
+      url1Label: "Site",
+      url2: "https://linkedin.com/in/ada",
+    });
+  });
+
   it("defaults every model group to an empty array", () => {
     const parsed = BackupDataSchema.parse({});
     for (const model of INSERT_ORDER) {

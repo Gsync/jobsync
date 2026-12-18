@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { Resume, ResumeSection, SectionType } from "@/models/profile.model";
 import type { ProfessionalStyles } from "./styles/professional.styles";
 import { ResumeHtmlNodes } from "./generateResumePdf";
+import { isHttpUrl } from "../pdf-contact-parts";
 
 function formatDate(date: Date | undefined | null): string {
   if (!date) return "Present";
@@ -148,23 +149,29 @@ export function ProfessionalResumeDocument({
                 )}
                 {(ContactInfo.url1 || ContactInfo.url2) && (
                   <Text style={s.contactLine}>
-                    {ContactInfo.url1 && (
-                      <Link
-                        src={ContactInfo.url1}
-                        style={s.link}
-                      >
-                        {ContactInfo.url1.replace(/^https?:\/\/(www\.)?/, "")}
-                      </Link>
-                    )}
+                    {ContactInfo.url1 &&
+                      (isHttpUrl(ContactInfo.url1) ? (
+                        <Link
+                          src={ContactInfo.url1}
+                          style={s.link}
+                        >
+                          {ContactInfo.url1.replace(/^https?:\/\/(www\.)?/, "")}
+                        </Link>
+                      ) : (
+                        ContactInfo.url1
+                      ))}
                     {ContactInfo.url1 && ContactInfo.url2 ? " · " : ""}
-                    {ContactInfo.url2 && (
-                      <Link
-                        src={ContactInfo.url2}
-                        style={s.link}
-                      >
-                        {ContactInfo.url2.replace(/^https?:\/\/(www\.)?/, "")}
-                      </Link>
-                    )}
+                    {ContactInfo.url2 &&
+                      (isHttpUrl(ContactInfo.url2) ? (
+                        <Link
+                          src={ContactInfo.url2}
+                          style={s.link}
+                        >
+                          {ContactInfo.url2.replace(/^https?:\/\/(www\.)?/, "")}
+                        </Link>
+                      ) : (
+                        ContactInfo.url2
+                      ))}
                   </Text>
                 )}
               </View>
