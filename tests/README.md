@@ -134,6 +134,7 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `24682d95` | Activity type ids are ownership-checked on task create | unit/actions/task/task.actions.spec.ts › createTask › should reject an activity type owned by another user | 2026-12-18 |
 | `24682d95` | Activity type ids are ownership-checked on task update | unit/actions/task/task.actions.spec.ts › updateTask › should reject an activity type owned by another user | 2026-12-18 |
 | `7c82fb3f` | A task's activity type is ownership-checked when starting an activity from it | unit/actions/task/task.actions.spec.ts › startActivityFromTask › should reject a task linked to another user's activity type | 2026-12-18 |
+| `fca1e991` | An activity's type is ownership-checked when restarting it | unit/actions/activity/activity.actions.spec.ts › startActivityById › rejects restarting an activity linked to another user's type | 2026-12-18 |
 | `2bf43f56` | A cross-origin write to a cookie-authenticated API route gets 403 | unit/authConfig.spec.ts › refuses a signed-in cross-origin POST to an API route with 403 | 2026-12-18 |
 
 ## Mutation testing
