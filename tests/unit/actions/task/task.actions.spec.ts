@@ -782,6 +782,24 @@ describe("taskActions", () => {
       });
     });
 
+    it("should reject a task linked to another user's activity type", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.task.findFirst as any).mockResolvedValue(mockTask);
+      (prisma.activity.findFirst as any).mockResolvedValue(null);
+      (prisma.activityType.count as any).mockResolvedValue(0);
+
+      const result = await startActivityFromTask("task-id");
+
+      expect(result).toEqual({
+        success: false,
+        message: "Activity type not found",
+      });
+      expect(prisma.activityType.count).toHaveBeenCalledWith({
+        where: { id: mockTask.activityTypeId, createdBy: mockUser.id },
+      });
+      expect(prisma.activity.create).not.toHaveBeenCalled();
+    });
+
     it("should return error when task status is complete", async () => {
       (getCurrentUser as any).mockResolvedValue(mockUser);
       const completedTask = {

@@ -1,7 +1,7 @@
 "use server";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
-import { requireUser } from "../shared";
+import { assertActivityTypeOwned, requireUser } from "../shared";
 
 export const startActivityFromTask = async (
   taskId: string
@@ -33,6 +33,9 @@ export const startActivityFromTask = async (
         message: "Task must have an activity type to start an activity.",
       };
     }
+
+    // Tasks saved before the ownership check may hold another user's type
+    await assertActivityTypeOwned(task.activityTypeId, user.id);
 
     const runningActivity = await prisma.activity.findFirst({
       where: {
