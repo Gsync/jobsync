@@ -14,6 +14,7 @@ const STATUS_ORDER = new Map<string, number>(
 
 export const getStatusList = async (): Promise<any | undefined> => {
   try {
+    await requireUser();
     const statuses = await prisma.jobStatus.findMany();
     const rank = (value: string) =>
       STATUS_ORDER.get(value) ?? JOB_STATUSES.length;

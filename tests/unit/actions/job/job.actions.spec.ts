@@ -149,9 +149,21 @@ describe("jobActions", () => {
     (prisma as any).jobStatus.findUnique.mockResolvedValue({ value: "draft" });
   });
   describe("getStatusList", () => {
-    it("should return status list on successful query", async () => {
+    beforeEach(() => {
       (getCurrentUser as any).mockResolvedValue(mockUser);
+    });
 
+    it("returns Not authenticated when there is no user", async () => {
+      (getCurrentUser as any).mockResolvedValue(null);
+
+      await expect(getStatusList()).resolves.toStrictEqual({
+        success: false,
+        message: "Not authenticated",
+      });
+      expect(prisma.jobStatus.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should return status list on successful query", async () => {
       const mockStatuses = [
         { id: "1", label: "Pending", value: "pending" },
         { id: "2", label: "Processing", value: "processing" },

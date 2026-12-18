@@ -289,7 +289,6 @@ export const ACTION_EXCEPTIONS: SecurityException[] = [
   requireUserException("atsCompany.actions.ts", "resolveAtsBoard", "contract-exception", DEGRADE),
   requireUserException("profile/contactInfo.ts", "getDefaultContactInfo", "contract-exception", DEGRADE),
   requireUserException("profile/defaultResume.ts", "getDefaultResumeId", "contract-exception", DEGRADE),
-  requireUserException("job/references.ts", "getStatusList", "contract-exception", "Reads only the global JobStatus table"),
   requireUserException("profile/resume.ts", "createResumeProfile", "contract-exception", "Delegates to createResume (profile/resumeUpload.ts), which calls requireUser()"),
   ...LIST_QUERY_EXCEPTIONS,
   ...VERIFIED_ID_EXCEPTIONS,
