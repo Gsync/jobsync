@@ -157,6 +157,7 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `2294bf53` | The contact actions refuse a link that is not http(s) | unit/actions/profile/contactInfo.actions.spec.ts › refuses a link that is not http(s) without writing | 2026-12-18 |
 | `2294bf53` | A backup restore drops a contact link that is not http(s) | unit/lib/backup/backupSchema.spec.ts › drops a contact link that is not http(s) and keeps the rest | 2026-12-18 |
 | `2294bf53` | Resume and cover letter PDFs link only http(s) contact links | unit/components/profile/pdfContactParts.spec.ts › prints %s as text with no link | 2026-12-18 |
+| `25dd438a` | A restored resume name keeps one length across repeated restores | unit/lib/backup/backupNormalize.spec.ts › keeps the name the same length across repeated restores | 2026-12-18 |
 
 ## Mutation testing
 
