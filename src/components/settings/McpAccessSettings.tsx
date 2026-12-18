@@ -324,6 +324,7 @@ export default function McpAccessSettings() {
               <Input
                 placeholder="e.g. Claude Desktop"
                 value={tokenName}
+                maxLength={APP_CONSTANTS.MCP_TOKEN_NAME_MAX_LENGTH}
                 onChange={(e) => setTokenName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
               />
