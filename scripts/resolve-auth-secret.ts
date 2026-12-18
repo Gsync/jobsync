@@ -45,7 +45,8 @@ main().then(
     if (retired) console.error(RETIRED_MESSAGE);
   },
   (error) => {
-    console.error(redact(error instanceof Error ? error.message : String(error), url));
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Could not read or store AUTH_SECRET in the database: ${redact(message, url)}`);
     process.exit(1);
   },
 );
