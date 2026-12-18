@@ -2,6 +2,7 @@ import path from "path";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { sniffFileType } from "@/lib/ai/import/extract-text";
 import { calculateNextRunAt } from "@/lib/scraper/schedule";
+import { truncateUtf8 } from "@/lib/utils";
 
 const NON_TERMINAL_RUN_STATUSES = new Set(["running", "cancelling"]);
 
@@ -19,6 +20,10 @@ export function safeEntryName(entryName: string): string {
   return base;
 }
 
+// Ids an earlier upload or restore put in front; kept, each restore adds one
+const STORED_ID_PREFIXES =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-)+/i;
+
 // The column is always rebuilt server-side. The path in the backup is read only
 // to locate the zip entry: UPLOADS_DIR differs between dev and prod, and the
 // resume download route reads whatever path it is handed. The extension comes
@@ -29,7 +34,10 @@ export function importedFilePath(
   entryName: string,
   kind: "pdf" | "docx",
 ): string {
-  const base = safeEntryName(entryName).replace(/\.[^.]+$/, "");
+  const stem = safeEntryName(entryName)
+    .replace(/\.[^.]+$/, "")
+    .replace(STORED_ID_PREFIXES, "");
+  const base = truncateUtf8(stem, 150) || "file";
   return path.join(
     APP_CONSTANTS.UPLOADS_DIR,
     "files",

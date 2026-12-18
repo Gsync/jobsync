@@ -85,7 +85,7 @@ export function getTimestampedFileName(originalName: string): string {
 }
 
 // Whole characters only: names get two 37-byte prefixes under a 255-byte cap
-function truncateUtf8(value: string, maxBytes: number): string {
+export function truncateUtf8(value: string, maxBytes: number): string {
   const encoder = new TextEncoder();
   let out = "";
   let bytes = 0;
