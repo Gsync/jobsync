@@ -1,4 +1,8 @@
-import { createActivity, getActivitiesList } from "@/actions/activity.actions";
+import {
+  createActivity,
+  getActivitiesList,
+  startActivityById,
+} from "@/actions/activity.actions";
 import { getCurrentUser } from "@/utils/user.utils";
 import { PrismaClient } from "@/generated/prisma/client";
 
@@ -7,6 +11,7 @@ const prisma = new PrismaClient({} as never);
 vi.mock("@/generated/prisma/client", () => {
   const mPrismaClient = {
     activity: {
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
       create: vi.fn(),
@@ -307,6 +312,32 @@ describe("activity.actions", () => {
           userId: mockUser.id,
         }),
       });
+    });
+  });
+
+  describe("startActivityById", () => {
+    it("rejects restarting an activity linked to another user's type", async () => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.activity.findFirst as any)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: "old-activity-id",
+          activityName: "Old",
+          activityTypeId: "foreign-type-id",
+          description: null,
+        });
+      (prisma.activityType.count as any).mockResolvedValue(0);
+
+      const result = await startActivityById("old-activity-id");
+
+      expect(result).toEqual({
+        success: false,
+        message: "Activity type not found",
+      });
+      expect(prisma.activityType.count).toHaveBeenCalledWith({
+        where: { id: "foreign-type-id", createdBy: mockUser.id },
+      });
+      expect(prisma.activity.create).not.toHaveBeenCalled();
     });
   });
 });
