@@ -40,6 +40,7 @@ export const AI_PROVIDER_LABELS: Record<string, string> = {
   deepseek: "DeepSeek",
   gemini: "Gemini",
   openrouter: "OpenRouter",
+  anthropic: "Anthropic",
 };
 
 export type AiUsageRange = 7 | 30;

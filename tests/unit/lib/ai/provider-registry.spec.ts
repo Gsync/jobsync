@@ -5,8 +5,8 @@ describe("AI_PROVIDERS", () => {
     expect(AI_PROVIDERS).toContain("openrouter");
   });
 
-  it("contains exactly 6 providers", () => {
-    expect(AI_PROVIDERS).toHaveLength(6);
+  it("contains exactly 7 providers", () => {
+    expect(AI_PROVIDERS).toHaveLength(7);
   });
 
   it("contains ollama, openai, deepseek, openrouter, gemini, openai-compatible", () => {
@@ -14,6 +14,7 @@ describe("AI_PROVIDERS", () => {
       expect.arrayContaining([
         "ollama",
         "openai",
+        "anthropic",
         "deepseek",
         "openrouter",
         "gemini",
@@ -158,4 +159,24 @@ describe("OpenAI-compatible settings", () => {
   it.each([["ollama", true], ["openai-compatible", true], ["openai", false], ["gemini", false], ["nope", false]] as const)(
     "classifies %s", (id, expected) => expect(isLocalProvider(id)).toBe(expected),
   );
+});
+
+describe("anthropic registry entry", () => {
+  const entry = PROVIDER_REGISTRY.anthropic;
+
+  it("is a cloud API-key provider read from ANTHROPIC_API_KEY", () => {
+    expect(entry.credentialType).toBe("api-key");
+    expect(entry.category).toBe("cloud");
+    expect(entry.envVar).toBe("ANTHROPIC_API_KEY");
+    expect(entry.keyConfig.sensitive).toBe(true);
+  });
+
+  it("keeps only Claude models from the models list", () => {
+    expect(entry.modelsEndpoint).toBe("anthropic/models");
+    expect(
+      entry.parseModelsResponse!({
+        data: [{ id: "claude-sonnet-5-5" }, { id: "claude-haiku-5-5" }, { id: "other" }],
+      }),
+    ).toEqual(["claude-sonnet-5-5", "claude-haiku-5-5"]);
+  });
 });

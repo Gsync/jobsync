@@ -5,6 +5,7 @@ import {
   AiProvider,
   defaultModel,
   OpenaiModel,
+  AnthropicModel,
   DeepseekModel,
   GeminiModel,
 } from "@/models/ai.model";
@@ -77,6 +78,8 @@ function AiSettings() {
     switch (provider) {
       case AiProvider.OPENAI:
         return Object.values(OpenaiModel);
+      case AiProvider.ANTHROPIC:
+        return Object.values(AnthropicModel);
       case AiProvider.DEEPSEEK:
         return Object.values(DeepseekModel);
       case AiProvider.GEMINI:

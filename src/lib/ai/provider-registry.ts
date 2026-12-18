@@ -78,6 +78,26 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       sensitive: true,
     },
   },
+  anthropic: {
+    id: "anthropic",
+    displayName: "Anthropic",
+    credentialType: "api-key",
+    category: "cloud",
+    envVar: "ANTHROPIC_API_KEY",
+    modelsEndpoint: "anthropic/models",
+    parseModelsResponse: (data) =>
+      (data.data?.map((m: any) => m.id) ?? []).filter((id: string) =>
+        id.startsWith("claude-"),
+      ),
+    requiresRunningCheck: false,
+    supportsKeepAlive: false,
+    keyConfig: {
+      placeholder: "sk-ant-...",
+      inputType: "password",
+      description: "Used for Claude models in resume review, job matching and the assistant",
+      sensitive: true,
+    },
+  },
   openrouter: {
     id: "openrouter",
     displayName: "OpenRouter",
@@ -136,7 +156,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
 };
 
-export const AI_PROVIDERS = ["ollama", "openai", "deepseek", "openrouter", "gemini", "openai-compatible"] as const;
+export const AI_PROVIDERS = ["ollama", "openai", "anthropic", "deepseek", "openrouter", "gemini", "openai-compatible"] as const;
 export type AiProviderId = (typeof AI_PROVIDERS)[number];
 
 export function isLocalProvider(id: string): boolean {

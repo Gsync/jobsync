@@ -17,6 +17,7 @@ export interface AiModel {
 export enum AiProvider {
   OLLAMA = "ollama",
   OPENAI = "openai",
+  ANTHROPIC = "anthropic",
   DEEPSEEK = "deepseek",
   GEMINI = "gemini",
   OPENROUTER = "openrouter",
@@ -32,6 +33,12 @@ export enum OpenaiModel {
   GPT3_5 = "gpt-3.5-turbo",
   GPT4O = "gpt-4o",
   GPT4O_MINI = "gpt-4o-mini",
+}
+
+export enum AnthropicModel {
+  CLAUDE_SONNET_5_5 = "claude-sonnet-5-5",
+  CLAUDE_HAIKU_5_5 = "claude-haiku-5-5",
+  CLAUDE_OPUS_5_5 = "claude-opus-5-5",
 }
 
 export enum DeepseekModel {

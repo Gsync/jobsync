@@ -7,6 +7,7 @@ import {
   AiProvider,
   OllamaModel,
   OpenaiModel,
+  AnthropicModel,
   DeepseekModel,
   GeminiModel,
 } from "@/models/ai.model";
@@ -23,6 +24,8 @@ export function getDefaultModelForProvider(provider: AiProvider): string {
       return "";
     case AiProvider.OPENAI:
       return OpenaiModel.GPT4O_MINI;
+    case AiProvider.ANTHROPIC:
+      return AnthropicModel.CLAUDE_SONNET_5_5;
     case AiProvider.DEEPSEEK:
       return DeepseekModel.DEEPSEEK_CHAT;
     case AiProvider.GEMINI:
