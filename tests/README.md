@@ -129,7 +129,7 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `1171f7ef` | Only `add_job` results consume a paste | unit/lib/agent/agentPaste.spec.ts › ignores a created:true result from a tool that is not add_job | 2026-11-23 |
 | `1171f7ef` | The chat provider counts only `add_job` results as created jobs | component/components/agent/AgentChatProvider.spec.tsx › 1171f7ef: does not announce another tool's created:true result as a job write | 2026-11-23 |
 | `1171f7ef` | Turn logs report a status-carrying result by its status | unit/app/api/ai/chat/agentChatRoute.spec.ts › logs a status-carrying result from an unrecognised tool by its status | 2026-11-23 |
-|  | A placeholder AUTH_SECRET is never used to sign sessions | unit/scripts/authSecret.spec.ts › stores a generated secret when AUTH_SECRET is "your-auth-secret" | 2026-12-17 |
+| `5553a6a1` | A placeholder AUTH_SECRET is never used to sign sessions | unit/scripts/authSecret.spec.ts › stores a generated secret when AUTH_SECRET is "your-auth-secret" | 2026-12-17 |
 
 ## Mutation testing
 
