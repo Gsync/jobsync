@@ -142,6 +142,10 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `8d4dacce` | The Ollama model list does not follow redirects | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
 | `8d4dacce` | The key check asks for the final address on a redirect | unit/lib/ai/provider-registry-server.spec.ts › PROVIDER_VERIFIERS – ollama › asks for the final address when the server redirects | 2026-12-18 |
 | `8d4dacce` | The env default AI URLs need a session | unit/actions/apiKey.actions.spec.ts › apiKey actions — unauthenticated path › %o does not reveal the server's AI URL | 2026-12-18 |
+| `1332eb63` | The Ollama model list drops a trailing slash before adding the API path | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › drops a trailing slash before adding the API path | 2026-12-18 |
+| `1332eb63` | The Ollama model list asks for the final address on a redirect | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
+| `1332eb63` | The OpenAI-compatible model list asks for the final address on a redirect | unit/app/api/ai/openai-compatible/models/openai-compatible-models-route.spec.ts › asks for the final address when the server redirects | 2026-12-18 |
+| `1332eb63` | The Ollama model list reads the signed-in user's URL | unit/app/api/ai/ollama/tags/ollama-tags-route.spec.ts › lists models without following redirects | 2026-12-18 |
 
 ## Mutation testing
 
