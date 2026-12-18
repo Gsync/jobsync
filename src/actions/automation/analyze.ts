@@ -17,6 +17,7 @@ import { getResumeById } from "@/actions/profile.actions";
 import { getJobDetails } from "@/actions/job.actions";
 import { automationLogger } from "@/lib/automation-logger";
 import { resolveAiConfig } from "@/lib/ai/aiConfig";
+import { checkRateLimit } from "@/lib/ai/rate-limiter";
 import {
   inputSizeAttrs,
   SURFACES,
@@ -55,6 +56,14 @@ export async function analyzeDiscoveredJob(jobId: string): Promise<{
     const resumeId = job.automation?.resumeId;
     if (!resumeId) {
       return { success: false, message: "Automation resume is missing" };
+    }
+
+    const rateLimit = checkRateLimit(user.id);
+    if (!rateLimit.allowed) {
+      return {
+        success: false,
+        message: `Rate limit exceeded. Try again in ${Math.ceil(rateLimit.resetIn / 1000)} seconds.`,
+      };
     }
 
     const { config: ai, configuredModel } = await resolveAiConfig(user.id, "analyze");

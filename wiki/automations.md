@@ -92,7 +92,7 @@ Every discovered job starts as **new**, with a due date three days from the day 
 
 - **Accept** — copies it into your tracked jobs, where it behaves like any job you added by hand.
 - **Dismiss** — marks it dismissed so it stops cluttering the list. It is not deleted.
-- **Analyze** — appears on listings that were saved without an AI score, and replaces the relevance score and breakdown with an AI match.
+- **Analyze** — appears on listings that were saved without an AI score, and replaces the relevance score and breakdown with an AI match. You can analyze up to 5 listings a minute, a limit shared with resume import.
 
 Click a job to open its details, including the AI match breakdown and, for unscored listings, the relevance breakdown that explains which of your titles and keywords it hit. The **Status** filter in the header narrows the list to new, accepted or dismissed, and **Clear** removes discovered jobs in bulk.
 
