@@ -71,6 +71,7 @@ export const ApiV1AddJobSchema = z.object({
     )
     .optional(),
   location: optionalName("location"),
+  country: text("country", { max: 60 }).transform(blankToUndefined).optional(),
   source: optionalName("source"),
   jobType: text("jobType")
     .transform((v) => (v === "" ? undefined : (matchEnumEntry(JOB_TYPES, v)?.[1] ?? v)))

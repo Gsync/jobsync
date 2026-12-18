@@ -15,13 +15,14 @@ describe("jobFacets", () => {
 
     it("reads every facet param", () => {
       const params = new URLSearchParams(
-        "status=applied,interview&accepted=1&type=FT,C&workplace=REMOTE&dismissed=1",
+        "status=applied,interview&accepted=1&type=FT,C&workplace=REMOTE&region=abroad&dismissed=1",
       );
       expect(parseJobFacets(params)).toEqual({
         statuses: ["applied", "interview"],
         acceptedDiscovered: true,
         jobTypes: ["FT", "C"],
         workplaces: ["REMOTE"],
+        regions: ["abroad"],
         includeDismissed: true,
       });
     });
@@ -78,10 +79,18 @@ describe("jobFacets", () => {
         acceptedDiscovered: true,
         jobTypes: ["PT"],
         workplaces: ["REMOTE", "ONSITE"],
+        regions: ["home"],
         includeDismissed: false,
       };
       const params = writeJobFacets(new URLSearchParams(), facets);
       expect(parseJobFacets(params)).toEqual(facets);
+    });
+  });
+
+  describe("regions", () => {
+    it("keeps only known regions, in canonical order", () => {
+      const params = new URLSearchParams("region=abroad,mars,home,abroad");
+      expect(parseJobFacets(params).regions).toEqual(["home", "abroad"]);
     });
   });
 
@@ -93,9 +102,10 @@ describe("jobFacets", () => {
           acceptedDiscovered: true,
           jobTypes: ["FT"],
           workplaces: ["REMOTE"],
+          regions: ["abroad"],
           includeDismissed: true,
         }),
-      ).toBe(6);
+      ).toBe(7);
       expect(hasJobFacets(EMPTY_JOB_FACETS)).toBe(false);
     });
   });

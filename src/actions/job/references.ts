@@ -1,4 +1,5 @@
 "use server";
+import { inferCountryFromLabel } from "@/lib/jobs/country";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
@@ -59,8 +60,9 @@ export const createLocation = async (
       return { data: existing, success: true };
     }
 
+    const country = inferCountryFromLabel(label);
     const location = await prisma.location.create({
-      data: { label, value, createdBy: user.id },
+      data: { label, value, createdBy: user.id, ...(country ? { country } : {}) },
     });
 
     return { data: location, success: true };

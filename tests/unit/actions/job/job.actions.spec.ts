@@ -23,6 +23,7 @@ import { PrismaClient } from "@/generated/prisma/client";
 const prisma = new PrismaClient({} as never);
 
 // Mock the Prisma Client
+import { getHomeCountry } from "@/lib/jobs/homeCountry";
 vi.mock("@/generated/prisma/client", () => {
   const mPrismaClient = {
     jobStatus: {
@@ -93,6 +94,10 @@ vi.mock("@/lib/jobs/timeline", async (importOriginal) => ({
 vi.mock("@/lib/jobs/companyBlock", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/jobs/companyBlock")>(),
   findCompanyBlockById: vi.fn(),
+}));
+
+vi.mock("@/lib/jobs/homeCountry", () => ({
+  getHomeCountry: vi.fn(async () => null),
 }));
 
 vi.mock("@/utils/user.utils", () => ({
@@ -393,6 +398,34 @@ describe("jobActions", () => {
             { workplaceType: { in: ["REMOTE"] } },
           ]),
         );
+      });
+
+      it("filters abroad as a known country other than home", async () => {
+        vi.mocked(getHomeCountry).mockResolvedValueOnce("FR");
+        await getJobsList(1, 10, { ...EMPTY_JOB_FACETS, regions: ["abroad"] });
+        expect(whereOf().AND).toContainEqual({
+          Location: { country: { not: null, notIn: ["FR"] } },
+        });
+      });
+
+      it("filters home as everything that is not abroad", async () => {
+        vi.mocked(getHomeCountry).mockResolvedValueOnce("FR");
+        await getJobsList(1, 10, { ...EMPTY_JOB_FACETS, regions: ["home"] });
+        expect(whereOf().AND).toContainEqual({
+          NOT: { Location: { country: { not: null, notIn: ["FR"] } } },
+        });
+      });
+
+      it("ignores the region without a home country or with both picked", async () => {
+        await getJobsList(1, 10, { ...EMPTY_JOB_FACETS, regions: ["abroad"] });
+        vi.mocked(getHomeCountry).mockResolvedValueOnce("FR");
+        await getJobsList(1, 10, { ...EMPTY_JOB_FACETS, regions: ["home", "abroad"] });
+        const calls = (prisma.job.findMany as any).mock.calls;
+        for (const call of calls.slice(-2)) {
+          expect(call[0].where.AND).not.toContainEqual(
+            expect.objectContaining({ Location: expect.anything() }),
+          );
+        }
       });
 
       it("drops the dismissed exclusion when dismissed jobs are included", async () => {

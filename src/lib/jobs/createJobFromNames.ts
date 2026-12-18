@@ -29,6 +29,8 @@ export interface CreateJobFromNamesInput {
   jobTitle: string;
   jobDescription: string;
   location?: string;
+  // ISO code or name; resolveLocation reads it from the label when absent.
+  country?: string;
   source?: string;
   jobType?: string;
   workplaceType?: string;
@@ -66,6 +68,7 @@ export async function createJobFromNames(
     jobTitle,
     jobDescription,
     location,
+    country,
     source,
     jobType,
     workplaceType,
@@ -117,7 +120,7 @@ export async function createJobFromNames(
     ] = await Promise.all([
       resolveCompany(company, userId),
       resolveJobTitle(jobTitle, userId),
-      location ? resolveLocation(location, userId) : Promise.resolve(null),
+      location ? resolveLocation(location, userId, country) : Promise.resolve(null),
       source ? resolveJobSource(source, userId) : Promise.resolve(null),
       resolveTags(tags, userId, APP_CONSTANTS.MAX_JOB_TAGS),
     ]);

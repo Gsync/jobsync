@@ -5,6 +5,7 @@ import ApiKeySettings from "@/components/settings/ApiKeySettings";
 import DataSettings from "@/components/settings/DataSettings";
 import DisplaySettings from "@/components/settings/DisplaySettings";
 import McpAccessSettings from "@/components/settings/McpAccessSettings";
+import RegionSettings from "@/components/settings/RegionSettings";
 import SettingsSidebar, {
   SETTINGS_SECTION_IDS,
   type SettingsSection,
@@ -29,6 +30,7 @@ function Settings() {
           {activeSection === "ai-provider" && <AiSettings />}
           {activeSection === "api-keys" && <ApiKeySettings />}
           {activeSection === "appearance" && <DisplaySettings />}
+          {activeSection === "region" && <RegionSettings />}
           {activeSection === "mcp-access" && <McpAccessSettings />}
           {activeSection === "data" && <DataSettings />}
         </div>

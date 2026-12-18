@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import { JOB_TYPES, WORKPLACE_TYPES, matchEnumEntry } from "@/models/job.model";
 import { decodeHtml } from "@/lib/scraper/html";
 import { canonicalizeEntityValue, entityLabelValue } from "./canonicalize";
+import { inferCountryFromLabel, normalizeCountry } from "./country";
 
 export interface ResolvedEntity {
   id: string;
@@ -27,7 +28,7 @@ interface EntityDelegate {
     where: { value_createdBy: { value: string; createdBy: string } };
   }): Promise<EntityRow | null>;
   create(args: {
-    data: { label: string; value: string; createdBy: string };
+    data: { label: string; value: string; createdBy: string; country?: string };
   }): Promise<EntityRow>;
 }
 
@@ -41,7 +42,7 @@ async function resolveEntity(
   delegate: EntityDelegate,
   label: string,
   userId: string,
-  opts: { stripLegalSuffix?: boolean } = {},
+  opts: { stripLegalSuffix?: boolean; extra?: { country?: string } } = {},
 ): Promise<ResolvedEntity> {
   const trimmed = decodeHtml(label).trim();
   const value = entityLabelValue(label, opts);
@@ -53,7 +54,7 @@ async function resolveEntity(
 
   try {
     const created = await delegate.create({
-      data: { label: trimmed, value, createdBy: userId },
+      data: { label: trimmed, value, createdBy: userId, ...opts.extra },
     });
     return { id: created.id, label: created.label, created: true };
   } catch (err: any) {
@@ -107,11 +108,26 @@ export function resolveJobTitle(
   return resolveEntity(prisma.jobTitle, label, userId);
 }
 
-export function resolveLocation(
+// The country comes from the caller when it knows it (API, MCP), else from
+// the label ("Montréal, Canada"). An existing location without a country
+// gets the explicit one, never a guessed one.
+export async function resolveLocation(
   label: string,
   userId: string,
+  country?: string | null,
 ): Promise<ResolvedEntity> {
-  return resolveEntity(prisma.location, label, userId);
+  const explicit = normalizeCountry(country);
+  const inferred = explicit ?? inferCountryFromLabel(decodeHtml(label));
+  const resolved = await resolveEntity(prisma.location, label, userId, {
+    extra: inferred ? { country: inferred } : undefined,
+  });
+  if (!resolved.created && explicit) {
+    await prisma.location.updateMany({
+      where: { id: resolved.id, createdBy: userId, country: null },
+      data: { country: explicit },
+    });
+  }
+  return resolved;
 }
 
 export function resolveJobSource(

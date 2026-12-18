@@ -181,8 +181,16 @@ export type JobFacets = {
   acceptedDiscovered: boolean;
   jobTypes: string[];
   workplaces: string[];
+  // "home" (country unknown or the user's home country) and/or "abroad"
+  // (a known country other than home). Ignored until a home country is set.
+  regions: string[];
   includeDismissed: boolean;
 };
+
+export const JOB_REGIONS = {
+  home: "Home country",
+  abroad: "International",
+} as const;
 
 // Deep-link filters from the Library tables, kept separate from the popover.
 export type JobListScope = {
