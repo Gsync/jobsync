@@ -9,6 +9,15 @@ declare module "next-auth" {
       email?: string | null;
     };
   }
+  interface User {
+    sessionVersion?: number;
+  }
+}
+
+declare module "@auth/core/jwt" {
+  interface JWT {
+    sessionVersion?: number;
+  }
 }
 
 export const authConfig = {

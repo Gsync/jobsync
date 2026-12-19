@@ -12,6 +12,7 @@ import {
   takeLoginAttempt,
 } from "./lib/auth/loginThrottle";
 import { LOGIN_THROTTLE } from "./lib/constants";
+import { verifySessionVersion } from "./lib/auth/sessionVersion";
 
 // Compared when no user exists, so unknown emails take as long as real ones
 const DUMMY_HASH =
@@ -42,8 +43,39 @@ async function checkPassword(
   return user && valid ? user : null;
 }
 
-export const { auth, handlers, signIn, signOut } = NextAuth({
+type SessionVersionClaim = { version: number; proof: string };
+
+export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt({ token, user, trigger, session }) {
+      if (user?.id) {
+        const sessionVersion = user.sessionVersion ?? 0;
+        return { ...token, id: user.id, sessionVersion };
+      }
+      const id = (token.id as string | undefined) ?? token.sub;
+      if (!id) return null;
+      // A signed JWT proves nothing about the row: it may be gone or revoked
+      const row = await prisma.user.findUnique({
+        where: { id },
+        select: { sessionVersion: true },
+      });
+      if (!row) return null;
+      // Any client can POST /api/auth/session; only a server proof adopts
+      const claim = (
+        session as { sessionVersionProof?: SessionVersionClaim } | undefined
+      )?.sessionVersionProof;
+      if (
+        trigger === "update" &&
+        claim?.version === row.sessionVersion &&
+        verifySessionVersion(id, claim.version, claim.proof)
+      ) {
+        return { ...token, sessionVersion: row.sessionVersion };
+      }
+      return (token.sessionVersion ?? 0) === row.sessionVersion ? token : null;
+    },
+  },
   providers: [
     Credentials({
       async authorize(credentials) {
