@@ -116,6 +116,15 @@ describe("Auth Actions", () => {
       });
     });
 
+    it("refuses an email longer than 254 characters, which could never sign in", async () => {
+      const email = `${"a".repeat(250)}@x.com`;
+
+      expect(await signup({ ...validSignupData, email })).toEqual({
+        error: "Invalid form data.",
+      });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
     it("clears a sign-in lock set before the account existed", async () => {
       (prisma.user.findUnique as any).mockResolvedValue(null);
       (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
@@ -126,7 +135,7 @@ describe("Auth Actions", () => {
       expect(await signup({ ...validSignupData, email })).toEqual({
         success: true,
       });
-      expect(takeLoginAttempt(email)).toBe(true);
+      expect(takeLoginAttempt(email)).not.toBeNull();
     });
 
     it("should return error if user already exists", async () => {

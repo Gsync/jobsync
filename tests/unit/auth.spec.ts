@@ -96,6 +96,20 @@ describe("credentials authorize", () => {
     expect(await authorize({ email, password: "right-pass" })).toBe(user);
   });
 
+  it("does not lock a user whose fifth attempt hits a database error", async () => {
+    const email = freshEmail();
+    for (let i = 0; i < 4; i++) {
+      await authorize({ email, password: "wrong-pass" });
+    }
+    vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
+    await expect(
+      authorize({ email, password: "right-pass" }),
+    ).rejects.toThrow("Failed to fetch user.");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never);
+
+    expect(await authorize({ email, password: "right-pass" })).toBe(user);
+  });
+
   it("checks a password for an unknown email too, so timing matches", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
 

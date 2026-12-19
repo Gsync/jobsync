@@ -12,7 +12,7 @@ const freshEmail = () => `user${++counter}@example.com`;
 
 function fail(email: string, times: number, now: number) {
   for (let i = 0; i < times; i++) {
-    expect(takeLoginAttempt(email, now)).toBe(true);
+    expect(takeLoginAttempt(email, now)).not.toBeNull();
   }
 }
 
@@ -21,9 +21,9 @@ describe("takeLoginAttempt", () => {
     const email = freshEmail();
     fail(email, 5, 0);
 
-    expect(takeLoginAttempt(email, 0)).toBe(false);
-    expect(takeLoginAttempt(email, MINUTE - 1)).toBe(false);
-    expect(takeLoginAttempt(email, MINUTE)).toBe(true);
+    expect(takeLoginAttempt(email, 0)).toBeNull();
+    expect(takeLoginAttempt(email, MINUTE - 1)).toBeNull();
+    expect(takeLoginAttempt(email, MINUTE)).not.toBeNull();
   });
 
   it("counts attempts still in flight, so a parallel burst gets five", () => {
@@ -39,8 +39,8 @@ describe("takeLoginAttempt", () => {
     let now = MINUTE;
 
     for (const lock of [2, 4, 8, 15, 15]) {
-      expect(takeLoginAttempt(email, now)).toBe(true);
-      expect(takeLoginAttempt(email, now + lock * MINUTE - 1)).toBe(false);
+      expect(takeLoginAttempt(email, now)).not.toBeNull();
+      expect(takeLoginAttempt(email, now + lock * MINUTE - 1)).toBeNull();
       now += lock * MINUTE;
     }
   });
@@ -51,7 +51,7 @@ describe("takeLoginAttempt", () => {
     clearLoginFailures(email);
 
     fail(email, 5, 0);
-    expect(takeLoginAttempt(email, 0)).toBe(false);
+    expect(takeLoginAttempt(email, 0)).toBeNull();
   });
 
   it("keeps the count for 15 minutes after the last lock ends", () => {
@@ -59,7 +59,7 @@ describe("takeLoginAttempt", () => {
     fail(email, 4, 0);
 
     fail(email, 1, 15 * MINUTE - 1);
-    expect(takeLoginAttempt(email, 15 * MINUTE - 1)).toBe(false);
+    expect(takeLoginAttempt(email, 15 * MINUTE - 1)).toBeNull();
   });
 
   it("forgets the count once those 15 minutes pass", () => {
@@ -67,7 +67,7 @@ describe("takeLoginAttempt", () => {
     fail(email, 4, 0);
 
     fail(email, 5, 15 * MINUTE);
-    expect(takeLoginAttempt(email, 15 * MINUTE)).toBe(false);
+    expect(takeLoginAttempt(email, 15 * MINUTE)).toBeNull();
   });
 
   it("keeps separate counts for emails that differ only in case", () => {
@@ -76,7 +76,7 @@ describe("takeLoginAttempt", () => {
     fail(email, 4, 0);
     fail(email.toUpperCase(), 5, 0);
 
-    expect(takeLoginAttempt(email, 0)).toBe(true);
+    expect(takeLoginAttempt(email, 0)).not.toBeNull();
   });
 
   it("shares counts between separate loads of the module", async () => {
@@ -86,24 +86,49 @@ describe("takeLoginAttempt", () => {
     vi.resetModules();
     const fresh = await import("@/lib/auth/loginThrottle");
 
-    expect(fresh.takeLoginAttempt(email, 0)).toBe(false);
+    expect(fresh.takeLoginAttempt(email, 0)).toBeNull();
   });
 
   it("keeps separate counts for separate emails", () => {
     const locked = freshEmail();
     fail(locked, 5, 0);
 
-    expect(takeLoginAttempt(locked, 0)).toBe(false);
-    expect(takeLoginAttempt(freshEmail(), 0)).toBe(true);
+    expect(takeLoginAttempt(locked, 0)).toBeNull();
+    expect(takeLoginAttempt(freshEmail(), 0)).not.toBeNull();
   });
 
   it("never lifts a lock when an earlier attempt is refunded", () => {
     const email = freshEmail();
-    fail(email, 5, 0);
+    fail(email, 3, 0);
+    const earlier = takeLoginAttempt(email, 0)!;
+    expect(takeLoginAttempt(email, 0)).not.toBeNull();
 
-    refundLoginAttempt(email, 0);
+    refundLoginAttempt(email, earlier, 0);
 
-    expect(takeLoginAttempt(email, 0)).toBe(false);
+    expect(takeLoginAttempt(email, 0)).toBeNull();
+  });
+
+  it("refunds the attempt that set the lock", () => {
+    const email = freshEmail();
+    fail(email, 4, 0);
+    const locking = takeLoginAttempt(email, 0)!;
+    expect(takeLoginAttempt(email, 0)).toBeNull();
+
+    refundLoginAttempt(email, locking, 0);
+
+    expect(takeLoginAttempt(email, 0)).not.toBeNull();
+  });
+
+  it("refunds an attempt only once", () => {
+    const email = freshEmail();
+    fail(email, 3, 0);
+    const last = takeLoginAttempt(email, 0)!;
+
+    refundLoginAttempt(email, last, 0);
+    refundLoginAttempt(email, last, 0);
+
+    fail(email, 2, 0);
+    expect(takeLoginAttempt(email, 0)).toBeNull();
   });
 
   it("caps the store, keeping a real lock through a flood of junk", () => {
@@ -118,6 +143,6 @@ describe("takeLoginAttempt", () => {
     }
 
     expect(store.size).toBeLessThanOrEqual(LOGIN_THROTTLE.MAX_ENTRIES);
-    expect(takeLoginAttempt(locked, 0)).toBe(false);
+    expect(takeLoginAttempt(locked, 0)).toBeNull();
   });
 });

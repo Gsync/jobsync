@@ -60,11 +60,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         }
         const { email, password } = parsedCredentials.data;
         // Counted before the lookup, so unknown emails lock like real ones
-        if (!takeLoginAttempt(email)) throw new LoginRateLimited();
+        const attempt = takeLoginAttempt(email);
+        if (attempt === null) throw new LoginRateLimited();
 
         const user = await checkPassword(email, password).catch((error) => {
           // A server error is not a wrong password
-          refundLoginAttempt(email);
+          refundLoginAttempt(email, attempt);
           throw error;
         });
         if (!user) {

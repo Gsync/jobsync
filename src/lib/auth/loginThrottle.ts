@@ -8,13 +8,16 @@ import { LOGIN_THROTTLE } from "@/lib/constants";
 interface Entry {
   failures: number;
   lockedUntil: number;
+  /** Id of the latest attempt counted here; only it can be refunded */
+  attempt: number;
 }
 
 // Next.js loads this module once per bundle; both sign-in paths share one
 const shared = globalThis as typeof globalThis & {
-  loginThrottle?: { store: Map<string, Entry> };
+  loginThrottle?: { store: Map<string, Entry>; attempts: number };
 };
-const { store } = (shared.loginThrottle ??= { store: new Map() });
+const state = (shared.loginThrottle ??= { store: new Map(), attempts: 0 });
+const { store } = state;
 const {
   FREE_FAILURES,
   BASE_LOCK_MS,
@@ -50,33 +53,47 @@ function makeRoom(now: number) {
 
 /**
  * Counts an attempt as failed before the password is checked, so attempts
- * still in flight count too. Returns false while the email is locked.
+ * still in flight count too. Returns the attempt id, or null while the
+ * email is locked.
  */
-export function takeLoginAttempt(email: string, now = Date.now()): boolean {
+export function takeLoginAttempt(
+  email: string,
+  now = Date.now(),
+): number | null {
   const key = keyFor(email);
   const current = store.get(key);
   const live = current && !isExpired(current, now) ? current : undefined;
-  if (live && now < live.lockedUntil) return false;
+  if (live && now < live.lockedUntil) return null;
 
   const failures = (live?.failures ?? 0) + 1;
   if (!current && store.size >= MAX_ENTRIES) makeRoom(now);
-  store.set(key, { failures, lockedUntil: now + lockMs(failures) });
-  return true;
+  const attempt = ++state.attempts;
+  store.set(key, { failures, lockedUntil: now + lockMs(failures), attempt });
+  return attempt;
 }
 
 /**
- * Takes back an attempt that ended in a server error, not a wrong password.
- * Never lifts a lock another attempt set in the meantime.
+ * Takes back an attempt that ended in a server error, not a wrong password,
+ * including a lock that attempt set. Does nothing once a later attempt has
+ * changed the entry, so it never lifts a lock another attempt set.
  */
-export function refundLoginAttempt(email: string, now = Date.now()): void {
+export function refundLoginAttempt(
+  email: string,
+  attempt: number,
+  now = Date.now(),
+): void {
   const key = keyFor(email);
   const entry = store.get(key);
-  if (!entry || now < entry.lockedUntil) return;
+  if (entry?.attempt !== attempt) return;
   if (entry.failures <= 1) {
     store.delete(key);
     return;
   }
-  store.set(key, { ...entry, failures: entry.failures - 1 });
+  store.set(key, {
+    failures: entry.failures - 1,
+    lockedUntil: Math.min(entry.lockedUntil, now),
+    attempt: 0,
+  });
 }
 
 export function clearLoginFailures(email: string): void {
