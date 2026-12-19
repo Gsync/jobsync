@@ -13,7 +13,7 @@ stale_after: 2027-08-31
 
 ## How do I create an account and sign in?
 
-Open the app and choose **Create Account** on the sign-in page, or go straight to `/signup`. JobSync accounts are local to your installation — there is no external identity provider and no email verification step, so the account you create is immediately usable. After signing up you land on the Dashboard at `/dashboard`. To sign in later, use `/signin` with the same email and password.
+Open the app and choose **Create Account** on the sign-in page, or go straight to `/signup`. JobSync accounts are local to your installation — there is no external identity provider and no email verification step, so the account you create is immediately usable. After signing up you land on the Dashboard at `/dashboard`. To sign in later, use `/signin` with the same email and password. Repeated wrong passwords pause that email's sign-in for up to 15 minutes; restarting JobSync lifts the pause.
 
 ## How do I connect an AI provider?
 

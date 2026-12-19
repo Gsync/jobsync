@@ -499,6 +499,21 @@ export const RATE_LIMITS = {
   STORE_CLEANUP_THRESHOLD: 1000,
 } as const;
 
+// Failed sign-in throttle, counted per email
+export const LOGIN_THROTTLE = {
+  /** Failures before the first lock */
+  FREE_FAILURES: 5,
+  /** First lock; each further failure doubles it */
+  BASE_LOCK_MS: 60 * 1000,
+  MAX_LOCK_MS: 15 * 60 * 1000,
+  /** Quiet time after a lock ends that resets the count */
+  RESET_AFTER_MS: 15 * 60 * 1000,
+  /** Hard cap on stored emails, so a flood of junk emails cannot fill memory */
+  MAX_ENTRIES: 1000,
+  /** Longest valid email address; also bounds the size of each stored key */
+  MAX_EMAIL_LENGTH: 254,
+} as const;
+
 // AI temperatures
 export const TEMPERATURES = {
   /** Temperature for analysis agents (low for consistency) */

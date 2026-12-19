@@ -6,6 +6,7 @@ import { CONTACT_ROLES, JOB_SOURCES, JOB_STATUSES } from "@/lib/constants";
 import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
 import { delay } from "@/utils/delay";
 import { AuthError } from "next-auth";
+import { takeLoginAttempt } from "@/lib/auth/loginThrottle";
 
 // Mock dependencies
 vi.mock("@/lib/db", () => {
@@ -113,6 +114,28 @@ describe("Auth Actions", () => {
           createdBy: mockNewUser.id,
         })),
       });
+    });
+
+    it("refuses an email longer than 254 characters, which could never sign in", async () => {
+      const email = `${"a".repeat(250)}@x.com`;
+
+      expect(await signup({ ...validSignupData, email })).toEqual({
+        error: "Invalid form data.",
+      });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("clears a sign-in lock set before the account existed", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue(null);
+      (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
+      (prisma.user.create as any).mockResolvedValue(mockNewUser);
+      const email = "locked-before-signup@example.com";
+      for (let i = 0; i < 5; i++) takeLoginAttempt(email);
+
+      expect(await signup({ ...validSignupData, email })).toEqual({
+        success: true,
+      });
+      expect(takeLoginAttempt(email)).not.toBeNull();
     });
 
     it("should return error if user already exists", async () => {
@@ -460,6 +483,19 @@ describe("Auth Actions", () => {
         password: "password123",
         redirect: false,
       });
+    });
+
+    it("tells the user to wait when sign-in is rate limited", async () => {
+      const authError = Object.assign(new AuthError("CredentialsSignin"), {
+        code: "rate_limited",
+      });
+      (signIn as any).mockRejectedValue(authError);
+
+      const result = await authenticate("", mockFormData);
+
+      expect(result).toEqual(
+        "Too many failed sign-in attempts. Try again in a few minutes.",
+      );
     });
 
     it("should return generic error message on unknown error", async () => {
