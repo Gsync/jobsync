@@ -462,6 +462,19 @@ describe("Auth Actions", () => {
       });
     });
 
+    it("tells the user to wait when sign-in is rate limited", async () => {
+      const authError = Object.assign(new AuthError("CredentialsSignin"), {
+        code: "rate_limited",
+      });
+      (signIn as any).mockRejectedValue(authError);
+
+      const result = await authenticate("", mockFormData);
+
+      expect(result).toEqual(
+        "Too many failed sign-in attempts. Try again in a few minutes.",
+      );
+    });
+
     it("should return generic error message on unknown error", async () => {
       const authError = new AuthError("UnknownError");
       (signIn as any).mockRejectedValue(authError);

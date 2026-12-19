@@ -499,6 +499,21 @@ export const RATE_LIMITS = {
   STORE_CLEANUP_THRESHOLD: 1000,
 } as const;
 
+// Failed sign-in throttle, counted per email
+export const LOGIN_THROTTLE = {
+  /** Failures before the first lock */
+  FREE_FAILURES: 5,
+  /** First lock; each further failure doubles it */
+  BASE_LOCK_MS: 60 * 1000,
+  MAX_LOCK_MS: 15 * 60 * 1000,
+  /** Quiet time after a lock ends that resets the count */
+  RESET_AFTER_MS: 15 * 60 * 1000,
+  /** Store size above which expired entries are swept */
+  SWEEP_THRESHOLD: 1000,
+  /** A flood of junk emails must not make every attempt scan the store */
+  SWEEP_INTERVAL_MS: 60 * 1000,
+} as const;
+
 // AI temperatures
 export const TEMPERATURES = {
   /** Temperature for analysis agents (low for consistency) */

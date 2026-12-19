@@ -1,10 +1,11 @@
 "use server";
-import { AuthError } from "next-auth";
+import { AuthError, type CredentialsSignin } from "next-auth";
 import { signIn } from "../auth";
 import { delay } from "@/utils/delay";
 import prisma from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { SignupFormSchema } from "@/models/signupForm.schema";
+import { LOGIN_RATE_LIMITED_CODE } from "@/lib/auth/loginThrottle";
 import {
   CONTACT_ROLES,
   JOB_SOURCES,
@@ -96,7 +97,9 @@ export async function authenticate(
     if (error instanceof AuthError) {
       switch (error.type) {
         case "CredentialsSignin":
-          return "Invalid credentials.";
+          return (error as CredentialsSignin).code === LOGIN_RATE_LIMITED_CODE
+            ? "Too many failed sign-in attempts. Try again in a few minutes."
+            : "Invalid credentials.";
         default:
           return "Something went wrong.";
       }

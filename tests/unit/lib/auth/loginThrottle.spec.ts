@@ -1,0 +1,96 @@
+import {
+  clearLoginFailures,
+  takeLoginAttempt,
+} from "@/lib/auth/loginThrottle";
+
+const MINUTE = 60 * 1000;
+let counter = 0;
+// The store is module state, so every test signs in as a fresh email.
+const freshEmail = () => `user${++counter}@example.com`;
+
+function fail(email: string, times: number, now: number) {
+  for (let i = 0; i < times; i++) {
+    expect(takeLoginAttempt(email, now)).toBe(true);
+  }
+}
+
+describe("takeLoginAttempt", () => {
+  it("allows five failed attempts, then refuses for one minute", () => {
+    const email = freshEmail();
+    fail(email, 5, 0);
+
+    expect(takeLoginAttempt(email, 0)).toBe(false);
+    expect(takeLoginAttempt(email, MINUTE - 1)).toBe(false);
+    expect(takeLoginAttempt(email, MINUTE)).toBe(true);
+  });
+
+  it("counts attempts still in flight, so a parallel burst gets five", () => {
+    const email = freshEmail();
+    const results = Array.from({ length: 20 }, () => takeLoginAttempt(email, 0));
+
+    expect(results.filter(Boolean)).toHaveLength(5);
+  });
+
+  it("doubles the lock after each further failure, up to 15 minutes", () => {
+    const email = freshEmail();
+    fail(email, 5, 0);
+    let now = MINUTE;
+
+    for (const lock of [2, 4, 8, 15, 15]) {
+      expect(takeLoginAttempt(email, now)).toBe(true);
+      expect(takeLoginAttempt(email, now + lock * MINUTE - 1)).toBe(false);
+      now += lock * MINUTE;
+    }
+  });
+
+  it("clears the count after a successful sign-in", () => {
+    const email = freshEmail();
+    fail(email, 4, 0);
+    clearLoginFailures(email);
+
+    fail(email, 5, 0);
+    expect(takeLoginAttempt(email, 0)).toBe(false);
+  });
+
+  it("keeps the count for 15 minutes after the last lock ends", () => {
+    const email = freshEmail();
+    fail(email, 4, 0);
+
+    fail(email, 1, 15 * MINUTE - 1);
+    expect(takeLoginAttempt(email, 15 * MINUTE - 1)).toBe(false);
+  });
+
+  it("forgets the count once those 15 minutes pass", () => {
+    const email = freshEmail();
+    fail(email, 4, 0);
+
+    fail(email, 5, 15 * MINUTE);
+    expect(takeLoginAttempt(email, 15 * MINUTE)).toBe(false);
+  });
+
+  it("shares one count across case and surrounding spaces", () => {
+    const email = freshEmail();
+    fail(email, 3, 0);
+    fail(` ${email.toUpperCase()} `, 2, 0);
+
+    expect(takeLoginAttempt(email, 0)).toBe(false);
+  });
+
+  it("shares counts between separate loads of the module", async () => {
+    // Next.js loads it once for the route handler, once for server actions
+    const email = freshEmail();
+    fail(email, 5, 0);
+    vi.resetModules();
+    const fresh = await import("@/lib/auth/loginThrottle");
+
+    expect(fresh.takeLoginAttempt(email, 0)).toBe(false);
+  });
+
+  it("keeps separate counts for separate emails", () => {
+    const locked = freshEmail();
+    fail(locked, 5, 0);
+
+    expect(takeLoginAttempt(locked, 0)).toBe(false);
+    expect(takeLoginAttempt(freshEmail(), 0)).toBe(true);
+  });
+});

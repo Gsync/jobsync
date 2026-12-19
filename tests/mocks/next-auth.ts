@@ -12,6 +12,11 @@ const NextAuth = vi.fn(() => ({
   signOut: mockSignOut,
 }));
 
+export class CredentialsSignin extends Error {
+  type = "CredentialsSignin";
+  code = "credentials";
+}
+
 export default NextAuth;
 export const auth = mockAuth;
 export const signIn = mockSignIn;

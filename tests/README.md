@@ -158,6 +158,8 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `2294bf53` | A backup restore drops a contact link that is not http(s) | unit/lib/backup/backupSchema.spec.ts › drops a contact link that is not http(s) and keeps the rest | 2026-12-18 |
 | `2294bf53` | Resume and cover letter PDFs link only http(s) contact links | unit/components/profile/pdfContactParts.spec.ts › prints %s as text with no link | 2026-12-18 |
 | `25dd438a` | A restored resume name keeps one length across repeated restores | unit/lib/backup/backupNormalize.spec.ts › keeps the name the same length across repeated restores | 2026-12-18 |
+| `fix/login-attempt-limit` | A locked email refuses even the right password, and unknown emails lock like real ones | unit/auth.spec.ts › credentials authorize › refuses the right password while the account is locked | 2026-12-18 |
+| `fix/login-attempt-limit` | The form and the direct callback route share one failed-sign-in count | unit/lib/auth/loginThrottle.spec.ts › shares counts between separate loads of the module | 2026-12-18 |
 
 ## Mutation testing
 
