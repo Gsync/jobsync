@@ -16,6 +16,15 @@ import {
   getInstanceState,
 } from "@/lib/instance/policy";
 import { BCRYPT_ROUNDS } from "../../scripts/accounts/password";
+import { normalizeKey } from "../../scripts/accounts/keys";
+import { RecoverFormSchema } from "@/models/recoverForm.schema";
+import { hashToken } from "@/lib/mcp/tokens";
+import { CredentialConflictError, guardCredentialChange } from "@/lib/auth/credentials";
+import {
+  clearRecoveryFailures,
+  refundRecoveryAttempt,
+  takeRecoveryAttempt,
+} from "@/lib/auth/recoveryThrottle";
 
 const CLOSED = "Registration is closed.";
 
@@ -91,4 +100,54 @@ export async function authenticate(
     }
     throw error;
   }
+}
+
+const RECOVERY_REJECTED = "Email or recovery key is incorrect.";
+
+export async function recoverAccount(
+  input: unknown,
+): Promise<{ success: true } | { success: false; message: string }> {
+  const parsed = RecoverFormSchema.safeParse(input);
+  if (!parsed.success) return { success: false, message: "Invalid form data." };
+  const { email, recoveryKey, newPassword } = parsed.data;
+  const normalized = normalizeKey(recoveryKey);
+  if (!normalized) return { success: false, message: RECOVERY_REJECTED };
+
+  const attempt = takeRecoveryAttempt(email);
+  if (attempt === null) {
+    return { success: false, message: "Too many attempts. Try again in a few minutes." };
+  }
+
+  try {
+    const recoveryKeyHash = hashToken(normalized);
+    const account = await prisma.user.findFirst({
+      where: { email, recoveryKeyHash },
+      select: { id: true, sessionVersion: true },
+    });
+    if (!account) return { success: false, message: RECOVERY_REJECTED };
+
+    const password = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await prisma.$transaction(async (tx) => {
+      await guardCredentialChange(tx, {
+        userId: account.id,
+        readVersion: account.sessionVersion,
+        revokeSessions: true,
+        recoveryKeyHash,
+      });
+      await tx.user.update({
+        where: { id: account.id },
+        data: { password, recoveryKeyHash: null, recoveryKeyCreatedAt: null },
+      });
+      await tx.mcpAccessToken.deleteMany({ where: { userId: account.id } });
+    });
+  } catch (error) {
+    refundRecoveryAttempt(email, attempt);
+    if (error instanceof CredentialConflictError) {
+      return { success: false, message: "Try again." };
+    }
+    throw error;
+  }
+  clearRecoveryFailures(email);
+  clearLoginFailures(email);
+  return { success: true };
 }

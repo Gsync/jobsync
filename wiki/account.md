@@ -21,6 +21,12 @@ A recovery key lets you reset a forgotten password yourself, without the server 
 
 After sign-in, JobSync opens **Settings → Security** while you have no key. The page then shows when your key was created. **Regenerate recovery key** issues a new one and the old key stops working; your sessions stay signed in. If you lose your key, generate a new one while you are signed in, or ask your server operator to reset your password.
 
+## I forgot my password. How do I get back in?
+
+Choose **Forgot password?** on the sign-in page and enter your account email, your saved recovery key and a new password of at least 15 characters. Confirm the password and choose **Reset password**. If you have no key, ask your server operator to run `reset-password <email>`.
+
+Recovery signs out every session, uses up the recovery key and deletes your personal access tokens. Sign in with your new password to generate a new key in **Settings → Security**. Recreate any tokens your integrations need in **Settings → Access Tokens**.
+
 ## How do I sign out my other devices?
 
 Open **Settings → Security** and enter your current password under **Sign out other sessions**. Every other browser and device is signed out at its next request, and this one stays signed in. Your password, recovery key and personal access tokens do not change. To stop an integration that uses a token, revoke the token in **Settings → Access Tokens**.

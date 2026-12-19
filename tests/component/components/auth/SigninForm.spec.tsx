@@ -25,6 +25,7 @@ describe("SigninForm Component", () => {
   });
 
   it("renders the SigninForm component correctly", () => {
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/recover");
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /login/i })).toBeInTheDocument();
