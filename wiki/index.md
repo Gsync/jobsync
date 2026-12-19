@@ -7,6 +7,7 @@ okf_version: "0.2"
 JobSync tracks job applications, resumes and the work you do around them. These pages cover how to use it.
 
 - [Getting Started](./getting-started.md) — create an account, connect an AI provider, add your first job, and what each area of the app is for.
+- [Account administration](./account.md) — run server commands to set up an administrator, manage accounts and restore access.
 - [Jobs](./jobs.md) — add jobs manually or by pasting a posting into AI chat, move them through the status workflow, edit, filter, export and delete them.
 - [Job Timeline](./timeline.md) — record each stage of a hiring process with its date, link the interviewers, and build a prep list of the questions you expect.
 - [Interviews](./interviews.md) — every interview round across your jobs in one list, with filters and outcomes.

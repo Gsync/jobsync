@@ -11,6 +11,7 @@ export const WIKI_TYPES = [
 
 // The pre-filter a retrieval layer narrows on before ranking anything.
 export const WIKI_FEATURES = [
+  "account",
   "setup",
   "jobs",
   "timeline",
