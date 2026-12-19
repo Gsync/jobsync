@@ -1,6 +1,7 @@
 import { LOGIN_THROTTLE } from "@/lib/constants";
 
 // Counted per email only: the client IP comes from headers a client can set.
+// So anyone who knows an email can keep it locked; a restart clears all locks.
 
 interface Entry {
   failures: number;
@@ -9,22 +10,21 @@ interface Entry {
 
 // Next.js loads this module once per bundle; both sign-in paths share one
 const shared = globalThis as typeof globalThis & {
-  loginThrottle?: { store: Map<string, Entry>; lastSweep: number };
+  loginThrottle?: { store: Map<string, Entry> };
 };
-const state = (shared.loginThrottle ??= { store: new Map(), lastSweep: 0 });
-const { store } = state;
+const { store } = (shared.loginThrottle ??= { store: new Map() });
 const {
   FREE_FAILURES,
   BASE_LOCK_MS,
   MAX_LOCK_MS,
   RESET_AFTER_MS,
-  SWEEP_THRESHOLD,
-  SWEEP_INTERVAL_MS,
+  MAX_ENTRIES,
 } = LOGIN_THROTTLE;
 
 export const LOGIN_RATE_LIMITED_CODE = "rate_limited";
 
-const keyFor = (email: string) => email.trim().toLowerCase();
+// Exact email getUser looks up; Postgres compares emails case-sensitively
+const keyFor = (email: string) => email.trim();
 
 const isExpired = (entry: Entry, now: number) =>
   now >= entry.lockedUntil + RESET_AFTER_MS;
@@ -34,17 +34,16 @@ function lockMs(failures: number): number {
   return Math.min(BASE_LOCK_MS * 2 ** (failures - FREE_FAILURES), MAX_LOCK_MS);
 }
 
-function sweep(now: number) {
-  if (
-    store.size <= SWEEP_THRESHOLD ||
-    now - state.lastSweep < SWEEP_INTERVAL_MS
-  ) {
-    return;
-  }
-  state.lastSweep = now;
+// Evicts an unlocked entry first, so a flood cannot lift a real lock
+function makeRoom(now: number) {
   for (const [key, entry] of store) {
-    if (isExpired(entry, now)) store.delete(key);
+    if (now >= entry.lockedUntil) {
+      store.delete(key);
+      return;
+    }
   }
+  // Every entry is locked: staying within memory wins over the oldest lock
+  store.delete(store.keys().next().value!);
 }
 
 /**
@@ -58,9 +57,27 @@ export function takeLoginAttempt(email: string, now = Date.now()): boolean {
   if (live && now < live.lockedUntil) return false;
 
   const failures = (live?.failures ?? 0) + 1;
+  if (!current && store.size >= MAX_ENTRIES) makeRoom(now);
   store.set(key, { failures, lockedUntil: now + lockMs(failures) });
-  sweep(now);
   return true;
+}
+
+/**
+ * Takes back an attempt that ended in a server error, not a wrong password.
+ * The attempt was allowed, so the email was unlocked when it began.
+ */
+export function refundLoginAttempt(email: string, now = Date.now()): void {
+  const key = keyFor(email);
+  const entry = store.get(key);
+  if (!entry) return;
+  if (entry.failures <= 1) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    failures: entry.failures - 1,
+    lockedUntil: Math.min(entry.lockedUntil, now),
+  });
 }
 
 export function clearLoginFailures(email: string): void {

@@ -508,10 +508,10 @@ export const LOGIN_THROTTLE = {
   MAX_LOCK_MS: 15 * 60 * 1000,
   /** Quiet time after a lock ends that resets the count */
   RESET_AFTER_MS: 15 * 60 * 1000,
-  /** Store size above which expired entries are swept */
-  SWEEP_THRESHOLD: 1000,
-  /** A flood of junk emails must not make every attempt scan the store */
-  SWEEP_INTERVAL_MS: 60 * 1000,
+  /** Hard cap on stored emails, so a flood of junk emails cannot fill memory */
+  MAX_ENTRIES: 1000,
+  /** Longest valid email address; also bounds the size of each stored key */
+  MAX_EMAIL_LENGTH: 254,
 } as const;
 
 // AI temperatures

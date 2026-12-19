@@ -5,7 +5,10 @@ import { delay } from "@/utils/delay";
 import prisma from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { SignupFormSchema } from "@/models/signupForm.schema";
-import { LOGIN_RATE_LIMITED_CODE } from "@/lib/auth/loginThrottle";
+import {
+  LOGIN_RATE_LIMITED_CODE,
+  clearLoginFailures,
+} from "@/lib/auth/loginThrottle";
 import {
   CONTACT_ROLES,
   JOB_SOURCES,
@@ -38,6 +41,8 @@ export async function signup(formData: {
   const newUser = await prisma.user.create({
     data: { name, email, password: hashedPassword },
   });
+  // A lock set before the account existed must not block its first sign-in
+  clearLoginFailures(email);
 
   await prisma.jobSource.createMany({
     data: JOB_SOURCES.map((source) => ({

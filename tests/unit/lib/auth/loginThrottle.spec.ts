@@ -2,6 +2,7 @@ import {
   clearLoginFailures,
   takeLoginAttempt,
 } from "@/lib/auth/loginThrottle";
+import { LOGIN_THROTTLE } from "@/lib/constants";
 
 const MINUTE = 60 * 1000;
 let counter = 0;
@@ -68,12 +69,13 @@ describe("takeLoginAttempt", () => {
     expect(takeLoginAttempt(email, 15 * MINUTE)).toBe(false);
   });
 
-  it("shares one count across case and surrounding spaces", () => {
+  it("keeps separate counts for emails that differ only in case", () => {
+    // Postgres stores both as separate accounts, so they must not share one
     const email = freshEmail();
-    fail(email, 3, 0);
-    fail(` ${email.toUpperCase()} `, 2, 0);
+    fail(email, 4, 0);
+    fail(email.toUpperCase(), 5, 0);
 
-    expect(takeLoginAttempt(email, 0)).toBe(false);
+    expect(takeLoginAttempt(email, 0)).toBe(true);
   });
 
   it("shares counts between separate loads of the module", async () => {
@@ -92,5 +94,20 @@ describe("takeLoginAttempt", () => {
 
     expect(takeLoginAttempt(locked, 0)).toBe(false);
     expect(takeLoginAttempt(freshEmail(), 0)).toBe(true);
+  });
+
+  it("caps the store, keeping a real lock through a flood of junk", () => {
+    const { store } = (
+      globalThis as unknown as { loginThrottle: { store: Map<string, unknown> } }
+    ).loginThrottle;
+    const locked = freshEmail();
+    fail(locked, 5, 0);
+
+    for (let i = 0; i <= LOGIN_THROTTLE.MAX_ENTRIES; i++) {
+      takeLoginAttempt(freshEmail(), 0);
+    }
+
+    expect(store.size).toBeLessThanOrEqual(LOGIN_THROTTLE.MAX_ENTRIES);
+    expect(takeLoginAttempt(locked, 0)).toBe(false);
   });
 });

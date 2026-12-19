@@ -75,4 +75,33 @@ describe("credentials authorize", () => {
     expect(await authorize({ email, password: "right-pass" })).toBe(user);
     await failFiveTimes(email);
   });
+
+  it("refuses an email longer than 254 characters before counting it", async () => {
+    const email = `${"a".repeat(250)}@x.com`;
+
+    expect(await authorize({ email, password: "wrong-pass" })).toBeNull();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("does not count an attempt that ends in a database error", async () => {
+    const email = freshEmail();
+    vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        authorize({ email, password: "right-pass" }),
+      ).rejects.toThrow("Failed to fetch user.");
+    }
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never);
+
+    expect(await authorize({ email, password: "right-pass" })).toBe(user);
+  });
+
+  it("checks a password for an unknown email too, so timing matches", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+
+    expect(
+      await authorize({ email: freshEmail(), password: "right-pass" }),
+    ).toBeNull();
+    expect(bcrypt.compare).toHaveBeenCalledTimes(1);
+  });
 });
