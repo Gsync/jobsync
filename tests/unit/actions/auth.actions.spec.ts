@@ -10,7 +10,8 @@ import { takeLoginAttempt } from "@/lib/auth/loginThrottle";
 
 // Mock dependencies
 vi.mock("@/lib/db", () => {
-  const mockPrisma = {
+  const mockPrisma: Record<string, unknown> = {
+    $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
     user: {
       findUnique: vi.fn(),
       create: vi.fn(),
@@ -76,7 +77,7 @@ describe("Auth Actions", () => {
     const validSignupData = {
       name: "John Doe",
       email: "john@example.com",
-      password: "password123",
+      password: "correct horse battery",
     };
 
     const mockNewUser = {
@@ -105,6 +106,7 @@ describe("Auth Actions", () => {
           name: validSignupData.name,
           email: validSignupData.email,
           password: "hashed_password_123",
+          isAdmin: false,
         },
       });
       expect(prisma.jobSource.createMany).toHaveBeenCalledWith({
@@ -210,6 +212,37 @@ describe("Auth Actions", () => {
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
+    it("rejects a 14-character password", async () => {
+      const result = await signup({ ...validSignupData, password: "a".repeat(14) });
+
+      expect(result).toEqual({ error: "Invalid form data." });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("runs creation and seeding inside one transaction", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue(null);
+      (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
+      (prisma.user.create as any).mockResolvedValue(mockNewUser);
+
+      await signup(validSignupData);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.user.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a sign-in lock when seeding fails mid-way", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue(null);
+      (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
+      (prisma.user.create as any).mockResolvedValue(mockNewUser);
+      (prisma.contactRole.createMany as any).mockRejectedValueOnce(new Error("boom"));
+      const email = "seed-fail@example.com";
+      for (let i = 0; i < 5; i++) takeLoginAttempt(email);
+
+      await expect(signup({ ...validSignupData, email })).rejects.toThrow("boom");
+
+      expect(takeLoginAttempt(email)).toBeNull();
+    });
+
     it("should create job sources for new user", async () => {
       (prisma.user.findUnique as any).mockResolvedValue(null);
       (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
@@ -236,7 +269,7 @@ describe("Auth Actions", () => {
       await signup({
         name: "Test",
         email: "test@example.com",
-        password: "Password1!",
+        password: "correct horse battery",
       });
 
       expect(prisma.contactRole.createMany).toHaveBeenCalledWith({
@@ -256,7 +289,7 @@ describe("Auth Actions", () => {
       await signup({
         name: "Test",
         email: "test@example.com",
-        password: "Password1!",
+        password: "correct horse battery",
       });
 
       const rows = (prisma.jobStageType.createMany as any).mock.calls[0][0].data;
@@ -431,7 +464,7 @@ describe("Auth Actions", () => {
       const invalidData = {
         name: "John Doe",
         email: "",
-        password: "password123",
+        password: "correct horse battery",
       };
 
       const result = await signup(invalidData);
@@ -455,7 +488,7 @@ describe("Auth Actions", () => {
   describe("authenticate", () => {
     const mockFormData = new FormData();
     mockFormData.set("email", "john@example.com");
-    mockFormData.set("password", "password123");
+    mockFormData.set("password", "correct horse battery");
 
     it("should return null on successful authentication", async () => {
       (signIn as any).mockResolvedValue(undefined);
@@ -466,7 +499,7 @@ describe("Auth Actions", () => {
       expect(delay).toHaveBeenCalledWith(1000);
       expect(signIn).toHaveBeenCalledWith("credentials", {
         email: "john@example.com",
-        password: "password123",
+        password: "correct horse battery",
         redirect: false,
       });
     });
@@ -480,7 +513,7 @@ describe("Auth Actions", () => {
       expect(result).toEqual("Invalid credentials.");
       expect(signIn).toHaveBeenCalledWith("credentials", {
         email: "john@example.com",
-        password: "password123",
+        password: "correct horse battery",
         redirect: false,
       });
     });

@@ -92,14 +92,14 @@ describe("SignupForm Component", () => {
       target: { value: "john@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "short" },
+      target: { value: "a".repeat(14) },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /create an account/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByText("Password must be at least 6 characters."),
+        screen.getByText("Password must be at least 15 characters."),
       ).toBeInTheDocument();
     });
   });
@@ -115,7 +115,7 @@ describe("SignupForm Component", () => {
       target: { value: "john@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "password123" },
+      target: { value: "correct horse battery" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /create an account/i }));
@@ -126,7 +126,7 @@ describe("SignupForm Component", () => {
     expect(signup).toHaveBeenCalledWith({
       name: "John Doe",
       email: "john@example.com",
-      password: "password123",
+      password: "correct horse battery",
     });
     expect(authenticate).not.toHaveBeenCalled();
   });
@@ -143,7 +143,7 @@ describe("SignupForm Component", () => {
       target: { value: "john@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "password123" },
+      target: { value: "correct horse battery" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /create an account/i }));
@@ -154,7 +154,7 @@ describe("SignupForm Component", () => {
     expect(signup).toHaveBeenCalledWith({
       name: "John Doe",
       email: "john@example.com",
-      password: "password123",
+      password: "correct horse battery",
     });
     expect(authenticate).toHaveBeenCalledWith("", expect.any(FormData));
     expect(mockPush).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe("SignupForm Component", () => {
       target: { value: "john@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "password123" },
+      target: { value: "correct horse battery" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /create an account/i }));
@@ -180,7 +180,7 @@ describe("SignupForm Component", () => {
       expect(signup).toHaveBeenCalledWith({
         name: "John Doe",
         email: "john@example.com",
-        password: "password123",
+        password: "correct horse battery",
       });
       expect(authenticate).toHaveBeenCalledWith("", expect.any(FormData));
       expect(mockPush).toHaveBeenCalledWith("/dashboard");

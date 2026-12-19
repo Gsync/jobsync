@@ -6,6 +6,7 @@ import { signup, authenticate } from "@/actions/auth.actions";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -131,6 +132,9 @@ function SignupForm() {
                       )}
                     </Button>
                   </div>
+                  <FormDescription>
+                    At least 15 characters. A passphrase works well.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

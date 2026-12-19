@@ -9,12 +9,8 @@ import {
   LOGIN_RATE_LIMITED_CODE,
   clearLoginFailures,
 } from "@/lib/auth/loginThrottle";
-import {
-  CONTACT_ROLES,
-  JOB_SOURCES,
-  JOB_STAGES,
-  JOB_STATUSES,
-} from "@/lib/constants";
+import { createUserWithDefaults } from "@/lib/accounts/createUser";
+import { BCRYPT_ROUNDS } from "../../scripts/accounts/password";
 
 export async function signup(formData: {
   name: string;
@@ -36,52 +32,13 @@ export async function signup(formData: {
     return { error: "An account with this email already exists." };
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-  const newUser = await prisma.user.create({
-    data: { name, email, password: hashedPassword },
-  });
+  await prisma.$transaction((tx) =>
+    createUserWithDefaults(tx, { name, email, passwordHash: hashedPassword }),
+  );
   // A lock set before the account existed must not block its first sign-in
   clearLoginFailures(email);
-
-  await prisma.jobSource.createMany({
-    data: JOB_SOURCES.map((source) => ({
-      label: source.label,
-      value: source.value,
-      createdBy: newUser.id,
-    })),
-  });
-
-  await prisma.contactRole.createMany({
-    data: CONTACT_ROLES.map((role) => ({
-      label: role.label,
-      value: role.value,
-      createdBy: newUser.id,
-    })),
-  });
-
-  for (const status of JOB_STATUSES) {
-    await prisma.jobStatus.upsert({
-      where: { value: status.value },
-      update: {},
-      create: status,
-    });
-  }
-
-  // Stage types point at JobStatus, so this must follow the upsert loop.
-  const statusRows = await prisma.jobStatus.findMany({
-    select: { id: true, value: true },
-  });
-  const statusIdByValue = new Map(statusRows.map((s) => [s.value, s.id]));
-  await prisma.jobStageType.createMany({
-    data: JOB_STAGES.map((stage) => ({
-      label: stage.label,
-      value: stage.value,
-      statusId: statusIdByValue.get(stage.status)!,
-      sortOrder: stage.sortOrder,
-      createdBy: newUser.id,
-    })),
-  });
 
   return { success: true };
 }

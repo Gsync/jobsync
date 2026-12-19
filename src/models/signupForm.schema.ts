@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newPasswordSchema } from "@/models/password.schema";
 import { LOGIN_THROTTLE } from "@/lib/constants";
 
 export const SignupFormSchema = z.object({
@@ -13,11 +14,5 @@ export const SignupFormSchema = z.object({
     .max(LOGIN_THROTTLE.MAX_EMAIL_LENGTH, {
       error: "Please enter a valid email.",
     }),
-  password: z
-    .string({
-      error: "Please enter your password.",
-    })
-    .min(6, {
-      error: "Password must be at least 6 characters.",
-    }),
+  password: newPasswordSchema,
 });
