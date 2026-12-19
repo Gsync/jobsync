@@ -1,4 +1,4 @@
-import { resetCredentials } from "../../../scripts/accounts/reset";
+import { accountExists, resetCredentials } from "../../../scripts/accounts/reset";
 
 const input = { email: "owner@example.com", passwordHash: "replacement" };
 
@@ -31,4 +31,13 @@ it("rolls back for an unknown email without touching tokens", async () => {
   const db = database(false);
   await expect(resetCredentials(db, "dev", input)).resolves.toEqual({ found: false });
   expect(db.query.mock.calls.map(([sql]) => sql)).toEqual(["BEGIN", expect.stringContaining("FOR UPDATE"), "ROLLBACK"]);
+});
+
+// reset-password checks first, so a mistyped email costs no password prompts
+it("reports whether an account exists without locking or changing it", async () => {
+  const query = vi.fn(async (_sql: string, values?: unknown[]) =>
+    ({ rows: values?.[0] === input.email ? [{ id: "owner" }] : [] }));
+  await expect(accountExists({ query }, "dev", input.email)).resolves.toBe(true);
+  await expect(accountExists({ query }, "dev", "typo@example.com")).resolves.toBe(false);
+  expect(query.mock.calls[0]).toEqual([expect.stringMatching(/^SELECT "id" FROM "dev"\."User" WHERE "email" = \$1$/), [input.email]]);
 });

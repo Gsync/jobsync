@@ -1,7 +1,11 @@
 "use server";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
-import { assertAdmin, requireUser } from "@/actions/shared";
+import {
+  NotAuthorizedError,
+  assertAdmin,
+  requireUser,
+} from "@/actions/shared";
 import {
   type RegistrationPolicy,
   getInstanceState,
@@ -19,6 +23,10 @@ export async function getAdministrationSettings(): Promise<
     const { registration } = await getInstanceState();
     return { success: true, data: registration };
   } catch (error) {
+    // Settings asks on every visit, so a non-admin is expected, not an error
+    if (error instanceof NotAuthorizedError) {
+      return { success: false, message: error.message };
+    }
     return handleError(error, "Failed to load administration settings.") as Failure;
   }
 }

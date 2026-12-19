@@ -13,6 +13,7 @@ import {
 } from "./lib/auth/loginThrottle";
 import { LOGIN_THROTTLE } from "./lib/constants";
 import { verifySessionVersion } from "./lib/auth/sessionVersion";
+import { log } from "./lib/telemetry";
 
 // Compared when no user exists, so unknown emails take as long as real ones
 const DUMMY_HASH =
@@ -57,10 +58,16 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       const id = (token.id as string | undefined) ?? token.sub;
       if (!id) return null;
       // A signed JWT proves nothing about the row: it may be gone or revoked
-      const row = await prisma.user.findUnique({
-        where: { id },
-        select: { sessionVersion: true },
-      });
+      const row = await prisma.user
+        .findUnique({ where: { id }, select: { sessionVersion: true } })
+        .catch((error: unknown) => {
+          log.warn("[Auth] Session version check failed", {
+            error: String(error),
+          });
+          return "unavailable" as const;
+        });
+      // A database blip must not sign everyone out; no data reads work anyway
+      if (row === "unavailable") return token;
       if (!row) return null;
       // Any client can POST /api/auth/session; only a server proof adopts
       const claim = (

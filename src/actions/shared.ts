@@ -35,10 +35,16 @@ export const assertActivityTypeOwned = async (
 };
 
 // isAdmin gates instance settings only; it never widens data access
+export class NotAuthorizedError extends Error {
+  constructor() {
+    super("Not authorized");
+  }
+}
+
 export const assertAdmin = async (userId: string) => {
   const admin = await prisma.user.findFirst({
     where: { id: userId, isAdmin: true },
     select: { id: true },
   });
-  if (!admin) throw new Error("Not authorized");
+  if (!admin) throw new NotAuthorizedError();
 };

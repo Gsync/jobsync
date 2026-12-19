@@ -9,6 +9,7 @@ import { hashKey, normalizeKey } from "../../scripts/accounts/keys";
 import { BCRYPT_ROUNDS } from "../../scripts/accounts/password";
 
 const REJECTED = "The setup secret is invalid or has expired.";
+const EMAIL_TAKEN = "An account with this email already exists.";
 
 class SetupRejectedError extends Error {}
 
@@ -56,6 +57,10 @@ export async function completeSetup(
   } catch (error) {
     if (error instanceof SetupRejectedError) {
       return { success: false, message: REJECTED };
+    }
+    // The rolled-back transaction leaves the secret usable for another email
+    if ((error as { code?: string }).code === "P2002") {
+      return { success: false, message: EMAIL_TAKEN };
     }
     return handleError(error, "Setup failed.") as SetupResult;
   }

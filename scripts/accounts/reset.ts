@@ -3,6 +3,11 @@ import { inTransaction, table } from "./sql";
 
 class UnknownAccount extends Error {}
 
+export async function accountExists(client: SqlClient, schema: string, email: string): Promise<boolean> {
+  const { rows } = await client.query(`SELECT "id" FROM ${table(schema, "User")} WHERE "email" = $1`, [email]);
+  return rows.length > 0;
+}
+
 export async function resetCredentials(
   client: SqlClient, schema: string, input: { email: string; passwordHash: string },
 ): Promise<{ found: false } | { found: true; tokensDeleted: number }> {

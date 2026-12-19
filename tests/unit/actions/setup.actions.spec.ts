@@ -111,6 +111,18 @@ describe("completeSetup", () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
+  // create-user may already have made this account before setup runs
+  it("says the email is taken instead of showing the database error", async () => {
+    vi.mocked(createUserWithDefaults).mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+    );
+
+    expect(await completeSetup(input())).toEqual({
+      success: false,
+      message: "An account with this email already exists.",
+    });
+  });
+
   it("rejects a 14-character password before any query", async () => {
     const result = await completeSetup(
       input({ newPassword: "a".repeat(14), confirmPassword: "a".repeat(14) }),

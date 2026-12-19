@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -63,6 +63,13 @@ export default function ChangePasswordCard({
       replaceRecoveryKey: !recoveryKeySet,
     },
   });
+
+  // A key saved in the Recovery key card makes replacement opt-in
+  useEffect(() => {
+    if (!recoveryKeySet) return;
+    if (form.getFieldState("replaceRecoveryKey").isDirty) return;
+    form.setValue("replaceRecoveryKey", false);
+  }, [recoveryKeySet, form]);
 
   const onSubmit = async (values: Values) => {
     setError("");

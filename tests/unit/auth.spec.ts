@@ -170,6 +170,14 @@ describe("jwt session version", () => {
     expect(await jwt({ token })).toBe(token);
   });
 
+  // Auth.js reads a throw as no session, and the dashboard drops the cookie
+  it("keeps the token when the user lookup fails", async () => {
+    vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
+    const token = { id: "u1", sessionVersion: 2 };
+
+    expect(await jwt({ token })).toBe(token);
+  });
+
   it("revokes when the user row is gone", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
 

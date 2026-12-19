@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Database, Key, Palette, Plug, ShieldCheck } from "lucide-react";
+import { Bot, Database, Key, Palette, Plug, ShieldCheck, UserCog } from "lucide-react";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ const SETTINGS_SECTIONS: {
   { id: "mcp-access", label: "Access Tokens", icon: Plug },
   { id: "data", label: "Data", icon: Database },
   { id: "security", label: "Security", icon: ShieldCheck },
-  { id: "administration", label: "Administration", icon: ShieldCheck },
+  { id: "administration", label: "Administration", icon: UserCog },
 ];
 
 export const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id);

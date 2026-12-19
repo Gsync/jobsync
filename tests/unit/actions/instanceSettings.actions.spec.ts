@@ -57,6 +57,15 @@ describe("instanceSettings actions", () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
+  // Settings loads this for every user; a non-admin is not an action error
+  it("a non-admin reading the policy logs no error", async () => {
+    findFirst.mockResolvedValue(null);
+
+    await getAdministrationSettings();
+
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
   it("a signed-out caller gets Not authenticated", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(null as never);
 

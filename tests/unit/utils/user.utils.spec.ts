@@ -7,6 +7,14 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
     toString: (): string => "authjs.session-token=refreshed",
   })),
+  headers: vi.fn(
+    async () =>
+      new Headers({
+        cookie: "authjs.session-token=stale",
+        host: "jobs.example.com",
+        "x-forwarded-proto": "http",
+      }),
+  ),
 }));
 vi.mock("@/lib/db", () => ({
   default: { user: { findUnique: vi.fn() } },
@@ -45,5 +53,18 @@ describe("getCurrentUser", () => {
     expect(request.headers.get("cookie")).toBe(
       "authjs.session-token=refreshed",
     );
+  });
+
+  // Without AUTH_URL, Auth.js derives the URL and cookie name from these
+  it("keeps the request's host and protocol headers", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+
+    await getCurrentUser();
+
+    const [request] = vi.mocked(auth).mock.calls[0] as unknown as [
+      { headers: Headers },
+    ];
+    expect(request.headers.get("host")).toBe("jobs.example.com");
+    expect(request.headers.get("x-forwarded-proto")).toBe("http");
   });
 });

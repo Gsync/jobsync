@@ -49,6 +49,19 @@ describe("ChangePasswordCard", () => {
     ).not.toBeChecked();
   });
 
+  // A key saved from the Recovery key card must not be voided by default
+  it("turns replacement off when a key is created elsewhere", () => {
+    const { rerender } = render(
+      <ChangePasswordCard recoveryKeySet={false} onChanged={vi.fn()} />,
+    );
+
+    rerender(<ChangePasswordCard recoveryKeySet onChanged={vi.fn()} />);
+
+    expect(
+      screen.getByRole("switch", { name: "Replace my recovery key" }),
+    ).not.toBeChecked();
+  });
+
   it("shows the key, toasts and refreshes after a refreshed change", async () => {
     vi.mocked(changePassword).mockResolvedValue({
       success: true,

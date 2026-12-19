@@ -5,7 +5,7 @@ import { nameProblem, newEmailProblem } from "./accounts/identity";
 import { generateKey, hashKey, normalizeKey } from "./accounts/keys";
 import { BCRYPT_ROUNDS, newPasswordProblem } from "./accounts/password";
 import { promptHidden, promptText } from "./accounts/prompt";
-import { resetCredentials } from "./accounts/reset";
+import { accountExists, resetCredentials } from "./accounts/reset";
 import { issueSetupSecret } from "./accounts/setup";
 import { createUser, formatUserList, listUsers, makeAdmin } from "./accounts/users";
 import { schemaFromUrl } from "./migrate/plan";
@@ -62,6 +62,8 @@ async function setupSecret() {
 }
 
 async function resetAccount(email: string, lock: boolean) {
+  // Asked before the prompts; the reset's own locked lookup still decides
+  if (!lock && !await withClient((client, schema) => accountExists(client, schema, email))) throw new Error("No such account.");
   const passwordHash = lock ? await hash(randomBytes(32).toString("base64url"), BCRYPT_ROUNDS) : await newPasswordHash();
   const result = await withClient((client, schema) => resetCredentials(client, schema, { email, passwordHash }));
   if (!result.found) throw new Error("No such account.");
