@@ -164,6 +164,7 @@ Each row is a behavior a past `fix` commit introduced. "Shown red" is the date t
 | `fix/login-attempt-limit` | Sign-in refuses an email over 254 characters before counting it | unit/auth.spec.ts › credentials authorize › refuses an email longer than 254 characters before counting it | 2026-12-18 |
 | `fix/login-attempt-limit` | Emails that differ only in case keep separate failed-sign-in counts | unit/lib/auth/loginThrottle.spec.ts › keeps separate counts for emails that differ only in case | 2026-12-18 |
 | `fix/login-attempt-limit` | A sign-in that ends in a database error is not counted as a failure | unit/auth.spec.ts › credentials authorize › does not count an attempt that ends in a database error | 2026-12-18 |
+| `fix/login-attempt-limit` | Refunding a sign-in that hit a database error never lifts a lock another attempt set | unit/lib/auth/loginThrottle.spec.ts › never lifts a lock when an earlier attempt is refunded | 2026-12-19 |
 | `fix/login-attempt-limit` | Signup clears a sign-in lock set before the account existed | unit/actions/auth.actions.spec.ts › Auth Actions › signup › clears a sign-in lock set before the account existed | 2026-12-18 |
 | `fix/login-attempt-limit` | Sign-in checks a password for an unknown email too, so timing does not reveal accounts | unit/auth.spec.ts › credentials authorize › checks a password for an unknown email too, so timing matches | 2026-12-18 |
 

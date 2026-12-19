@@ -2,6 +2,8 @@ import { LOGIN_THROTTLE } from "@/lib/constants";
 
 // Counted per email only: the client IP comes from headers a client can set.
 // So anyone who knows an email can keep it locked; a restart clears all locks.
+// A flood of junk emails can also push entries out of the capped store; only
+// a rate limit in front of the app stops that.
 
 interface Entry {
   failures: number;
@@ -64,20 +66,17 @@ export function takeLoginAttempt(email: string, now = Date.now()): boolean {
 
 /**
  * Takes back an attempt that ended in a server error, not a wrong password.
- * The attempt was allowed, so the email was unlocked when it began.
+ * Never lifts a lock another attempt set in the meantime.
  */
 export function refundLoginAttempt(email: string, now = Date.now()): void {
   const key = keyFor(email);
   const entry = store.get(key);
-  if (!entry) return;
+  if (!entry || now < entry.lockedUntil) return;
   if (entry.failures <= 1) {
     store.delete(key);
     return;
   }
-  store.set(key, {
-    failures: entry.failures - 1,
-    lockedUntil: Math.min(entry.lockedUntil, now),
-  });
+  store.set(key, { ...entry, failures: entry.failures - 1 });
 }
 
 export function clearLoginFailures(email: string): void {

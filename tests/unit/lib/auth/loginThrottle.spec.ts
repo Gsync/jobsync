@@ -1,5 +1,6 @@
 import {
   clearLoginFailures,
+  refundLoginAttempt,
   takeLoginAttempt,
 } from "@/lib/auth/loginThrottle";
 import { LOGIN_THROTTLE } from "@/lib/constants";
@@ -94,6 +95,15 @@ describe("takeLoginAttempt", () => {
 
     expect(takeLoginAttempt(locked, 0)).toBe(false);
     expect(takeLoginAttempt(freshEmail(), 0)).toBe(true);
+  });
+
+  it("never lifts a lock when an earlier attempt is refunded", () => {
+    const email = freshEmail();
+    fail(email, 5, 0);
+
+    refundLoginAttempt(email, 0);
+
+    expect(takeLoginAttempt(email, 0)).toBe(false);
   });
 
   it("caps the store, keeping a real lock through a flood of junk", () => {
