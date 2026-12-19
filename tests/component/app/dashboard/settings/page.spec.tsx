@@ -19,6 +19,7 @@ vi.mock("@/components/settings/DisplaySettings", () => ({ default: () => <p>appe
 vi.mock("@/components/settings/McpAccessSettings", () => ({ default: () => <p>mcp-access section</p> }));
 vi.mock("@/components/settings/DataSettings", () => ({ default: () => <p>data section</p> }));
 vi.mock("@/components/settings/AdministrationSettings", () => ({ default: () => <p>administration section</p> }));
+vi.mock("@/components/settings/SecuritySettings", () => ({ default: () => <p>security section</p> }));
 vi.mock("@/actions/instanceSettings.actions", () => ({ getAdministrationSettings: vi.fn() }));
 
 beforeEach(() => {
@@ -65,5 +66,12 @@ describe("Settings page", () => {
     render(<Settings />);
     expect(await screen.findByText("administration section")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Administration/ })).toBeInTheDocument();
+  });
+
+  it("shows Security to a non-admin by ?tab=security", () => {
+    search.value = "tab=security";
+    render(<Settings />);
+    expect(screen.getByText("security section")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Security/ })).toBeInTheDocument();
   });
 });

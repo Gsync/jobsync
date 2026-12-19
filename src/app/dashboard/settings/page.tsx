@@ -9,6 +9,7 @@ import ApiKeySettings from "@/components/settings/ApiKeySettings";
 import DataSettings from "@/components/settings/DataSettings";
 import DisplaySettings from "@/components/settings/DisplaySettings";
 import McpAccessSettings from "@/components/settings/McpAccessSettings";
+import SecuritySettings from "@/components/settings/SecuritySettings";
 import SettingsSidebar, {
   SETTINGS_SECTION_IDS,
   type SettingsSection,
@@ -46,6 +47,7 @@ function Settings() {
           {activeSection === "appearance" && <DisplaySettings />}
           {activeSection === "mcp-access" && <McpAccessSettings />}
           {activeSection === "data" && <DataSettings />}
+          {activeSection === "security" && <SecuritySettings />}
           {activeSection === "administration" && adminPolicy && (
             <AdministrationSettings initialPolicy={adminPolicy} />
           )}

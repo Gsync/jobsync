@@ -10,6 +10,7 @@ export type SettingsSection =
   | "appearance"
   | "mcp-access"
   | "data"
+  | "security"
   | "administration";
 
 const SETTINGS_SECTIONS: {
@@ -22,6 +23,7 @@ const SETTINGS_SECTIONS: {
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "mcp-access", label: "Access Tokens", icon: Plug },
   { id: "data", label: "Data", icon: Database },
+  { id: "security", label: "Security", icon: ShieldCheck },
   { id: "administration", label: "Administration", icon: ShieldCheck },
 ];
 

@@ -1,13 +1,29 @@
 ---
 type: how-to
 title: Account administration
-description: Run JobSync account commands from the server to set up an administrator, create accounts and restore access.
+description: Change your password, set up a recovery key and sign out other devices, and run account commands from the server to set up an administrator, create accounts and restore access.
 feature: account
-tags: [operator, administrator, accounts, password reset, setup secret]
+tags: [operator, administrator, accounts, password reset, setup secret, recovery key, change password, sessions]
 status: stable
 ---
 
 # Account administration
+
+## How do I change my password?
+
+Open **Settings → Security** and fill in **Change password** with your current password and a new one of at least 15 characters, typed twice. A passphrase of several words works well. Changing your password signs out every other browser and device, while this one stays signed in. Personal access tokens keep working.
+
+If you have no recovery key yet, **Generate a recovery key** is switched on, and the new key appears once the password is changed. If you already have one, switch on **Replace my recovery key** to get a new one at the same time; otherwise your existing key stays valid. In the rare case the page says `Password changed. Sign in again.`, save any key it shows first, then sign in with your new password.
+
+## What is a recovery key and how do I set one up?
+
+A recovery key lets you reset a forgotten password yourself, without the server operator. It looks like `XXXX-XXXX-XXXX-XXXX`. Open **Settings → Security**, choose **Generate recovery key** under **Recovery key**, and confirm with your current password. The key is shown only once: copy it or use **Download .txt**, and keep it somewhere safe, such as a password manager. JobSync stores only a fingerprint of the key, so nobody can show it to you again.
+
+After sign-in, JobSync opens **Settings → Security** while you have no key. The page then shows when your key was created. **Regenerate recovery key** issues a new one and the old key stops working; your sessions stay signed in. If you lose your key, generate a new one while you are signed in, or ask your server operator to reset your password.
+
+## How do I sign out my other devices?
+
+Open **Settings → Security** and enter your current password under **Sign out other sessions**. Every other browser and device is signed out at its next request, and this one stays signed in. Your password, recovery key and personal access tokens do not change. To stop an integration that uses a token, revoke the token in **Settings → Access Tokens**.
 
 ## How do I set up a new installation?
 
