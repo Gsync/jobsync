@@ -7,6 +7,11 @@ import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
 import { delay } from "@/utils/delay";
 import { AuthError } from "next-auth";
 import { takeLoginAttempt } from "@/lib/auth/loginThrottle";
+import {
+  RegistrationClosedError,
+  assertRegistrationOpen,
+  getInstanceState,
+} from "@/lib/instance/policy";
 
 // Mock dependencies
 vi.mock("@/lib/db", () => {
@@ -32,6 +37,17 @@ vi.mock("@/lib/db", () => {
   };
   return { default: mockPrisma };
 });
+
+vi.mock("@/lib/instance/policy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/instance/policy")>()),
+  getInstanceState: vi.fn(),
+  assertRegistrationOpen: vi.fn(),
+}));
+
+const OPEN_STATE = {
+  setupPending: false,
+  registration: { open: true, forcedClosed: false },
+};
 
 vi.mock("@/auth", () => ({
   signIn: vi.fn(),
@@ -71,6 +87,8 @@ describe("Auth Actions", () => {
     (prisma.jobStatus.findMany as any).mockResolvedValue(
       JOB_STATUSES.map((s) => ({ id: `id-${s.value}`, value: s.value })),
     );
+    vi.mocked(getInstanceState).mockResolvedValue(OPEN_STATE);
+    vi.mocked(assertRegistrationOpen).mockResolvedValue(undefined);
   });
 
   describe("signup", () => {
@@ -86,6 +104,34 @@ describe("Auth Actions", () => {
       email: "john@example.com",
       password: "hashed_password_123",
     };
+
+    it("signup refuses while closed before any lookup or hashing", async () => {
+      vi.mocked(getInstanceState).mockResolvedValue({
+        setupPending: false,
+        registration: { open: false, forcedClosed: false },
+      });
+
+      const result = await signup(validSignupData);
+
+      expect(result).toEqual({ error: "Registration is closed." });
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(bcrypt.hash).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("signup refuses when registration closes before commit", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue(null);
+      (bcrypt.hash as any).mockResolvedValue("hashed_password_123");
+      vi.mocked(assertRegistrationOpen).mockRejectedValue(
+        new RegistrationClosedError(),
+      );
+
+      const result = await signup(validSignupData);
+
+      expect(result).toEqual({ error: "Registration is closed." });
+      expect(assertRegistrationOpen).toHaveBeenCalledWith(prisma);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
 
     it("should successfully create a new user", async () => {
       (prisma.user.findUnique as any).mockResolvedValue(null);

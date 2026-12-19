@@ -9,8 +9,10 @@ export const newPasswordSchema = z
   });
 
 // Shared refine for { newPassword, confirmPassword } objects
-export const confirmPasswordRefine = [
-  (v: { newPassword: string; confirmPassword: string }) =>
-    v.newPassword === v.confirmPassword,
+export const confirmPasswordRefine: [
+  (v: { newPassword: string; confirmPassword: string }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (v) => v.newPassword === v.confirmPassword,
   { message: "Passwords do not match.", path: ["confirmPassword"] },
-] as const;
+];

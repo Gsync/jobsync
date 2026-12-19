@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import db from "@/lib/db";
+import { getInstanceState } from "@/lib/instance/policy";
 
 export default async function RootPage() {
   const session = await auth();
@@ -9,10 +9,10 @@ export default async function RootPage() {
     redirect("/dashboard");
   }
 
-  const userCount = await db.user.count();
+  const { setupPending } = await getInstanceState();
 
-  if (userCount === 0) {
-    redirect("/signup");
+  if (setupPending) {
+    redirect("/setup");
   } else {
     redirect("/signin");
   }

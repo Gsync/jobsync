@@ -9,6 +9,18 @@ status: stable
 
 # Account administration
 
+## How do I set up a new installation?
+
+A new installation has no accounts and registration is closed. Run `setup-secret` on the server first (see the next answer for how to run commands), then open the app: it sends you to `/setup`. Enter the secret within one hour with your name, email and a password of at least 15 characters. That account becomes the administrator, setup closes for good and registration stays closed.
+
+Run `setup-secret` before anything else, and use `create-user` only after setup. Accounts made by `create-user` leave setup pending, so `/` keeps sending visitors to `/setup` until an administrator completes it.
+
+## How do I open or close registration?
+
+Registration is closed by default: the sign-in page shows no **Create Account** tab and `/signup` sends visitors back to sign-in. An administrator can open it in **Settings → Administration** with **Allow anyone to create an account**. Anyone who can reach the server can then create an account and use its shared AI credentials, so to add one person, run `create-user` on the server instead. Turn the switch off to close registration again; a signup already in progress fails with `Registration is closed.`
+
+Setting `DISABLE_REGISTRATION=true` in the server's `.env` keeps registration closed whatever the switch says, and disables the switch. It never opens registration.
+
 ## How do I run account commands on the server?
 
 Run the account command inside the JobSync container. For example, list accounts with:

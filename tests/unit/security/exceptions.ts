@@ -144,6 +144,7 @@ export const ROUTE_EXCEPTIONS: SecurityException[] = [
 // Models with no owner, exempt from the ownership check by delegate name.
 export const GLOBAL_MODELS: { model: string; reason: string }[] = [
   { model: "jobStatus", reason: "Seeded reference statuses shared by every user" },
+  { model: "instanceSettings", reason: "Single instance-wide row" },
 ];
 
 const DEGRADE = "Documented getCurrentUser() degrade: returns empty/null without a session";
@@ -284,6 +285,7 @@ const requireUserException = (
 export const ACTION_EXCEPTIONS: SecurityException[] = [
   requireUserException("auth.actions.ts", "signup", "public", "Account creation runs before a session exists"),
   requireUserException("auth.actions.ts", "authenticate", "public", "Sign-in runs before a session exists"),
+  requireUserException("setup.actions.ts", "completeSetup", "public", "Creates the first administrator before any session exists"),
   requireUserException("atsCompany.actions.ts", "searchAtsCompanies", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "getAtsCompanyCount", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "resolveAtsBoard", "contract-exception", DEGRADE),

@@ -75,7 +75,7 @@ describe("SigninForm Component", () => {
 
     await waitFor(() => {
       expect(authenticate).toHaveBeenCalledWith("", expect.any(FormData));
-      expect(mockPush).toHaveBeenCalledWith("/dashboard");
+      expect(mockPush).toHaveBeenCalledWith("/dashboard/start");
     });
   });
 

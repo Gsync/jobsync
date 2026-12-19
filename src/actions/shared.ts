@@ -33,3 +33,12 @@ export const assertActivityTypeOwned = async (
   });
   if (owned === 0) throw new Error("Activity type not found");
 };
+
+// isAdmin gates instance settings only; it never widens data access
+export const assertAdmin = async (userId: string) => {
+  const admin = await prisma.user.findFirst({
+    where: { id: userId, isAdmin: true },
+    select: { id: true },
+  });
+  if (!admin) throw new Error("Not authorized");
+};

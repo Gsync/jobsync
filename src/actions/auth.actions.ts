@@ -10,7 +10,14 @@ import {
   clearLoginFailures,
 } from "@/lib/auth/loginThrottle";
 import { createUserWithDefaults } from "@/lib/accounts/createUser";
+import {
+  RegistrationClosedError,
+  assertRegistrationOpen,
+  getInstanceState,
+} from "@/lib/instance/policy";
 import { BCRYPT_ROUNDS } from "../../scripts/accounts/password";
+
+const CLOSED = "Registration is closed.";
 
 export async function signup(formData: {
   name: string;
@@ -24,6 +31,11 @@ export async function signup(formData: {
 
   const { name, email, password } = parsed.data;
 
+  const { registration } = await getInstanceState();
+  if (!registration.open) {
+    return { error: CLOSED };
+  }
+
   const existingUser = await prisma.user.findUnique({
     where: { email },
   });
@@ -34,9 +46,20 @@ export async function signup(formData: {
 
   const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-  await prisma.$transaction((tx) =>
-    createUserWithDefaults(tx, { name, email, passwordHash: hashedPassword }),
-  );
+  try {
+    // Checked again at commit: an administrator may close it meanwhile
+    await prisma.$transaction(async (tx) => {
+      await assertRegistrationOpen(tx);
+      await createUserWithDefaults(tx, {
+        name,
+        email,
+        passwordHash: hashedPassword,
+      });
+    });
+  } catch (error) {
+    if (error instanceof RegistrationClosedError) return { error: CLOSED };
+    throw error;
+  }
   // A lock set before the account existed must not block its first sign-in
   clearLoginFailures(email);
 

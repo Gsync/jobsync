@@ -183,7 +183,7 @@ describe("SignupForm Component", () => {
         password: "correct horse battery",
       });
       expect(authenticate).toHaveBeenCalledWith("", expect.any(FormData));
-      expect(mockPush).toHaveBeenCalledWith("/dashboard");
+      expect(mockPush).toHaveBeenCalledWith("/dashboard/start");
     });
   });
 });
