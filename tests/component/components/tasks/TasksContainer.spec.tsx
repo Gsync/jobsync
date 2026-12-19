@@ -31,6 +31,7 @@ vi.mock("next-auth", () => {
     signIn: mockSignIn,
     signOut: mockSignOut,
     handlers: mockHandlers,
+    CredentialsSignin: class {},
   };
 });
 
