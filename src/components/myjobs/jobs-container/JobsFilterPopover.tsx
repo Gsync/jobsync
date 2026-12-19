@@ -12,6 +12,7 @@ import {
   normalizeJobFacets,
 } from "@/lib/jobs/jobFacets";
 import {
+  JOB_REGIONS,
   JOB_TYPES,
   JobFacets,
   JobListScope,
@@ -211,6 +212,15 @@ export function JobsFilterPopover({
                 workplaces: toggleIn(d.workplaces, code),
               })),
             )}
+          </div>
+          <div className="flex flex-col gap-2.5 border-b px-4 py-3">
+            <span className={SECTION_LABEL}>Region</span>
+            {segmented(JOB_REGIONS, draft.regions, (code) =>
+              setDraft((d) => ({ ...d, regions: toggleIn(d.regions, code) })),
+            )}
+            <span className="text-xs text-muted-foreground">
+              Uses the home country set in Settings &gt; Region.
+            </span>
           </div>
           <label className="flex cursor-pointer items-center gap-2 border-b px-4 py-3 text-[13px]">
             <input

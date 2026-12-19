@@ -10,6 +10,11 @@ export interface DisplaySettings {
   theme: "light" | "dark" | "system";
 }
 
+export interface RegionSettings {
+  // ISO 3166-1 alpha-2 code of the country the user lives in (e.g. "FR").
+  homeCountry?: string;
+}
+
 export interface GoalSettings {
   targets: GoalTargetsByMonth;
 }
@@ -18,6 +23,7 @@ export interface UserSettingsData {
   ai: AiSettings;
   display: DisplaySettings;
   goals?: GoalSettings;
+  region?: RegionSettings;
 }
 
 export interface UserSettings {

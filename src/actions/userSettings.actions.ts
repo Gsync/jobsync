@@ -8,6 +8,8 @@ import {
   AiSettings,
   DisplaySettings,
 } from "@/models/userSettings.model";
+import { normalizeCountry } from "@/lib/jobs/country";
+import { backfillLocationCountries } from "@/lib/jobs/homeCountry";
 
 export const getUserSettings = async (): Promise<any | undefined> => {
   try {
@@ -121,4 +123,26 @@ export const updateDisplaySettings = async (
   displaySettings: DisplaySettings
 ): Promise<any | undefined> => {
   return updateUserSettings({ display: displaySettings });
+};
+
+export const updateRegionSettings = async (
+  homeCountry: string | null
+): Promise<any | undefined> => {
+  try {
+    const user = await requireUser();
+    const code = homeCountry ? normalizeCountry(homeCountry) : null;
+    if (homeCountry && !code) {
+      throw new Error("Unknown country. Pick one from the list.");
+    }
+    const result = await updateUserSettings({
+      region: code ? { homeCountry: code } : {},
+    });
+    if (!result?.success) return result;
+    // Locations saved before a home country existed get their country now.
+    const backfilled = code ? await backfillLocationCountries(user.id) : 0;
+    return { ...result, backfilled };
+  } catch (error) {
+    const msg = "Failed to update region settings.";
+    return handleError(error, msg);
+  }
 };

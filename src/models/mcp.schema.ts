@@ -30,6 +30,7 @@ export const McpAddJobInputShape = {
     .refine((val) => val === "N/A" || val.length >= 10, "jobDescription must be at least 10 characters")
     .describe("The complete job posting text, copied in full — do not summarize, shorten, or paraphrase it. Markdown-formatted is supported; plain text also works. Use 'N/A' only if no description is available at all."),
   location: z.string().optional().describe("City, province/state, country, or 'Remote' — e.g. 'Calgary, AB'. Do not include a street address."),
+  country: z.string().max(60).optional().describe("Country of the location, as an ISO code or name, e.g. 'CA' or 'Canada'. Optional: read from the location when it names a country."),
   source: z.string().optional().describe("Job board or site the listing came from, e.g. 'LinkedIn', 'Indeed', 'company website'. If not stated explicitly, infer it from the job posting's URL/domain when possible instead of leaving it blank."),
   jobType: z.string().optional().describe("Employment type: 'Full-time', 'Part-time', or 'Contract'"),
   workplaceType: workplaceTypeField,
@@ -198,6 +199,7 @@ export const McpUpdateJobInputShape = {
       "The complete job posting text, copied in full — do not summarize. Supplying this re-classifies the job's description completeness and, if it is now substantive enough, a fresh match analysis is requested.",
     ),
   location: z.string().optional(),
+  country: z.string().max(60).optional().describe("Country of the location, as an ISO code or name, e.g. 'CA' or 'Canada'. Optional: read from the location when it names a country."),
   source: z.string().optional(),
   jobType: z.string().optional().describe("Employment type: 'Full-time', 'Part-time', or 'Contract'"),
   workplaceType: workplaceTypeField,

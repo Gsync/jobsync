@@ -26,6 +26,7 @@ export interface UpdateJobFromNamesInput {
   jobTitle?: string;
   jobDescription?: string;
   location?: string;
+  country?: string;
   source?: string;
   jobType?: string;
   workplaceType?: string;
@@ -96,7 +97,7 @@ export async function updateJobFromNames(
   ] = await Promise.all([
     input.company !== undefined ? resolveCompany(input.company, userId) : null,
     input.jobTitle !== undefined ? resolveJobTitle(input.jobTitle, userId) : null,
-    input.location !== undefined ? resolveLocation(input.location, userId) : null,
+    input.location !== undefined ? resolveLocation(input.location, userId, input.country) : null,
     input.source !== undefined ? resolveJobSource(input.source, userId) : null,
     input.tags !== undefined
       ? resolveTags(input.tags, userId, APP_CONSTANTS.MAX_JOB_TAGS)
