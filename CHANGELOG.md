@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.3.0](https://github.com/Gsync/jobsync/compare/v1.2.2...v1.3.0) (2026-12-20)
+
+
+### Breaking Changes
+
+* Public sign-up is now closed by default. If you have one account, it becomes the administrator. If you have several, pick the administrator with `make-admin`.
+
+### Features
+
+* Save the job you're viewing to JobSync in one click with the new Chrome extension, which also shows whether you already saved the job, whether the company is blocked, and a match score.
+* Add a Security page to change your password, create a recovery key and sign out other devices, reset a forgotten password with the recovery key, manage accounts with server commands, and set up without a secret unless you set `REQUIRE_SETUP_SECRET=true`.
+* Ask the chat assistant about the job you're viewing, such as its salary, location or deadline, and see resume reviews and job matches in clear sections with a summary, highlighted skills and before-and-after corrections.
+* Connect Claude Code, Codex, Hermes and other agents to JobSync from one link, so they can search and sort your jobs, read your resume and job details, and save cover letters and match results.
+* Block companies you don't want jobs from, so automations, the job form, chat, MCP and the browser extension stop adding them.
+* The dashboard has a new Recent Activities card with a weekly summary and timeline, a Recent Jobs card with status counts and match scores, and a 7-day/30-day toggle on the weekly chart.
+* Send AI traces to a self-hosted Phoenix server and metrics to OpenObserve when `OTEL_METRICS_ENABLED` is on, and fix an automation being skipped after a restart.
+
+### Bug Fixes
+
+* Make sign-in safer: it pauses for up to 15 minutes after repeated wrong passwords, installs that used the public default secret get a private one (everyone signs in once more), the job status list needs sign-in, and visitors are sent to setup while it is pending.
+* Block unsafe requests: the API refuses changes sent from other sites (a reverse proxy must keep the original Host or set `X-Forwarded-Host`), AI server addresses must be plain http or https, only http and https profile links are saved, Analyze is limited to 5 a minute, and MCP tokens last 30, 90 or 365 days.
+* Make AI results more reliable: match scores stay steady with local models, resume import keeps contact info and locations, and the chat saves pasted interview questions and answers pasted postings faster.
+* Fix backups and resume files: importing no longer adds shared job statuses, restoring the same resumes repeatedly no longer fails, and resumes uploaded at the same moment keep separate files.
+* Fix forms and settings: dropdowns search by label, edit forms no longer open with old values, the questions skill panel stays in view, settings keep their values and can be retried after a connection error, and the Claude Desktop snippet pastes as ready JSON.
+
+### Other Changes
+
+* New and changed passwords need at least 15 characters; existing passwords keep working.
+
+
 ## [1.2.2](https://github.com/Gsync/jobsync/compare/v1.2.1...v1.2.2) (2026-11-29)
 
 

@@ -1,1 +1,0 @@
-Fix forms and settings: dropdowns search by label, edit forms no longer open with old values, the questions skill panel stays in view, settings keep their values and can be retried after a connection error, and the Claude Desktop snippet pastes as ready JSON.

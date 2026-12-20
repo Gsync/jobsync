@@ -1,1 +1,0 @@
-Add a Security page to change your password, create a recovery key and sign out other devices, reset a forgotten password with the recovery key, manage accounts with server commands, and set up without a secret unless you set `REQUIRE_SETUP_SECRET=true`.
