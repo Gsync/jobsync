@@ -81,6 +81,18 @@ describe("RecoveryKeyCard", () => {
     expect(onIssued).toHaveBeenCalled();
   });
 
+  it("allows retrying when the key request rejects", async () => {
+    vi.mocked(regenerateRecoveryKey).mockRejectedValueOnce(new Error("offline"));
+    const onIssued = vi.fn();
+    render(<RecoveryKeyCard status={withKey} onIssued={onIssued} />);
+
+    await generate();
+
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(screen.getByText(/try again/i)).toBeInTheDocument();
+    expect(onIssued).not.toHaveBeenCalled();
+  });
+
   it("shows the error and no key when the password is wrong", async () => {
     vi.mocked(regenerateRecoveryKey).mockResolvedValue({
       success: false,

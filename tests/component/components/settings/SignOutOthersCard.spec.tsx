@@ -58,6 +58,17 @@ describe("SignOutOthersCard", () => {
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
+  it("allows retrying when the sign-out request rejects", async () => {
+    vi.mocked(signOutOtherSessions).mockRejectedValueOnce(new Error("offline"));
+    render(<SignOutOthersCard />);
+
+    await submit();
+
+    expect(screen.getByRole("button", { name: "Sign out other sessions" })).toBeEnabled();
+    expect(screen.getByText(/try again/i)).toBeInTheDocument();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("shows the server's message on failure", async () => {
     vi.mocked(signOutOtherSessions).mockResolvedValue({
       success: false,

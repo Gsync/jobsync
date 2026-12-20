@@ -49,7 +49,7 @@ function Settings() {
           {activeSection === "data" && <DataSettings />}
           {activeSection === "security" && <SecuritySettings />}
           {activeSection === "administration" && adminPolicy && (
-            <AdministrationSettings initialPolicy={adminPolicy} />
+            <AdministrationSettings policy={adminPolicy} onPolicyChange={setAdminPolicy} />
           )}
         </div>
       </div>

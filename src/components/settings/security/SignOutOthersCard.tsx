@@ -24,8 +24,15 @@ export default function SignOutOthersCard() {
     event.preventDefault();
     setError("");
     setPending(true);
-    const result = await signOutOtherSessions({ currentPassword });
-    setPending(false);
+    let result;
+    try {
+      result = await signOutOtherSessions({ currentPassword });
+    } catch {
+      setError("Could not confirm whether other sessions were signed out. Try again.");
+      return;
+    } finally {
+      setPending(false);
+    }
     if (!result.success) {
       setError(result.message);
       return;

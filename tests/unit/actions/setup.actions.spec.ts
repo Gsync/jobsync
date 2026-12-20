@@ -7,7 +7,7 @@ import { hashKey } from "../../../scripts/accounts/keys";
 vi.mock("@/lib/db", () => {
   const mockPrisma: Record<string, unknown> = {
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
-    instanceSettings: { updateMany: vi.fn() },
+    instanceSettings: { findUnique: vi.fn(), updateMany: vi.fn() },
     user: { create: vi.fn(), update: vi.fn() },
   };
   return { default: mockPrisma };
@@ -23,6 +23,7 @@ vi.mock("@/lib/accounts/createUser", () => ({
 
 const REJECTED = "The setup secret is invalid or has expired.";
 const SECRET = "7K2M-9QXR-4TBN-H8WD";
+const findUnique = vi.mocked(prisma.instanceSettings.findUnique);
 const updateMany = vi.mocked(prisma.instanceSettings.updateMany);
 
 const account = {
@@ -40,6 +41,7 @@ const input = (over: Record<string, string> = {}) => ({
 beforeEach(() => {
   vi.mocked(bcrypt.hash).mockResolvedValue("hashed" as never);
   vi.mocked(createUserWithDefaults).mockResolvedValue({ id: "u1" });
+  findUnique.mockResolvedValue({ id: 1 } as never);
   updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -63,6 +65,28 @@ describe("completeSetup without a setup secret", () => {
     });
     expect(createUserWithDefaults).toHaveBeenCalledWith(prisma, expect.objectContaining({ isAdmin: true }));
     expect(updateMany).toHaveBeenCalledBefore(vi.mocked(createUserWithDefaults));
+  });
+
+  it("skips hashing when setup is already complete", async () => {
+    vi.stubEnv("REQUIRE_SETUP_SECRET", undefined);
+    findUnique.mockResolvedValueOnce(null);
+
+    expect(await completeSetup(account)).toEqual({ success: false, message: "Setup is no longer available." });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 1, setupCompletedAt: null },
+      select: { id: true },
+    });
+    expect(bcrypt.hash).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not queue concurrent password hashes for the same instance", async () => {
+    vi.stubEnv("REQUIRE_SETUP_SECRET", undefined);
+    const results = await Promise.all([completeSetup(account), completeSetup(account)]);
+
+    expect(bcrypt.hash).toHaveBeenCalledTimes(1);
+    expect(results).toContainEqual({ success: true });
+    expect(results).toContainEqual({ success: false, message: expect.stringMatching(/try again/i) });
   });
 
   it("rejects a second claim when the pending row no longer matches", async () => {
@@ -129,6 +153,24 @@ describe("completeSetup with a required setup secret", () => {
     const result = await completeSetup(input({ secret: "not-a-key" }));
 
     expect(result).toEqual({ success: false, message: REJECTED });
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("skips hashing when the pending setup secret does not match or has expired", async () => {
+    findUnique.mockResolvedValueOnce(null);
+
+    expect(await completeSetup(input())).toEqual({ success: false, message: REJECTED });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: {
+        id: 1,
+        setupCompletedAt: null,
+        setupSecretHash: hashKey("7K2M9QXR4TBNH8WD"),
+        setupSecretExpiresAt: { gt: expect.any(Date) },
+      },
+      select: { id: true },
+    });
+    expect(bcrypt.hash).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 

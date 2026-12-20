@@ -41,9 +41,17 @@ export default function RecoveryKeyCard({ status, onIssued }: RecoveryKeyCardPro
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setError("");
     setPending(true);
-    const result = await regenerateRecoveryKey({ currentPassword });
-    setPending(false);
+    let result;
+    try {
+      result = await regenerateRecoveryKey({ currentPassword });
+    } catch {
+      setError("No recovery key was received. Any previous key may no longer work. Try again to get a new key.");
+      return;
+    } finally {
+      setPending(false);
+    }
     if (!result.success) {
       setError(result.message);
       return;

@@ -17,25 +17,33 @@ import {
 } from "../ui/alert-dialog";
 
 interface AdministrationSettingsProps {
-  initialPolicy: RegistrationPolicy;
+  policy: RegistrationPolicy;
+  onPolicyChange: (policy: RegistrationPolicy) => void;
 }
 
 export default function AdministrationSettings({
-  initialPolicy,
+  policy,
+  onPolicyChange,
 }: AdministrationSettingsProps) {
-  const [open, setOpen] = useState(initialPolicy.open);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const save = async (enabled: boolean) => {
     setSaving(true);
-    const result = await setRegistrationEnabled(enabled);
-    setSaving(false);
+    let result;
+    try {
+      result = await setRegistrationEnabled(enabled);
+    } catch {
+      toastError("Could not confirm the registration change. Refresh to check its status.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!result.success) {
       toastError(result.message);
       return;
     }
-    setOpen(enabled);
+    onPolicyChange({ ...policy, open: enabled });
     toastSuccess(enabled ? "Registration is open." : "Registration is closed.");
   };
 
@@ -55,15 +63,15 @@ export default function AdministrationSettings({
       <div className="flex items-center gap-3">
         <Switch
           id="registration-enabled"
-          checked={open}
-          disabled={saving || initialPolicy.forcedClosed}
+          checked={policy.open}
+          disabled={saving || policy.forcedClosed}
           onCheckedChange={onToggle}
         />
         <Label htmlFor="registration-enabled">
           Allow anyone to create an account
         </Label>
       </div>
-      {initialPolicy.forcedClosed && (
+      {policy.forcedClosed && (
         <p className="text-sm text-muted-foreground">
           DISABLE_REGISTRATION=true is set on the server, so registration stays
           closed.

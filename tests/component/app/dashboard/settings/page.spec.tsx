@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Settings from "@/app/dashboard/settings/page";
-import { getAdministrationSettings } from "@/actions/instanceSettings.actions";
+import { getAdministrationSettings, setRegistrationEnabled } from "@/actions/instanceSettings.actions";
+import { toastError } from "@/lib/toast";
 
 const { mockReplace, search } = vi.hoisted(() => ({
   mockReplace: vi.fn(),
@@ -18,9 +19,12 @@ vi.mock("@/components/settings/ApiKeySettings", () => ({ default: () => <p>api-k
 vi.mock("@/components/settings/DisplaySettings", () => ({ default: () => <p>appearance section</p> }));
 vi.mock("@/components/settings/McpAccessSettings", () => ({ default: () => <p>mcp-access section</p> }));
 vi.mock("@/components/settings/DataSettings", () => ({ default: () => <p>data section</p> }));
-vi.mock("@/components/settings/AdministrationSettings", () => ({ default: () => <p>administration section</p> }));
 vi.mock("@/components/settings/SecuritySettings", () => ({ default: () => <p>security section</p> }));
-vi.mock("@/actions/instanceSettings.actions", () => ({ getAdministrationSettings: vi.fn() }));
+vi.mock("@/actions/instanceSettings.actions", () => ({
+  getAdministrationSettings: vi.fn(),
+  setRegistrationEnabled: vi.fn(),
+}));
+vi.mock("@/lib/toast", () => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
 
 beforeEach(() => {
   search.value = "";
@@ -57,15 +61,45 @@ describe("Settings page", () => {
     render(<Settings />);
     await screen.findByRole("button", { name: /Data/ });
     expect(screen.queryByRole("button", { name: /Administration/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("administration section")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("shows Administration to an admin", async () => {
     vi.mocked(getAdministrationSettings).mockResolvedValue({ success: true, data: { open: false, forcedClosed: false } });
     search.value = "tab=administration";
     render(<Settings />);
-    expect(await screen.findByText("administration section")).toBeInTheDocument();
+    expect(await screen.findByRole("switch")).not.toBeChecked();
     expect(screen.getByRole("button", { name: /Administration/ })).toBeInTheDocument();
+  });
+
+  it("keeps registration open when returning to Administration after saving", async () => {
+    vi.mocked(getAdministrationSettings).mockResolvedValue({ success: true, data: { open: false, forcedClosed: false } });
+    vi.mocked(setRegistrationEnabled).mockResolvedValueOnce({ success: true });
+    search.value = "tab=administration";
+    const { rerender } = render(<Settings />);
+    await userEvent.click(await screen.findByRole("switch"));
+    await userEvent.click(screen.getByRole("button", { name: "Open registration" }));
+    expect(screen.getByRole("switch")).toBeChecked();
+
+    search.value = "tab=security";
+    rerender(<Settings />);
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    search.value = "tab=administration";
+    rerender(<Settings />);
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(getAdministrationSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows retrying when the registration request rejects", async () => {
+    vi.mocked(getAdministrationSettings).mockResolvedValue({ success: true, data: { open: true, forcedClosed: false } });
+    vi.mocked(setRegistrationEnabled).mockRejectedValueOnce(new Error("offline"));
+    search.value = "tab=administration";
+    render(<Settings />);
+    const toggle = await screen.findByRole("switch");
+    await userEvent.click(toggle);
+    expect(toggle).toBeEnabled();
+    expect(toggle).toBeChecked();
+    expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/registration/i));
   });
 
   it("shows Security to a non-admin by ?tab=security", () => {
