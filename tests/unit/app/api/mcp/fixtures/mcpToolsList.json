@@ -307,7 +307,7 @@
   },
   {
     "name": "save_cover_letter",
-    "description": "Save a cover letter you drafted for a saved job, by its id. Send the complete letter as Markdown or plain text. JobSync stores it as a new document in Profile → Documents and links it to the job, replacing any letter currently linked; the replaced letter stays in Documents. Works on any of the user's jobs. JobSync runs no AI here: draft the letter yourself first, from the job (get_job_details) and the user's resume (get_resume). Call once per job; every save creates a new version.",
+    "description": "Save a complete cover letter for a saved job by its id. If the user asks you to save a finished letter and supplies the job id, save it directly as given. If asked to draft a letter, first read the job (get_job_details) and the user's resume (get_resume), then draft it yourself. Send the complete letter as Markdown or plain text. JobSync stores it as a new document in Profile → Documents and links it to the job, replacing any letter currently linked; the replaced letter stays in Documents. Works on any of the user's jobs. Call once per job; every save creates a new version.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -321,7 +321,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 20000,
-          "description": "The complete letter you drafted, as Markdown or plain text, at most 20,000 characters."
+          "description": "The complete letter as Markdown or plain text, at most 20,000 characters."
         }
       },
       "required": [
