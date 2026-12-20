@@ -23,6 +23,22 @@ function settings(initial: { complete: boolean; hasUsers: boolean; exists: boole
 
 const expiresAt = new Date("2026-12-20T00:00:00Z");
 
+beforeEach(() => {
+  vi.stubEnv("REQUIRE_SETUP_SECRET", "true");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+it("does not issue a misleading secret when setup is unprotected", async () => {
+  vi.stubEnv("REQUIRE_SETUP_SECRET", undefined);
+  const db = settings({ complete: false, hasUsers: false, exists: true });
+  await expect(issueSetupSecret(db, "test", { secretHash: "unused", expiresAt }))
+    .rejects.toThrow("REQUIRE_SETUP_SECRET=true");
+  expect(db.query).not.toHaveBeenCalled();
+});
+
 it("issues and replaces the pending secret and expiry without changing registration", async () => {
   const db = settings({ complete: false, hasUsers: false, exists: false });
   for (const secretHash of ["first", "replacement"]) {

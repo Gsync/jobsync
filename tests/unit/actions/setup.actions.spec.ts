@@ -25,12 +25,15 @@ const REJECTED = "The setup secret is invalid or has expired.";
 const SECRET = "7K2M-9QXR-4TBN-H8WD";
 const updateMany = vi.mocked(prisma.instanceSettings.updateMany);
 
-const input = (over: Record<string, string> = {}) => ({
-  secret: SECRET,
+const account = {
   name: "Owner Person",
   email: "owner@example.com",
   newPassword: "correct horse battery",
   confirmPassword: "correct horse battery",
+};
+const input = (over: Record<string, string> = {}) => ({
+  ...account,
+  secret: SECRET,
   ...over,
 });
 
@@ -40,7 +43,47 @@ beforeEach(() => {
   updateMany.mockResolvedValue({ count: 1 });
 });
 
-describe("completeSetup", () => {
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("completeSetup without a setup secret", () => {
+  it.each([undefined, "false"])("allows a first claim with REQUIRE_SETUP_SECRET=%s", async (value) => {
+    vi.stubEnv("REQUIRE_SETUP_SECRET", value);
+
+    expect(await completeSetup(account)).toEqual({ success: true });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 1, setupCompletedAt: null },
+      data: {
+        setupCompletedAt: expect.any(Date),
+        setupSecretHash: null,
+        setupSecretExpiresAt: null,
+        registrationEnabled: false,
+      },
+    });
+    expect(createUserWithDefaults).toHaveBeenCalledWith(prisma, expect.objectContaining({ isAdmin: true }));
+    expect(updateMany).toHaveBeenCalledBefore(vi.mocked(createUserWithDefaults));
+  });
+
+  it("rejects a second claim when the pending row no longer matches", async () => {
+    vi.stubEnv("REQUIRE_SETUP_SECRET", undefined);
+    updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await completeSetup(account)).toEqual({ success: false, message: "Setup is no longer available." });
+    expect(createUserWithDefaults).not.toHaveBeenCalled();
+  });
+});
+
+describe("completeSetup with a required setup secret", () => {
+  beforeEach(() => {
+    vi.stubEnv("REQUIRE_SETUP_SECRET", "true");
+  });
+
+  it("rejects a direct submission without a secret", async () => {
+    expect((await completeSetup(account)).success).toBe(false);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("creates the administrator and closes setup in one transaction", async () => {
     const result = await completeSetup(input());
 

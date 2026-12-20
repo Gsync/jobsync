@@ -1,9 +1,16 @@
 import type { SqlClient } from "../migrate/run";
 import { inTransaction, table } from "./sql";
 
+export function isSetupSecretRequired(): boolean {
+  return process.env.REQUIRE_SETUP_SECRET === "true";
+}
+
 export async function issueSetupSecret(
   client: SqlClient, schema: string, input: { secretHash: string; expiresAt: Date },
 ): Promise<"issued" | "already-complete"> {
+  if (!isSetupSecretRequired()) {
+    throw new Error("Setup secrets are disabled. Set REQUIRE_SETUP_SECRET=true and recreate the app container before issuing a secret.");
+  }
   const settings = table(schema, "InstanceSettings");
   return inTransaction(client, async () => {
     await client.query(

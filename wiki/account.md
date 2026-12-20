@@ -33,9 +33,17 @@ Open **Settings → Security** and enter your current password under **Sign out 
 
 ## How do I set up a new installation?
 
-A new installation has no accounts and registration is closed. Run `setup-secret` on the server first (see the next answer for how to run commands), then open the app: it sends you to `/setup`. Enter the secret within one hour with your name, email and a password of at least 15 characters. That account becomes the administrator, setup closes for good and registration stays closed.
+Open JobSync and create the administrator account at `/setup` with your name, email and a password of at least 15 characters. By default, you need no secret and have no time limit. Once you finish, setup closes permanently and registration stays closed.
 
-Run `setup-secret` before anything else, and use `create-user` only after setup. Accounts made by `create-user` leave setup pending, so `/` keeps sending visitors to `/setup` until an administrator completes it.
+**Anyone who can reach an unfinished installation can claim it by default.** Keep it private until you finish, or set `REQUIRE_SETUP_SECRET=true` in `.env` before starting the container. With protection enabled, run `docker exec -it jobsync_app node scripts/dist/accounts.js setup-secret` on the server and enter the secret on the setup form within one hour. You can generate another if it expires.
+
+Use `create-user` only after setup. Accounts made by that command leave setup pending.
+
+## What happens to existing accounts when I upgrade?
+
+Keep signing in with your existing account. The upgrade that introduces administrator accounts skips setup when users already exist and closes public registration by default. If you see setup after an upgrade, check that JobSync is connected to the original database before creating an account.
+
+If there's exactly one account, it becomes the administrator during this upgrade. If registration was public, verify that the account is yours before updating. With multiple accounts, the upgrade leaves roles unchanged. Run `list-users` on the server and use `make-admin <email>` to choose an administrator.
 
 ## How do I open or close registration?
 
@@ -53,7 +61,7 @@ docker exec -it jobsync_app node scripts/dist/accounts.js list-users
 
 Replace `list-users` with one of the commands below. In a development checkout, use `npx tsc -p scripts/tsconfig.json && node --env-file=.env scripts/dist/accounts.js <command>`.
 
-- `setup-secret` prints a one-time secret and its expiry. Open `/setup` to use it within one hour. Issuing another secret replaces the previous one. Issuance stops when setup is complete.
+- `setup-secret` prints a one-time secret and its expiry when `REQUIRE_SETUP_SECRET=true` and setup is pending. Open `/setup` to use it within one hour. Issuing another secret replaces the previous one.
 - `list-users` shows email, name, creation date and administrator status for each account.
 - `make-admin <email>` gives an existing account administrator access.
 - `create-user` prompts for an email, a name and a starting password. It creates an ordinary account with its defaults even when registration is closed. The password and confirmation are hidden. Give the new user their starting password privately.

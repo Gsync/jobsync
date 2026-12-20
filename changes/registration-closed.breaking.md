@@ -1,1 +1,1 @@
-Close public registration by default; administrators can reopen it in Settings, a new installation is claimed with a one-time setup secret, and an existing installation picks its administrator with the `make-admin` command.
+Close public registration by default and automatically promote the sole account on upgrade, leaving operators with multiple accounts to choose an administrator using `make-admin`.

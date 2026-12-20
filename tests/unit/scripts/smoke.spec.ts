@@ -39,6 +39,10 @@ function fakeFetch(overrides: Record<string, () => Response> = {}) {
   });
 }
 
+function setupRedirect(location = "/setup", status = 307) {
+  return new Response(null, { status, headers: { ...signinHeaders, Location: location } });
+}
+
 describe("post-deploy smoke checks", () => {
   it("passes a healthy build, including absolute sign-in redirects", async () => {
     const results = await runSmoke({ ...settings, fetch: fakeFetch() });
@@ -47,6 +51,50 @@ describe("post-deploy smoke checks", () => {
     expect(results.map(({ status }) => status)).toEqual(Array(5).fill("pass"));
     expect(exitCode(results)).toBe(0);
     expect(formatReport(results).split("\n")).toHaveLength(5);
+  });
+
+  it.each(["/setup", `${baseUrl}/setup`])("checks the setup page after a 307 to %s", async (location) => {
+    const fetch = fakeFetch({
+      "GET /signin": () => setupRedirect(location),
+      "GET /setup": () => new Response(signinHtml, { headers: signinHeaders }),
+    });
+    const results = await runSmoke({ baseUrl, fetch });
+
+    expect(exitCode(results)).toBe(0);
+    expect(results[0].detail).toContain("/setup");
+    expect(fetch).toHaveBeenCalledWith(new URL(asset, baseUrl), expect.objectContaining({ redirect: "manual" }));
+  });
+
+  it.each([
+    [307, "/dashboard"],
+    [307, "https://other.example/setup"],
+    [302, "/setup"],
+  ] as const)("rejects an unexpected %s to %s without following it", async (status, location) => {
+    const fetch = fakeFetch({ "GET /signin": () => setupRedirect(location, status) });
+    const results = await runSmoke({ baseUrl, fetch });
+
+    expect(results[0].status).toBe("fail");
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
+      ["/signin", "/dashboard", "/api/version", "/api/v1/jobs"].map((path) => baseUrl + path),
+    );
+  });
+
+  const missingAsset = "/_next/static/chunks/setup.js";
+  it.each([
+    ["another redirect", () => setupRedirect("/signin"), "build-served", "/setup"],
+    ["missing asset", () => new Response(`<script src="${missingAsset}"></script>`, { headers: signinHeaders }), "build-served", missingAsset],
+    ["missing headers", () => new Response(signinHtml), "security-headers", "/setup"],
+  ] as const)("fails the relevant setup check for %s", async (_fault, response, check, detail) => {
+    const fetch = fakeFetch({
+      "GET /signin": () => setupRedirect(),
+      "GET /setup": response,
+      [`GET ${missingAsset}`]: () => new Response(null, { status: 404 }),
+    });
+    const results = await runSmoke({ baseUrl, fetch });
+
+    expect(results.filter(({ status }) => status === "fail")).toEqual([
+      { check, status: "fail", detail: expect.stringContaining(detail) },
+    ]);
   });
 
   it.each([

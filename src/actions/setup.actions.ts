@@ -1,12 +1,12 @@
 "use server";
 import bcrypt from "bcryptjs";
-import type { z } from "zod";
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { createUserWithDefaults } from "@/lib/accounts/createUser";
-import { SetupFormSchema } from "@/models/setupForm.schema";
+import { setupFormSchema, type SetupValues } from "@/models/setupForm.schema";
 import { hashKey, normalizeKey } from "../../scripts/accounts/keys";
 import { BCRYPT_ROUNDS } from "../../scripts/accounts/password";
+import { isSetupSecretRequired } from "../../scripts/accounts/setup";
 
 const REJECTED = "The setup secret is invalid or has expired.";
 const EMAIL_TAKEN = "An account with this email already exists.";
@@ -15,28 +15,29 @@ class SetupRejectedError extends Error {}
 
 type SetupResult = { success: true } | { success: false; message: string };
 
-export async function completeSetup(
-  input: z.infer<typeof SetupFormSchema>,
-): Promise<SetupResult> {
-  const parsed = SetupFormSchema.safeParse(input);
+export async function completeSetup(input: SetupValues): Promise<SetupResult> {
+  const requireSecret = isSetupSecretRequired();
+  const parsed = setupFormSchema(requireSecret).safeParse(input);
   if (!parsed.success) {
     return { success: false, message: parsed.error.issues[0].message };
   }
   const { secret, name, email, newPassword } = parsed.data;
-  const normalized = normalizeKey(secret);
-  if (!normalized) return { success: false, message: REJECTED };
+  const normalized = requireSecret && secret ? normalizeKey(secret) : null;
+  if (requireSecret && !normalized) return { success: false, message: REJECTED };
 
   try {
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     await prisma.$transaction(async (tx) => {
       const now = new Date();
-      // Consuming the secret first makes a second concurrent setup fail
+      // Claim the pending row first so only one administrator can be created.
       const { count } = await tx.instanceSettings.updateMany({
         where: {
           id: 1,
           setupCompletedAt: null,
-          setupSecretHash: hashKey(normalized),
-          setupSecretExpiresAt: { gt: now },
+          ...(normalized && {
+            setupSecretHash: hashKey(normalized),
+            setupSecretExpiresAt: { gt: now },
+          }),
         },
         data: {
           setupCompletedAt: now,
@@ -56,7 +57,8 @@ export async function completeSetup(
     return { success: true };
   } catch (error) {
     if (error instanceof SetupRejectedError) {
-      return { success: false, message: REJECTED };
+      const message = requireSecret ? REJECTED : "Setup is no longer available.";
+      return { success: false, message };
     }
     // The rolled-back transaction leaves the secret usable for another email
     if ((error as { code?: string }).code === "P2002") {

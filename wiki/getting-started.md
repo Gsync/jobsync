@@ -13,7 +13,9 @@ stale_after: 2027-08-31
 
 ## How do I create an account and sign in?
 
-Registration is closed by default. A new installation is claimed at `/setup` with a one-time setup secret; others get accounts from the administrator (see [Account administration](account.md)), or choose **Create Account** while registration is open. Accounts are local, with no email verification, so a new account is immediately usable. To sign in, use `/signin`; you land on the Dashboard. Repeated wrong passwords pause that email's sign-in for up to 15 minutes; restarting JobSync lifts the pause.
+Create the administrator at `/setup`. Anyone with access can claim a new installation, so keep it private until setup finishes or enable [setup protection](account.md) before startup.
+
+Registration defaults to closed. Ask the administrator for an account or choose **Create Account** when registration is open. Local accounts need no email verification. Sign in at `/signin` to open the Dashboard. Repeated wrong passwords pause that email's sign-in for up to 15 minutes. Restarting JobSync lifts the pause.
 
 ## How do I connect an AI provider?
 

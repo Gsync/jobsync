@@ -1,7 +1,6 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { authenticate } from "@/actions/auth.actions";
@@ -17,10 +16,8 @@ import {
 } from "@/components/ui/form";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { SetupFormSchema } from "@/models/setupForm.schema";
+import { setupFormSchema, type SetupValues } from "@/models/setupForm.schema";
 import Loading from "../Loading";
-
-type SetupValues = z.infer<typeof SetupFormSchema>;
 
 const FIELDS: {
   name: keyof SetupValues;
@@ -47,15 +44,15 @@ const FIELDS: {
   },
 ];
 
-export default function SetupForm() {
+export default function SetupForm({ requireSecret }: { requireSecret: boolean }) {
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setError] = useState("");
   const router = useRouter();
   const form = useForm<SetupValues>({
-    resolver: zodResolver(SetupFormSchema),
+    resolver: zodResolver(setupFormSchema(requireSecret)),
     mode: "onChange",
     defaultValues: {
-      secret: "",
+      ...(requireSecret && { secret: "" }),
       name: "",
       email: "",
       newPassword: "",
@@ -87,7 +84,7 @@ export default function SetupForm() {
     <Form {...form}>
       <form method="POST" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="grid gap-4">
-          {FIELDS.map((f) => (
+          {FIELDS.filter((f) => requireSecret || f.name !== "secret").map((f) => (
             <FormField
               key={f.name}
               control={form.control}

@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { redirect } from "next/navigation";
 import AuthCard from "@/components/auth/AuthCard";
 import { getInstanceState } from "@/lib/instance/policy";
 
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Signin() {
-  const { registration } = await getInstanceState();
+  const { setupPending, registration } = await getInstanceState();
+  if (setupPending) redirect("/setup");
   return <AuthCard mode="signin" registrationOpen={registration.open} />;
 }
