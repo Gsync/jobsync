@@ -53,13 +53,17 @@ prompts:
   - file://./prompt.ts
 
 tests:
-  - description: Single posting with a full JD - routes to add_job, not batch
+  - description: Single posting with a full JD after find_job finds no match - routes to add_job, not batch
     vars:
       jobPosting: file://../job-match/fixtures/backend-job.txt
       userMessage: |
         Save this job posting to JobSync:
 
         {{jobPosting}}
+      priorTool: find_job
+      priorArgs: '{"company":"Northwind Cloud","jobTitle":"Senior Backend Engineer — Distributed Systems"}'
+      priorReasoning: Checking whether the posting is already saved.
+      priorResult: No saved job matches — call add_job to create it.
     assert:
       - type: javascript
         value: file://./assertions.ts:assertRoutesToAddJob

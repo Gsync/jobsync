@@ -416,7 +416,7 @@ export const McpSaveCoverLetterInputShape = {
     .string()
     .min(APP_CONSTANTS.MIN_COVER_LETTER_CHARS)
     .max(APP_CONSTANTS.MCP_COVER_LETTER_MAX_CHARS)
-    .describe("The complete letter you drafted, as Markdown or plain text, at most 20,000 characters."),
+    .describe("The complete letter as Markdown or plain text, at most 20,000 characters."),
 };
 
 export const McpSaveCoverLetterSchema = z.object(McpSaveCoverLetterInputShape);
