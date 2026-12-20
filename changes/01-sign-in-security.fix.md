@@ -1,0 +1,1 @@
+Make sign-in safer: it pauses for up to 15 minutes after repeated wrong passwords, installs that used the public default secret get a private one (everyone signs in once more), the job status list needs sign-in, and visitors are sent to setup while it is pending.

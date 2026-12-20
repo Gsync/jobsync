@@ -1,0 +1,1 @@
+Make AI results more reliable: match scores stay steady with local models, resume import keeps contact info and locations, and the chat saves pasted interview questions and answers pasted postings faster.

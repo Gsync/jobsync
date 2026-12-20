@@ -1,0 +1,1 @@
+Ask the chat assistant about the job you're viewing, such as its salary, location or deadline, and see resume reviews and job matches in clear sections with a summary, highlighted skills and before-and-after corrections.

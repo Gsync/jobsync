@@ -1,0 +1,1 @@
+Block unsafe requests: the API refuses changes sent from other sites (a reverse proxy must keep the original Host or set `X-Forwarded-Host`), AI server addresses must be plain http or https, only http and https profile links are saved, Analyze is limited to 5 a minute, and MCP tokens last 30, 90 or 365 days.
