@@ -51,6 +51,17 @@ Registration is closed by default: the sign-in page shows no **Create Account** 
 
 Setting `DISABLE_REGISTRATION=true` in the server's `.env` keeps registration closed whatever the switch says, and disables the switch. It never opens registration.
 
+## Can several people use JobSync at the same time?
+
+Yes, but with limits: JobSync supports a small number of users, and requests that arrive at the same moment can slow it down or occasionally fail. Each person's jobs, resumes and settings stay separate. A few things to expect:
+
+- Accounts that use the same AI server, by default the server's Ollama or API keys, share it, so their requests wait their turn. Responses slow down when several people use AI at once, especially with a local model.
+- Scheduled automations from every account run one after another, so with many automations yours may start later than the hour you chose.
+- On one account, MCP clients, the browser extension and API scripts share one limit of 100 requests an hour.
+- If two changes to the same job's status land at the same moment, for example from the app and an MCP client, one can fail. Try it again.
+- If you save settings, daily goals or AI chat from two browser tabs at once, only the last save is kept.
+- Run one JobSync app container per database. Each container checks for duplicate jobs only among its own saves, so a second container on the same database can save the same job twice.
+
 ## How do I run account commands on the server?
 
 Run the account command inside the JobSync container. For example, list accounts with:

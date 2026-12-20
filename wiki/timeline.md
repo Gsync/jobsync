@@ -43,7 +43,7 @@ It works the other way round too. Changing the status from **Update Status → C
 
 Re-picking a status the job already holds does nothing at all. If the current stage is *2nd Technical Interview* and you pick **Interview** from a dropdown, you already are at Interview, so no second stage is added.
 
-Marking a job *Applied* or *Interview* this way also sets its **Applied** flag, and an *Applied* stage fills in the applied date if the job has none yet. A date already recorded is never overwritten.
+Marking a job *Applied*, *Interview* or any *Offer* status this way also sets its **Applied** flag, and an *Applied* stage fills in a missing applied date. A date already recorded is never overwritten.
 
 Stages are laid out in the order **Library → Stages** gives their types, not by date, so a job you added weeks after applying to it still reads New then Applied. Dates decide the order only between stages of the same type — two interview rounds of the same kind, say.
 

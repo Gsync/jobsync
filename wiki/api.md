@@ -110,6 +110,8 @@ When JobSync can't score a posting, the body has an `error` sentence that says w
 - `503`: `aiUnreachable`, `aiRateLimited`, `aiBusy`
 - `504`: `aiTimeout`
 
+`notAJobPosting` is the one `422` that comes after an AI call: the model read the text and said it is not a job posting.
+
 New codes may be added later, so treat one you don't know like `aiError`.
 
 A match stops after 60 seconds and answers `504`. JobSync runs one match at a time for you: a second request while one is running answers `503` with a `Retry-After` header. A description longer than 20,000 characters is shortened before it is sent to the model.

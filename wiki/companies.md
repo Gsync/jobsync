@@ -51,6 +51,6 @@ For a former colleague who works somewhere else now, change Company to their cur
 
 ## Why can't I delete a company?
 
-Because something still points at it. A company cannot be deleted while it has jobs, while an entry in one of your resumes' experience sections uses it, or while a contact works there or worked with you there. Jobs include ones you dismissed from an automation, which the Jobs page only shows when you pick its **Dismissed (discovered)** filter.
+Because something still points at it. A company cannot be deleted while it has jobs, while an entry in one of your resumes' experience sections uses it, or while a contact works there or worked with you there. Jobs include ones you dismissed from an automation, which the Jobs page only shows when you tick **Include dismissed discovered jobs** in its filter panel.
 
 Jobs are checked before you confirm: **Delete** opens an explanation instead of a confirmation, with the number of jobs. Resume entries and contacts are checked when you confirm, and the message says what is in the way. The contact case is covered in [Contacts](./contacts.md#why-cant-i-delete-a-company-or-location). Remove or reassign whatever is blocking, then delete the company.

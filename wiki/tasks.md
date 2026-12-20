@@ -19,7 +19,7 @@ Tasks live under **Tasks** in the sidebar. Their activity type is what connects 
 
 ## How do I add a task?
 
-Click **New Task** in the Tasks card header, or **Task** at the bottom of the Dashboard card on the Dashboard. Only **Title** is required, and it needs at least two characters. The form arrives with Status set to **In Progress**, Priority at **5** and % Complete at **0%**.
+Click **New Task** in the Tasks card header, or **Add Task** in the quick-add card on the Dashboard. Only **Title** is required, and it needs at least two characters. The form arrives with Status set to **In Progress**, Priority at **5** and % Complete at **0%**.
 
 **Activity Type** is a combo box: pick an existing type or type a new name to create one, the same list as **Library → Activity Types**. **Due Date** can be today or later but not in the past, and **Description** holds up to 2000 characters of formatted text.
 

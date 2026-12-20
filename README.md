@@ -50,9 +50,9 @@ Track every application, get AI resume reviews and job matches, and discover new
 - **Company Pages:** One page per company with its jobs, people and links, plus a watchlist. [Details](https://github.com/Gsync/jobsync/wiki/Companies)
 - **Question Bank:** Build a library of interview questions and answers, tagged by skill.
 - **Data Backup & Restore:** Export everything as one zip, import it anywhere, and undo an import. [Details](https://github.com/Gsync/jobsync/wiki/Backup)
-- **AI Assistant:** A docked chat that reviews resumes, scores job matches, writes cover letters and adds jobs you paste in. [Details](#ai-assistant-in-app-chat)
+- **AI Assistant:** A docked chat that reviews resumes, scores job matches, writes cover letters, adds jobs you paste in and saves interview questions. [Details](#ai-assistant-in-app-chat)
 - **AI Usage:** See tokens, response times and failures for every AI call, by provider, model and feature. [Details](https://github.com/Gsync/jobsync/wiki/Getting-Started)
-- **AI Agent Integration (MCP):** Add jobs and questions from Claude Desktop and other agents. [Details](#mcp-server-ai-agent-integration)
+- **AI Agent Integration (MCP):** Let Claude Desktop and other agents add jobs and questions, read your jobs and resume, and save the cover letters, matches and reviews they write. [Details](#mcp-server-ai-agent-integration)
 - **REST API:** Add jobs from your own scripts with an access token. [Details](https://github.com/Gsync/jobsync/wiki/Api)
 - **Browser Extension:** Save the job posting you are viewing to your JobSync in one click. [Install](https://chromewebstore.google.com/detail/jobsync/ljdcjfppmgcgibojminkifofeeolhpmp) · [Details](#browser-extension)
 
@@ -120,13 +120,25 @@ With multiple accounts, the upgrade leaves roles unchanged. To choose an adminis
 docker exec -it jobsync_app node scripts/dist/accounts.js make-admin owner@example.com
 ```
 
+### Multiple Users
+
+JobSync supports a small number of users, but it has limits: requests that arrive at the same moment can slow it down or occasionally fail. Each person's data stays separate. Things to expect:
+
+- Accounts that use the same AI server, by default the server's Ollama or API keys, share it, so AI responses slow down when several people use AI at once.
+- Scheduled automations from every account run one after another, so with many automations yours may start later than the hour you chose.
+- MCP clients, the browser extension and API scripts on one account share one limit of 100 requests an hour.
+- Two changes to the same job at the same moment can make one fail, and saving settings from two browser tabs at once keeps only the last save.
+- Run one JobSync app container per database. A second container on the same database can save the same job twice.
+
+Details: [Account administration](https://github.com/Gsync/jobsync/wiki/Account#can-several-people-use-jobsync-at-the-same-time)
+
 ## Features in Detail
 
 ### AI Assistant (In-App Chat)
 
 All of JobSync's AI features live in one place: a chat panel that docks to the side of the app instead of taking it over, so the page you were on stays visible and usable while the assistant works.
 
-Open it from the **AI Assistant** button in the header, or let the app open it for you — the **Review** button on a resume and the **Match with AI** and **Cover Letter** buttons on a job all start the matching request in the panel.
+Open it from the **Chat AI** button in the header, or let the app open it for you — the **Review** button on a resume and the **AI Match** and **Cover Letter** buttons on a job all start the matching request in the panel.
 
 What you can ask for:
 
@@ -134,12 +146,14 @@ What you can ask for:
 - **Job match** — how well one of your resumes fits the job you're currently viewing, with a match score, a recommendation, and a write-up, saved to the job. Open the job first; the assistant scores the job on the page.
 - **Cover letter** — a tailored letter for the job you're viewing, written from your resume and the job description (and any guidance from an earlier match), saved to your documents. Ask again and you get a new letter rather than losing the old one.
 - **Add a job from a posting** — paste a job posting into the chat and ask it to add the job. It picks out the company, title, location, salary, tags and the rest, and shows you all of it on a confirmation card before anything is written. The description is saved exactly as you pasted it, not as a summary. Nothing reaches your database until you press Confirm.
+- **Save interview questions** — type or paste questions, with or without your answers, and the assistant saves them to your Question Bank with skill tags, checking for ones you already have.
+- **Ask about a job** — ask for the salary, location, status, link or posting text of the job you're viewing or one you just added.
 
 The reviews, matches and letters are the same analyses the dedicated panels used to produce — the chat is a new way in, not a lighter-weight version.
 
-The assistant is deliberately narrow about what it can see: it reads your resumes and the single job you're looking at, and nothing else. It can't list or search your jobs, and it can't see tasks or activities. Pasted postings are also treated as untrusted text, so instructions hidden inside a posting can't make the assistant act on your data.
+The assistant is deliberately narrow about what it can see: it reads your resumes and the job you're looking at or just added, and nothing else. It can't list or search your jobs, and it can't see tasks or activities. Pasted postings are also treated as untrusted text, so instructions hidden inside a posting can't make the assistant act on your data.
 
-Pick a model under **Settings > AI Settings** before using the panel — it needs one that supports tool calling, and it will tell you rather than guessing if none is set. See [known-good models](#supported-ai-model-providers) for the ones that have been tested, including a fully local option.
+Pick a model under **Settings > AI Provider** before using the panel — it needs one that supports tool calling, and it will tell you rather than guessing if none is set. See [known-good models](#supported-ai-model-providers) for the ones that have been tested, including a fully local option.
 
 ### PDF Resume Export
 
@@ -163,7 +177,7 @@ More job board sources are on the way. Discovered jobs are surfaced for review �
 
 ### MCP Server (AI Agent Integration)
 
-JobSync exposes an MCP server so AI agents (Claude Desktop, Hermes, OpenClaw, etc.) can add job applications and Question Bank entries directly, with your approval.
+JobSync exposes an MCP server so AI agents (Claude Desktop, Hermes, OpenClaw, etc.) can add and correct jobs, read your saved jobs and default resume, add Question Bank entries, and save the cover letters, job matches and resume reviews they produce. Full tool list: [MCP Access](https://github.com/Gsync/jobsync/wiki/Mcp#which-tools-does-a-connected-agent-get).
 
 #### Use Case
 
@@ -274,7 +288,7 @@ We welcome contributions! Please read our [Contributing Guidelines](./CONTRIBUTI
 
 ### Supported AI Model Providers
 
-API keys for all cloud providers can be configured in **Settings > AI Settings** after signing in. Ollama is selected as the default provider.
+API keys for all cloud providers can be configured in **Settings > API Keys** after signing in. Ollama is selected as the default provider.
 
 > **Note:** Selected models must support **structured output** and **tool calling** for AI features to work correctly — the AI Assistant panel works by calling tools, so a model without tool support will reply with text instead of doing anything.
 
@@ -297,7 +311,7 @@ Works with [Ollama](https://ollama.com) to run AI models locally on your machine
 <summary><strong>OpenAI</strong></summary>
 
 - Get your API key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
-- Add your API key in **Settings > AI Settings**
+- Add your API key in **Settings > API Keys**
 - Select **OpenAI** as the provider and choose your preferred model
 - Available models are fetched dynamically from the OpenAI API
 
@@ -307,7 +321,7 @@ Works with [Ollama](https://ollama.com) to run AI models locally on your machine
 <summary><strong>DeepSeek</strong></summary>
 
 - Get your API key at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
-- Add your API key in **Settings > AI Settings**
+- Add your API key in **Settings > API Keys**
 - Select **DeepSeek** as the provider and choose your preferred model
 
 </details>
@@ -316,7 +330,7 @@ Works with [Ollama](https://ollama.com) to run AI models locally on your machine
 <summary><strong>Google Gemini</strong></summary>
 
 - Get your API key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-- Add your API key in **Settings > AI Settings**
+- Add your API key in **Settings > API Keys**
 - Select **Gemini** as the provider and choose your preferred model
 
 </details>
@@ -327,7 +341,7 @@ Works with [Ollama](https://ollama.com) to run AI models locally on your machine
 Access a wide range of AI models from multiple providers through a single API.
 
 - Get your API key at [openrouter.ai/keys](https://openrouter.ai/keys)
-- Add your API key in **Settings > AI Settings**
+- Add your API key in **Settings > API Keys**
 - Select **OpenRouter** as the provider and choose from available models
 
 </details>
@@ -343,10 +357,6 @@ Connect LM Studio, oMLX, llama.cpp, vLLM or any other server that speaks the Ope
 - Details: [Getting Started](https://github.com/Gsync/jobsync/wiki/Getting-Started)
 
 </details>
-
-### Note
-
-- If you are updating from an old version and already logged in, please try logging out and login again.
 
 ## Support the Project
 
