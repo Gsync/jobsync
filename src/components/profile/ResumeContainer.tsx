@@ -42,7 +42,8 @@ function ResumeContainer({
   defaultResumeId?: string | null;
 }) {
   const router = useRouter();
-  const goBack = () => router.back();
+  const goBack = () =>
+    window.history.length > 1 ? router.back() : router.push("/dashboard/profile");
   const isDefault = !!resume?.id && resume.id === defaultResumeId;
   const [setDefaultConfirmOpen, setSetDefaultConfirmOpen] = useState(false);
   const {

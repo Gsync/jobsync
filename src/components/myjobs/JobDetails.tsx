@@ -119,7 +119,8 @@ function JobDetails({
     JOB_DETAIL_TABS,
     "description",
   );
-  const goBack = () => router.back();
+  const goBack = () =>
+    window.history.length > 1 ? router.back() : router.push("/dashboard/myjobs");
 
   // Derived from the server prop, not local state: the chat saves the match
   // server-side and fires router.refresh(), so mirrored state would go stale.
