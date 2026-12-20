@@ -1,10 +1,17 @@
 "use client";
 
-import { Bot, Database, Key, Palette, Plug } from "lucide-react";
+import { Bot, Database, Key, Palette, Plug, ShieldCheck, UserCog } from "lucide-react";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
 
-export type SettingsSection = "ai-provider" | "api-keys" | "appearance" | "mcp-access" | "data";
+export type SettingsSection =
+  | "ai-provider"
+  | "api-keys"
+  | "appearance"
+  | "mcp-access"
+  | "data"
+  | "security"
+  | "administration";
 
 const SETTINGS_SECTIONS: {
   id: SettingsSection;
@@ -16,6 +23,8 @@ const SETTINGS_SECTIONS: {
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "mcp-access", label: "Access Tokens", icon: Plug },
   { id: "data", label: "Data", icon: Database },
+  { id: "security", label: "Security", icon: ShieldCheck },
+  { id: "administration", label: "Administration", icon: UserCog },
 ];
 
 export const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id);
@@ -23,15 +32,20 @@ export const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id);
 interface SettingsSidebarProps {
   activeSection: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
+  showAdministration: boolean;
 }
 
 export default function SettingsSidebar({
   activeSection,
   onSectionChange,
+  showAdministration,
 }: SettingsSidebarProps) {
+  const sections = SETTINGS_SECTIONS.filter(
+    (s) => showAdministration || s.id !== "administration",
+  );
   return (
     <nav className="flex flex-col gap-1 w-10 sm:w-48 shrink-0">
-      {SETTINGS_SECTIONS.map((section) => {
+      {sections.map((section) => {
         const Icon = section.icon;
         const isActive = activeSection === section.id;
         return (

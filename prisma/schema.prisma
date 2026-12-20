@@ -18,6 +18,10 @@ model User {
   email          String           @unique
   password       String
   createdAt      DateTime         @default(now())
+  isAdmin        Boolean          @default(false)
+  sessionVersion Int              @default(0)
+  recoveryKeyHash      String?
+  recoveryKeyCreatedAt DateTime?
   jobsApplied    Job[]
   JobTitle       JobTitle[]
   Location       Location[]
@@ -746,4 +750,12 @@ model AppSecret {
   name      String   @id
   value     String
   createdAt DateTime @default(now())
+}
+
+model InstanceSettings {
+  id                   Int       @id @default(1)
+  registrationEnabled  Boolean   @default(false)
+  setupCompletedAt     DateTime?
+  setupSecretHash      String?
+  setupSecretExpiresAt DateTime?
 }

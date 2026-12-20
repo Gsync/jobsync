@@ -31,6 +31,14 @@ function expectStatus(response, path, expected) {
   }
 }
 
+function expectSecurityHeaders(response, path) {
+  for (const { key, value } of SECURITY_HEADERS) {
+    if (response.headers.get(key) !== value) {
+      throw new Error(`${path} requires ${key}: ${value} (next.config.mjs)`);
+    }
+  }
+}
+
 /**
  * @param {{ baseUrl: string, token?: string, expectedVersion?: string,
  *   fetch?: typeof globalThis.fetch, timeoutMs?: number }} options
@@ -51,16 +59,26 @@ export async function runSmoke({
   });
 
   let signin;
+  let setup;
   const build = await checkSmoke("build-served", async () => {
     signin = await request("/signin");
-    expectStatus(signin, "/signin", 200);
-    const html = await signin.text();
+    if (signin.status === 307) {
+      const location = signin.headers.get("Location");
+      if (!location || new URL(location, baseUrl).href !== new URL("/setup", baseUrl).href) {
+        throw new Error("/signin returned 307, expected a redirect to /setup on the same origin");
+      }
+      setup = await request("/setup");
+    }
+    const path = setup ? "/setup" : "/signin";
+    const page = setup ?? signin;
+    expectStatus(page, path, 200);
+    const html = await page.text();
     const asset = html.match(/<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)\s*=\s*["'](\/_next\/static\/[^"'\s?#]+\.(?:js|css)(?:\?[^"'\s#]*)?)(?:#[^"'\s]*)?["']/i)?.[1];
     if (!asset) throw new Error("no static asset linked");
 
     const response = await request(asset);
     expectStatus(response, asset, 200);
-    return `/signin links a served asset (${asset})`;
+    return `${path} links a served asset (${asset})`;
   });
 
   const auth = await checkSmoke("auth-wall", async () => {
@@ -84,12 +102,9 @@ export async function runSmoke({
 
   const headers = await checkSmoke("security-headers", async () => {
     if (!signin) throw new Error("no /signin response");
-    for (const { key, value } of SECURITY_HEADERS) {
-      if (signin.headers.get(key) !== value) {
-        throw new Error(`/signin requires ${key}: ${value} (next.config.mjs)`);
-      }
-    }
-    return "/signin includes both security headers";
+    expectSecurityHeaders(signin, "/signin");
+    if (setup) expectSecurityHeaders(setup, "/setup");
+    return setup ? "/signin and /setup include both security headers" : "/signin includes both security headers";
   });
 
   let ping;

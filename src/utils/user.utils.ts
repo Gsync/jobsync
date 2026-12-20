@@ -1,19 +1,23 @@
 import "server-only";
+import { cookies, headers } from "next/headers";
 import { auth } from "@/auth";
-import prisma from "@/lib/db";
 import { CurrentUser } from "@/models/user.model";
 
+// auth() reads headers(), which Next leaves stale after an action sets a
+// cookie; cookies() is updated, so a just-refreshed session stays valid
+async function readSession() {
+  // Host and proto stay: without AUTH_URL they pick the session cookie name
+  const requestHeaders = new Headers(await headers());
+  requestHeaders.set("cookie", (await cookies()).toString());
+  const request = { headers: requestHeaders };
+  // The response only collects Set-Cookie headers; RSC can't send them
+  const response = { headers: new Headers() };
+  return auth(request as never, response as never);
+}
+
 export const getCurrentUser = async () => {
-  const session = await auth();
+  const session = await readSession();
   if (!session?.user?.id) return null;
-  // A JWT carries no proof the row still exists. Replace the database and the
-  // signed cookie points at nothing, which every ownership-scoped query reads
-  // as "no data" rather than "not signed in".
-  const exists = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true },
-  });
-  if (!exists) return null;
   const user: CurrentUser = {
     id: session.user.id,
     name: session.user.name ?? "",

@@ -16,11 +16,12 @@ test("Signin page has title", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("Signin and out from app", async ({ page, baseURL }) => {
+test("Signin and out from app", async ({ page }) => {
   await page.goto("/");
   await login(page);
 
-  await expect(page).toHaveURL(baseURL + "/dashboard");
+  await expect(page).toHaveURL(/\/dashboard(\/settings\?tab=security)?$/);
+  if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("button", { name: "Logout" }).click();

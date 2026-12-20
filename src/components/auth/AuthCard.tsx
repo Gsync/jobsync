@@ -8,9 +8,10 @@ type AuthMode = "signin" | "signup";
 
 interface AuthCardProps {
   mode: AuthMode;
+  registrationOpen: boolean;
 }
 
-export default function AuthCard({ mode }: AuthCardProps) {
+export default function AuthCard({ mode, registrationOpen }: AuthCardProps) {
   const router = useRouter();
 
   return (
@@ -24,28 +25,30 @@ export default function AuthCard({ mode }: AuthCardProps) {
       </div>
 
       {/* Tab toggle */}
-      <div className="mb-6 flex rounded-xl border bg-muted p-1">
-        <button
-          onClick={() => router.push("/signin")}
-          className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
-            mode === "signin"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Sign In
-        </button>
-        <button
-          onClick={() => router.push("/signup")}
-          className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
-            mode === "signup"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Create Account
-        </button>
-      </div>
+      {registrationOpen && (
+        <div className="mb-6 flex rounded-xl border bg-muted p-1">
+          <button
+            onClick={() => router.push("/signin")}
+            className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
+              mode === "signin"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            onClick={() => router.push("/signup")}
+            className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
+              mode === "signup"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
+      )}
 
       {/* Form card */}
       <div className="rounded-xl border bg-card p-6 shadow-xs">

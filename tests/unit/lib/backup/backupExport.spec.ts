@@ -168,6 +168,19 @@ describe("collectBackupData", () => {
     const data = await collectBackupData("user-1");
     expect(data.user).toEqual({ defaultResumeId: "r1" });
   });
+
+  it("never exports credentials", async () => {
+    (db as unknown as { user: { findUnique: ReturnType<typeof vi.fn> } })
+      .user.findUnique.mockResolvedValueOnce({
+        defaultResumeId: null,
+        password: "x",
+        recoveryKeyHash: "y",
+        sessionVersion: 3,
+        isAdmin: true,
+      });
+    const data = await collectBackupData("user-1");
+    expect(data.user).toEqual({ defaultResumeId: null });
+  });
 });
 
 describe("buildBackupZip", () => {

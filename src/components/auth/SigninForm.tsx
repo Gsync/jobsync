@@ -15,6 +15,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { SigninFormSchema } from "@/models/signinForm.schema";
 import Loading from "../Loading";
 import { Eye, EyeOff } from "lucide-react";
@@ -45,7 +46,7 @@ function SigninForm() {
       if (errorResponse) {
         setError(errorResponse);
       } else {
-        router.push("/dashboard");
+        router.push("/dashboard/start");
       }
     });
   };
@@ -122,6 +123,9 @@ function SigninForm() {
                 )}
               />
             </div>
+            <Link href="/recover" className="justify-self-end text-sm underline">
+              Forgot password?
+            </Link>
             <Button type="submit" disabled={isPending} className="w-full">
               {isPending ? <Loading /> : "Login"}
             </Button>

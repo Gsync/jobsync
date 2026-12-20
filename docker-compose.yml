@@ -34,6 +34,8 @@ services:
     environment:
       - NODE_ENV=production
       - MCP_ENABLED=${MCP_ENABLED:-true}
+      - DISABLE_REGISTRATION=${DISABLE_REGISTRATION:-}
+      - REQUIRE_SETUP_SECRET=${REQUIRE_SETUP_SECRET:-false}
       # As found; the entrypoint swaps unset or a leftover file: for bundled
       - DATABASE_URL=${DATABASE_URL:-}
       - BUNDLED_DATABASE_URL=postgres://jobsync:${POSTGRES_PASSWORD:-jobsync}@db:5432/jobsync

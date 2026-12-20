@@ -144,6 +144,7 @@ export const ROUTE_EXCEPTIONS: SecurityException[] = [
 // Models with no owner, exempt from the ownership check by delegate name.
 export const GLOBAL_MODELS: { model: string; reason: string }[] = [
   { model: "jobStatus", reason: "Seeded reference statuses shared by every user" },
+  { model: "instanceSettings", reason: "Single instance-wide row" },
 ];
 
 const DEGRADE = "Documented getCurrentUser() degrade: returns empty/null without a session";
@@ -272,6 +273,13 @@ const VERIFIED_ID_EXCEPTIONS = [
     "clearMockJobsAction:job.deleteMany#1",
   ]),
   ...calls("auth.actions.ts", "owner-filter", "public", "Duplicate-email check during sign-up", ["signup:user.findUnique#1"]),
+  ...calls("auth.actions.ts", "owner-filter", "public", "Scoped to the account the recovery key proves", [
+    "recoverAccount:user.findFirst#1",
+  ]),
+  ...calls("auth.actions.ts", "owner-value", "public", "Scoped to the account the recovery key proves", [
+    "recoverAccount:user.update#1",
+    "recoverAccount:mcpAccessToken.deleteMany#1",
+  ]),
 ];
 
 const requireUserException = (
@@ -284,6 +292,8 @@ const requireUserException = (
 export const ACTION_EXCEPTIONS: SecurityException[] = [
   requireUserException("auth.actions.ts", "signup", "public", "Account creation runs before a session exists"),
   requireUserException("auth.actions.ts", "authenticate", "public", "Sign-in runs before a session exists"),
+  requireUserException("auth.actions.ts", "recoverAccount", "public", "Password recovery runs before a session exists"),
+  requireUserException("setup.actions.ts", "completeSetup", "public", "Creates the first administrator before any session exists"),
   requireUserException("atsCompany.actions.ts", "searchAtsCompanies", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "getAtsCompanyCount", "contract-exception", DEGRADE),
   requireUserException("atsCompany.actions.ts", "resolveAtsBoard", "contract-exception", DEGRADE),

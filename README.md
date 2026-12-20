@@ -58,6 +58,8 @@ Track every application, get AI resume reviews and job matches, and discover new
 
 ## Quick Start
 
+> **Before first startup**, keep JobSync on a trusted network. Anyone who can reach an unfinished installation can create the administrator account by default. If others can reach it, set `REQUIRE_SETUP_SECRET=true` in `.env` beside `docker-compose.yml` before running `docker compose up`.
+
 Make sure [Docker](https://www.docker.com) is installed and running, then:
 
 ```sh
@@ -68,7 +70,13 @@ docker compose up
 
 > **Note:** The first startup downloads the prebuilt app image, so give it a moment before opening the browser.
 
-Open [http://localhost:3737](http://localhost:3737) and create your account. That's it!
+Open [http://localhost:3737](http://localhost:3737) and create your administrator account. Setup has no time limit. Once you finish, setup closes permanently and public registration stays off.
+
+If you enabled `REQUIRE_SETUP_SECRET=true`, run this command in a second terminal on the Docker host and enter the one-time secret on the setup page. It expires after one hour. Run the command again to replace it.
+
+```sh
+docker exec -it jobsync_app node scripts/dist/accounts.js setup-secret
+```
 
 API keys for AI providers can be configured in **Settings** after signing in.
 
@@ -78,6 +86,7 @@ Environment variables are set in a `.env` file beside `docker-compose.yml` (copy
 
 | Variable | Description |
 |---|---|
+| `REQUIRE_SETUP_SECRET` | Set to `true` before first startup to require a one-time secret for administrator setup. Defaults to `false`. Changing it after setup never reopens setup. |
 | `TZ` | Your timezone (e.g. `America/Edmonton`). **Set this on remote servers** to avoid activity time shifts. |
 | `AUTH_SECRET` | Signs sign-in sessions. Leave it unset: a random one is generated on first start and kept in the database (`backup-db.sh` leaves it out). On a public site, with a hosted database, or if you copy the Postgres volume or give out read-only database access, set your own (`openssl rand -base64 32`), because snapshots, volume copies and statement logs can carry it; setting it deletes the generated one. Changing it signs everyone out. |
 | `ENCRYPTION_KEY` | Encrypts the API keys you save in Settings. **Set your own** (`openssl rand -base64 32`) before adding any keys, and never change it afterwards — a new value makes every stored API key unrecoverable. |
@@ -88,6 +97,8 @@ Environment variables are set in a `.env` file beside `docker-compose.yml` (copy
 ### Updating
 
 **Upgrading from a SQLite release?** Read [Upgrading to Postgres](https://github.com/Gsync/jobsync/wiki/Upgrading-To-Postgres) first — the upgrade is one-way, and a SQLite instance must run release 1.2.0 once to import its data before moving to a newer release.
+
+**Upgrading to administrator accounts?** Keep using your existing login. Setup is skipped when accounts already exist, and public registration defaults to closed. If there is exactly one account, it automatically becomes the administrator during this upgrade. If registration was public, confirm that account belongs to you before updating.
 
 From the project directory, run the deploy script to pull the latest image and restart:
 
@@ -102,6 +113,12 @@ On **Windows**, run the PowerShell equivalent from the project directory instead
 ```
 
 >Note: If you are updating in a homelab environment, edit `NEXTAUTH_URL` in your `.env` file to use your server IP address instead of `localhost`. See `.env.example` for the expected format.
+
+With multiple accounts, the upgrade leaves roles unchanged. To choose an administrator, run the following on the Docker host after updating, replacing `owner@example.com` with the chosen account's email.
+
+```sh
+docker exec -it jobsync_app node scripts/dist/accounts.js make-admin owner@example.com
+```
 
 ## Features in Detail
 

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import prisma from "@/lib/db";
 import "@/auth";
 import { LOGIN_RATE_LIMITED_CODE } from "@/lib/auth/loginThrottle";
+import { signSessionVersion } from "@/lib/auth/sessionVersion";
 
 vi.mock("@/lib/db", () => ({
   default: { user: { findUnique: vi.fn() } },
@@ -17,6 +18,9 @@ type Authorize = (credentials: Record<string, string>) => Promise<unknown>;
 const config = vi.mocked(NextAuth).mock.calls[0][0] as NextAuthConfig;
 const authorize = (config.providers[0] as unknown as { authorize: Authorize })
   .authorize;
+
+type Jwt = (params: Record<string, unknown>) => Promise<unknown>;
+const jwt = config.callbacks!.jwt as unknown as Jwt;
 
 const user = { id: "u1", email: "", password: "hash" };
 let counter = 0;
@@ -117,5 +121,114 @@ describe("credentials authorize", () => {
       await authorize({ email: freshEmail(), password: "right-pass" }),
     ).toBeNull();
     expect(bcrypt.compare).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("jwt session version", () => {
+  beforeAll(() => {
+    vi.stubEnv("AUTH_SECRET", "test-secret");
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const storedVersion = (sessionVersion: number) =>
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      sessionVersion,
+    } as never);
+  const update = (session: unknown, token: Record<string, unknown>) =>
+    jwt({ token, trigger: "update", session });
+
+  it("copies the version from the signing-in user without a DB read", async () => {
+    const token = await jwt({
+      token: { sub: "u1" },
+      user: { id: "u1", sessionVersion: 3 },
+      trigger: "signIn",
+    });
+
+    expect(token).toEqual({ sub: "u1", id: "u1", sessionVersion: 3 });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("keeps a token whose version matches", async () => {
+    storedVersion(2);
+    const token = { id: "u1", sessionVersion: 2 };
+
+    expect(await jwt({ token })).toBe(token);
+  });
+
+  it("revokes a token whose version moved on", async () => {
+    storedVersion(3);
+
+    expect(await jwt({ token: { id: "u1", sessionVersion: 2 } })).toBeNull();
+  });
+
+  it("keeps a pre-upgrade token without a version", async () => {
+    storedVersion(0);
+    const token = { id: "u1" };
+
+    expect(await jwt({ token })).toBe(token);
+  });
+
+  // Auth.js reads a throw as no session, and the dashboard drops the cookie
+  it("keeps the token when the user lookup fails", async () => {
+    vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
+    const token = { id: "u1", sessionVersion: 2 };
+
+    expect(await jwt({ token })).toBe(token);
+  });
+
+  it("revokes when the user row is gone", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+
+    expect(await jwt({ token: { id: "u1", sessionVersion: 0 } })).toBeNull();
+  });
+
+  it("adopts the stored version on update with a valid proof", async () => {
+    storedVersion(3);
+    const claim = { version: 3, proof: signSessionVersion("u1", 3) };
+
+    const token = await update({ sessionVersionProof: claim }, {
+      id: "u1",
+      sessionVersion: 2,
+    });
+
+    expect(token).toEqual({ id: "u1", sessionVersion: 3 });
+  });
+
+  it("ignores an update without a proof", async () => {
+    storedVersion(3);
+    const stale = { id: "u1", sessionVersion: 2 };
+
+    expect(await update({}, stale)).toBeNull();
+    expect(await update({ sessionVersionProof: { version: 3 } }, stale)).toBeNull();
+  });
+
+  it("ignores an update with a forged proof", async () => {
+    storedVersion(3);
+    const forged = { version: 3, proof: "0".repeat(64) };
+
+    expect(
+      await update({ sessionVersionProof: forged }, { id: "u1", sessionVersion: 2 }),
+    ).toBeNull();
+  });
+
+  it("ignores an update with a proof for another version", async () => {
+    storedVersion(3);
+    const old = { version: 2, proof: signSessionVersion("u1", 2) };
+    const ahead = { version: 3, proof: signSessionVersion("u1", 4) };
+    const stale = { id: "u1", sessionVersion: 1 };
+
+    expect(await update({ sessionVersionProof: old }, stale)).toBeNull();
+    expect(await update({ sessionVersionProof: ahead }, stale)).toBeNull();
+  });
+
+  it("ignores an update with another user's proof", async () => {
+    storedVersion(3);
+    const claim = { version: 3, proof: signSessionVersion("u2", 3) };
+
+    expect(
+      await update({ sessionVersionProof: claim }, { id: "u1", sessionVersion: 2 }),
+    ).toBeNull();
   });
 });

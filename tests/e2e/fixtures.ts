@@ -11,7 +11,7 @@ export async function login(page: Page) {
   await page.getByPlaceholder("id@example.com").click();
   await page.getByPlaceholder("id@example.com").fill("admin@example.com");
   await page.getByRole("textbox", { name: "Password" }).click();
-  await page.getByRole("textbox", { name: "Password" }).fill("password123");
+  await page.getByRole("textbox", { name: "Password" }).fill("password1234567");
   await page.getByRole("button", { name: "Login" }).click();
 }
 
@@ -192,10 +192,12 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   // Auto-login every test and land on the dashboard.
-  page: async ({ page, baseURL }, use) => {
+  page: async ({ page }, use) => {
     await page.goto("/");
     await login(page);
-    await expect(page).toHaveURL(baseURL + "/dashboard");
+    // A user with no recovery key lands on Settings → Security first
+    await expect(page).toHaveURL(/\/dashboard(\/settings\?tab=security)?$/);
+    if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
     await use(page);
   },
   cleanup: async ({ page }, use) => {
