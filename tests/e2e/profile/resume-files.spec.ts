@@ -105,9 +105,6 @@ test.describe("Resume files", () => {
     await page.getByRole("menuitem", { name: "Add New Resume" }).click();
     const dialog = page.getByRole("dialog", { name: "Create Resume" });
     await expect(dialog).toBeVisible();
-    // Opening runs the AI check (settings + model list fetch); once it settles
-    // the switch can no longer flip on behind the test.
-    await page.waitForLoadState("networkidle");
 
     await dialog.getByLabel("Upload Resume (Optional)").setInputFiles({
       name: "e2e-created.pdf",
@@ -115,6 +112,14 @@ test.describe("Resume files", () => {
       buffer: STUB_PDF,
     });
     const autoFill = dialog.getByRole("switch");
+    // The dialog's AI check enables the switch once it settles; with no
+    // reachable provider it stays disabled and auto-fill can't fire.
+    await expect(autoFill)
+      .toBeEnabled({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
     if (await autoFill.isChecked()) await autoFill.click();
     await expect(autoFill).not.toBeChecked();
     await dialog.getByTestId("resume-title-input").fill(title);
