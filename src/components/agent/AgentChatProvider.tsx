@@ -26,6 +26,8 @@ import { consumesPaste, hasPendingApproval, stubConsumedPastes } from "@/lib/age
 import { pageContextFor, pageLocationOf } from "@/lib/agent/pageContext";
 import { useRightRail } from "@/context/RightRailContext";
 import { useSidebar } from "@/context/SidebarContext";
+import { useDemoMode } from "@/context/DemoContext";
+import { DemoChatTransport } from "@/lib/demo/chat/transport";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { toastInfo } from "@/lib/toast";
@@ -105,6 +107,8 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   const pathname = usePathname();
   const { requestOpen, close: releaseRail } = useRightRail();
   const { expanded: sidebarExpanded, collapse: collapseSidebar } = useSidebar();
+  const demoMode = useDemoMode();
+  const demoTransport = useMemo(() => (demoMode ? new DemoChatTransport() : undefined), [demoMode]);
 
   const [isOpen, setIsOpen] = useState(false);
   // Lives here, not in the panel: SidebarInset offsets page content by this
@@ -170,7 +174,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
 
   const chat = useChat({
     messages: initialMessages,
-    transport: new DefaultChatTransport({
+    transport: demoTransport ?? new DefaultChatTransport({
       api: "/api/ai/chat",
       // Read at send time: no basePath is configured, so this is the
       // pathname usePathname would report.
@@ -332,7 +336,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   const clear = useCallback(async () => {
     const wasStreaming = streamingRef.current;
     chat.stop();
-    await clearChatConversation();
+    if (!demoMode) await clearChatConversation();
     chat.setMessages([]);
     chat.clearError();
     setInterruptedTurn(false);
@@ -342,7 +346,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     setQueued(undefined);
     // Clearing an idle conversation aborted nothing worth reporting.
     if (wasStreaming) toastInfo("Conversation cleared and generation stopped.");
-  }, [chat]);
+  }, [chat, demoMode]);
 
   const approvalPending = useMemo(
     () => hasPendingApproval(chat.messages),
@@ -401,9 +405,9 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
         },
       ];
       chat.setMessages(next);
-      void saveChatConversation(next);
+      if (!demoMode) void saveChatConversation(next);
     },
-    [chat],
+    [chat, demoMode],
   );
 
   // Both conditions are load-bearing. approvalPending flips false at the same
