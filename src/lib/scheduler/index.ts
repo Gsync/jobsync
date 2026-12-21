@@ -8,6 +8,7 @@ import { ATS_BOARDS, type JobBoard } from "@/models/automation.model";
 import { countAutomationRun, countInterruptedRun, liveRunsAtCleanupStart, log } from "@/lib/telemetry";
 import { pruneNotifications } from "@/lib/notifications/prune";
 import { pruneAiCalls } from "@/lib/aiUsage/prune";
+import { isDemoMode } from "@/lib/demo/mode";
 
 let scheduledTask: ScheduledTask | null = null;
 let pruneTask: ScheduledTask | null = null;
@@ -225,6 +226,7 @@ export async function reapStaleRuns(): Promise<number> {
 // Startup only: nothing is working yet, so every unfinished run was cut off.
 // Assumes one app copy per database.
 export async function clearInterruptedRuns(): Promise<number> {
+  if (isDemoMode()) return 0;
   const unfinished = { status: { in: ["running", "cancelling"] } };
   try {
     const due = await db.automation.findMany({
@@ -255,6 +257,7 @@ export async function clearInterruptedRuns(): Promise<number> {
 
 // Starts or stops the scheduler based on whether active automations exist
 export async function syncSchedulerState() {
+  if (isDemoMode()) return;
   await reapStaleRuns();
   const activeCount = await db.automation.count({ where: { status: "active" } });
   if (activeCount > 0) {

@@ -1,5 +1,9 @@
+import { isDemoServing } from "@/lib/demo/mode";
+import { blockOutboundFetch } from "@/lib/demo/network";
+
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    if (isDemoServing()) blockOutboundFetch();
     const { clearInterruptedRuns, syncSchedulerState } = await import("@/lib/scheduler");
     const { startMetrics } = await import("@/lib/telemetry");
     startMetrics();

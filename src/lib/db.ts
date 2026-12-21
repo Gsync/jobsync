@@ -1,5 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { isDemoServing } from "@/lib/demo/mode";
+import { withDemoReadOnly } from "@/lib/demo/readOnly";
 
 // Unset during `next build`; a malformed URL is rejected at boot by wait-for-db
 const schemaFromUrl = (url: string | undefined) => {
@@ -18,7 +20,8 @@ export function createPrismaClient(url: string | undefined): PrismaClient {
 }
 
 const prismaClientSingleton = () => {
-  return createPrismaClient(process.env.DATABASE_URL);
+  const client = createPrismaClient(process.env.DATABASE_URL);
+  return isDemoServing() ? withDemoReadOnly(client) : client;
   //   {
   //   log: ["query"],
   // }
