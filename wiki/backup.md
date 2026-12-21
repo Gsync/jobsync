@@ -29,6 +29,8 @@ Under **Settings → Data**, choose the zip in **Import a backup**. JobSync read
 
 An import replaces everything on the account you are signed in to. Your API keys and MCP tokens are left alone, and the agent chat history is cleared. If the backup came from a different account, a red warning says so, and the import still wipes the account you are signed in to.
 
+Each saved job match links to the resume used for that match. If the backup no longer contains that resume, the match shows its title without a link.
+
 ## How do I move JobSync to a new server?
 
 Download a backup on the old instance, sign in to the new one, and import the zip under **Settings → Data**. Set your API keys again on the new instance, since a backup never carries them.

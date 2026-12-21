@@ -1,3 +1,4 @@
+import { parseMatchData } from "@/lib/ai/jobMatch/matchResult";
 import { CONTACT_ROLES, JOB_STAGES } from "@/lib/constants";
 import { buildCreateData, type IdMap } from "./idmap";
 import { BackupError } from "./manifest";
@@ -98,6 +99,14 @@ export async function reseedMissingDefaults(
   }
 }
 
+function remapMatchResume(raw: string | null, resumeIds: ReadonlyMap<string, string>) {
+  const match = parseMatchData(raw);
+  if (match?.resumeId === undefined) return raw;
+
+  // JSON.stringify omits an unresolved ID, leaving the title as plain text.
+  return JSON.stringify({ ...match, resumeId: resumeIds.get(match.resumeId) });
+}
+
 export async function insertRows(
   tx: Tx,
   data: BackupData,
@@ -108,6 +117,7 @@ export async function insertRows(
   newFileTypes: Map<string, string>,
 ): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
+  const resumeIds = new Map(data.Resume.map(({ id }) => [id, idMap.get(id)!]));
 
   for (const model of INSERT_ORDER) {
     if (MODEL_SPECS[model].lookup) continue;
@@ -130,8 +140,12 @@ export async function insertRows(
         };
       }
       if (model === "Job") {
-        const { statusValue, ...rest } = payload as { statusValue: string };
-        payload = { ...rest, statusId: statusByValue.get(statusValue)! };
+        const { statusValue, matchData, ...rest } = payload as BackupData["Job"][number];
+        payload = {
+          ...rest,
+          statusId: statusByValue.get(statusValue)!,
+          matchData: remapMatchResume(matchData, resumeIds),
+        };
       }
       if (model === "Automation") {
         payload = normalizeAutomation(payload as never);
