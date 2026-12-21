@@ -24,7 +24,7 @@ npm run test:unit
 npm run test:component
 npm run test:watch        # unit + component, watch mode
 npm run test:coverage     # unit + component
-npm run test:integration  # opt-in; skips without BACKUP_TEST_DATABASE_URL
+npm run test:integration  # opt-in; skips without BACKUP_TEST_DATABASE_URL or DEMO_TEST_DATABASE_URL
 npm run test:property     # opt-in; seeded fast-check suites
 npm run test:mutation     # opt-in; Stryker over six modules, about 5 minutes
 npm run test:e2e          # Playwright, needs the dev server; @account-break tests first
@@ -49,11 +49,27 @@ Next.js route folders such as `[id]` are mirrored as-is; quote those paths in zs
 
 ## Integration opt-in
 
-`npm run test:integration` loads `.env` when present; exported shell variables take precedence. Every integration spec skips unless `BACKUP_TEST_DATABASE_URL` is set. When it is, each spec creates a throwaway schema on that server and drops it afterwards. `integration/backup/backupRoundTrip.spec.ts` pushes the Prisma schema into it; `integration/migrations/` and `integration/jobs/` apply the real migration SQL with the boot-time `migrateDeploy` (no Prisma CLI), so they see the partial indexes that `db push` cannot create. Point it at a dev database, never production's `jobsync`, and never set the variable in CI:
+`npm run test:integration` loads `.env` when present; exported shell variables take precedence. Every integration spec except the demo one skips unless `BACKUP_TEST_DATABASE_URL` is set. When it is, each spec creates a throwaway schema on that server and drops it afterwards. `integration/backup/backupRoundTrip.spec.ts` pushes the Prisma schema into it; `integration/migrations/` and `integration/jobs/` apply the real migration SQL with the boot-time `migrateDeploy` (no Prisma CLI), so they see the partial indexes that `db push` cannot create. Point it at a dev database, never production's `jobsync`, and never set the variable in CI:
 
 ```bash
 BACKUP_TEST_DATABASE_URL=<dev Postgres URL> npm run test:integration
 ```
+
+`integration/demo/demoDatabase.spec.ts` reads only `DEMO_TEST_DATABASE_URL`. It wipes the whole database and changes roles for the whole server, so it refuses any address except `127.0.0.1:5433/jobsync_demo`. Run it against a throwaway container and never set the variable in CI:
+
+```bash
+docker run --rm -d --name jobsync-demo-db -p 127.0.0.1:5433:5432 -e POSTGRES_DB=jobsync_demo -e POSTGRES_PASSWORD=demo-owner -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 postgres:18-alpine
+DEMO_TEST_DATABASE_URL=postgres://postgres:demo-owner@127.0.0.1:5433/jobsync_demo npm run test:integration -- tests/integration/demo
+docker stop jobsync-demo-db
+```
+
+## Demo mode
+
+The demo's specs need no database, apart from the opt-in one above:
+
+- `unit/lib/demo/`: the demo data and its date shifting, the fixed session, refused writes, blocked outbound requests, the scheduler staying off, and the scripted chat. `demoData.spec.ts` fails when a new model has no demo rows.
+- `unit/scripts/demo*.spec.ts`: the wipe and serve checks, the gate's paths and headers, and the environment the app starts with.
+- `component/components/agent/AgentChatProvider.demo.spec.tsx` and `component/components/profile/useResumePdfExport.demo.spec.tsx`: chat and PDF export send nothing to the server.
 
 ## Fixtures and helpers
 

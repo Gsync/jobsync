@@ -32,6 +32,8 @@ import { isLocalProvider } from "@/lib/ai/provider-registry";
 import { checkLocalProviderConnection } from "@/utils/ai.utils";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo/mode";
 
 type CreateResumeProps = {
   resumeDialogOpen: boolean;
@@ -54,6 +56,7 @@ function CreateResume({
   reloadResumes,
   setNewResumeId,
 }: CreateResumeProps) {
+  const demoMode = useDemoMode();
   const [isPending, startTransition] = useTransition();
   const [autoFill, setAutoFill] = useState(true);
   const [aiAvailable, setAiAvailable] = useState(false);
@@ -103,7 +106,7 @@ function CreateResume({
 
   // Check AI availability when dialog opens
   useEffect(() => {
-    if (!resumeDialogOpen || resumeToEdit) return;
+    if (demoMode || !resumeDialogOpen || resumeToEdit) return;
     const check = async () => {
       try {
         const result = await getUserSettings();
@@ -127,11 +130,15 @@ function CreateResume({
       }
     };
     check();
-  }, [resumeDialogOpen, resumeToEdit]);
+  }, [demoMode, resumeDialogOpen, resumeToEdit]);
 
   const closeDialog = () => setResumeDialogOpen(false);
 
   const onSubmit = (data: z.infer<typeof CreateResumeFormSchema>) => {
+    if (demoMode) {
+      toastError(DEMO_READ_ONLY_MESSAGE);
+      return;
+    }
     const formData = new FormData();
     formData.append("file", data.file as File);
     formData.append("title", data.title);
@@ -232,31 +239,35 @@ function CreateResume({
 
             {/* RESUME FILE */}
             <div className="md:col-span-2">
-              <FormField
-                control={form.control}
-                name="file"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Upload Resume (Optional)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="file"
-                        accept=".pdf,.docx"
-                        onChange={(e) => {
-                          field.onChange(e.target.files?.[0] || null);
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage>
-                      {errors.file?.message && (
-                        <span className="text-red-500">
-                          {errors.file.message}
-                        </span>
-                      )}
-                    </FormMessage>
-                  </FormItem>
-                )}
-              />
+              {demoMode ? (
+                <p className="text-sm text-muted-foreground">Uploading files is not available in the demo.</p>
+              ) : (
+                <FormField
+                  control={form.control}
+                  name="file"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Upload Resume (Optional)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="file"
+                          accept=".pdf,.docx"
+                          onChange={(e) => {
+                            field.onChange(e.target.files?.[0] || null);
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage>
+                        {errors.file?.message && (
+                          <span className="text-red-500">
+                            {errors.file.message}
+                          </span>
+                        )}
+                      </FormMessage>
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             {/* AUTO-FILL TOGGLE */}

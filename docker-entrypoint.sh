@@ -1,6 +1,14 @@
 #!/bin/sh
 set -e
 
+# Public demo: its own startup, which ignores DATABASE_URL
+if [ "${DEMO_MODE:-}" = "1" ]; then
+  export HOME=/home/nextjs
+  su -s /bin/sh nextjs -c "node scripts/dist/demo-setup.js"
+  unset DEMO_DB_OWNER_PASSWORD
+  exec su -s /bin/sh nextjs -c "exec node scripts/dist/demo-serve.js"
+fi
+
 # Stop a still-SQLite instance before anything touches the database: this
 # release has no import. 1.2.0 writes the sentinel after a finished import.
 SQLITE_LEGACY_PATH="${SQLITE_LEGACY_PATH:-/data/dev.db}"

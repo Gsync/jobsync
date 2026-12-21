@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { AgentStatusRow } from "@/components/agent/AgentStatusRow";
 import { AgentToolPart } from "@/components/agent/AgentToolPart";
+import { DemoSuggestions } from "@/components/agent/DemoSuggestions";
 import { HeldQuestionChoices, HeldQuestionFallback } from "@/components/agent/agent-chat-messages/HeldQuestionChoices";
 import { hasCapabilities, heldAfterSilence, unresolvedHeld } from "@/components/agent/agent-chat-messages/heldQuestions";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
@@ -21,9 +22,11 @@ import { cn } from "@/lib/utils";
 import {
   AGENT_DIRECT_INVOKE_PART_TYPE,
   AGENT_TOOL_PROGRESS_PART_TYPE,
+  DEMO_SUGGESTIONS_PART_TYPE,
   isAgentPastePart,
   type AgentPastePartData,
   type AgentToolProgressData,
+  type DemoSuggestionsData,
 } from "@/models/agent.model";
 import { AGENT_TOOL_META, isAgentToolName, type AgentToolName } from "@/lib/agent/registry";
 
@@ -167,6 +170,8 @@ export function AgentChatMessages() {
               }
               if (isAgentPastePart(part))
                 return <PasteChip key={i} data={part.data} />;
+              if (part.type === DEMO_SUGGESTIONS_PART_TYPE)
+                return <DemoSuggestions key={i} items={(part.data as DemoSuggestionsData).items} />;
               // Static, not dynamic: every tool this surface exposes is
               // declared in buildAgentTools, so a dynamic part is not ours.
               if (!isStaticToolUIPart(part)) return null;

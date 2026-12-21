@@ -24,7 +24,8 @@ describe("AUTH_SECRET default", () => {
     expect(resolve).toBeGreaterThan(-1);
     expect(entrypoint).toContain('export AUTH_SECRET="$RESOLVED_AUTH_SECRET"');
     expect(resolve).toBeGreaterThan(entrypoint.indexOf("node scripts/dist/migrate-deploy.js"));
-    expect(resolve).toBeLessThan(entrypoint.indexOf("exec su"));
+    // The normal start; the demo branch above it has its own exec su
+    expect(resolve).toBeLessThan(entrypoint.indexOf('exec su -s /bin/sh nextjs -c "HOSTNAME='));
     expect(entrypoint).not.toContain('if [ -z "$AUTH_SECRET" ]');
   });
 

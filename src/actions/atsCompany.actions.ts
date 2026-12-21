@@ -7,6 +7,7 @@ import greenhouseSeed from "@/lib/scraper/greenhouse/companies.json";
 import leverSeed from "@/lib/scraper/lever/companies.json";
 import ashbySeed from "@/lib/scraper/ashby/companies.json";
 import type { JobBoard, LeverHost } from "@/models/automation.model";
+import { DEMO_UNAVAILABLE_MESSAGE, isDemoMode } from "@/lib/demo/mode";
 
 // `host` is present (optional) on Lever entries only; Greenhouse entries omit it.
 type SeedCompany = { name: string; token: string; host?: LeverHost };
@@ -65,6 +66,7 @@ export async function resolveAtsBoard(
 ): Promise<ResolveResult> {
   const user = await getCurrentUser();
   if (!user) return { success: false, message: "Not authenticated" };
+  if (isDemoMode()) return { success: false, message: DEMO_UNAVAILABLE_MESSAGE };
 
   if (provider === "greenhouse") return resolveGreenhouse(input);
   if (provider === "lever") return resolveLever(input);

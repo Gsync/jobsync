@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toastSuccess, toastError } from "@/lib/toast";
 import { getAutomationRuns } from "@/actions/automation.actions";
 import { useNotifications } from "@/context/NotificationContext";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_UNAVAILABLE_MESSAGE } from "@/lib/demo/mode";
 import type { AutomationWithResume } from "@/models/automation.model";
 import type { LogData } from "@/components/automations/LogsTab";
 
@@ -27,6 +29,7 @@ export function useAutomationRun({
   loadData,
   refreshJobs,
 }: UseAutomationRunArgs) {
+  const demoMode = useDemoMode();
   const { refresh: refreshNotifications } = useNotifications();
   const [runNowLoading, setRunNowLoading] = useState(false);
   const [aborting, setAborting] = useState(false);
@@ -55,6 +58,7 @@ export function useAutomationRun({
   }
 
   useEffect(() => {
+    if (demoMode) return;
     if (runKey > 0) seenRunningRef.current = false;
 
     const eventSource = new EventSource(
@@ -92,7 +96,7 @@ export function useAutomationRun({
     return () => {
       eventSource.close();
     };
-  }, [automationId, runKey]);
+  }, [automationId, runKey, demoMode]);
 
   // When a run is being followed only via the SSE (user navigated away and
   // back, so runNowLoading is false and the run watcher isn't polling), the
@@ -176,6 +180,10 @@ export function useAutomationRun({
 
   const handleRunNow = async () => {
     if (!automation) return;
+    if (demoMode) {
+      toastError(DEMO_UNAVAILABLE_MESSAGE);
+      return;
+    }
 
     prevLatestRunIdRef.current = latestRunId;
     setRunNowLoading(true);

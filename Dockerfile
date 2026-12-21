@@ -48,6 +48,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder /app/scripts/dist ./scripts/dist
+COPY --from=builder /app/demo/*.json ./demo/
 # Compiled scripts load their dependencies outside Next's server bundle
 RUN node -e "for (const dep of ['pg', 'bcryptjs']) require.resolve(dep, { paths: ['/app/scripts/dist'] })"
 

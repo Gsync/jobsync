@@ -29,6 +29,8 @@ import { downloadJobsList } from "./jobs-container/downloadJobsCsv";
 import { JobsToolbar } from "./jobs-container/JobsToolbar";
 import { EMPTY_JOB_FACETS, hasJobFacets } from "@/lib/jobs/jobFacets";
 import { Button } from "../ui/button";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_UNAVAILABLE_MESSAGE } from "@/lib/demo/mode";
 
 type MyJobsProps = {
   statuses: JobStatus[];
@@ -47,6 +49,7 @@ function JobsContainer({
   sources,
   tags,
 }: MyJobsProps) {
+  const demoMode = useDemoMode();
   const router = useRouter();
   const [editJob, setEditJob] = useState(null);
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
@@ -164,7 +167,7 @@ function JobsContainer({
             locationValue: locationFilter || undefined,
             sourceValue: sourceFilter || undefined,
           }}
-          onDownload={downloadJobsList}
+          onDownload={demoMode ? () => toastError(DEMO_UNAVAILABLE_MESSAGE) : downloadJobsList}
           statuses={statuses}
           companies={companies}
           titles={titles}

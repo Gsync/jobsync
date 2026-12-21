@@ -14,6 +14,8 @@ import {
 import { LOGIN_THROTTLE } from "./lib/constants";
 import { verifySessionVersion } from "./lib/auth/sessionVersion";
 import { log } from "./lib/telemetry";
+import { isDemoServing } from "./lib/demo/mode";
+import { demoAuth } from "./lib/demo/session";
 
 // Compared when no user exists, so unknown emails take as long as real ones
 const DUMMY_HASH =
@@ -46,7 +48,7 @@ async function checkPassword(
 
 type SessionVersionClaim = { version: number; proof: string };
 
-export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
+const nextAuth = NextAuth({
   ...authConfig,
   callbacks: {
     ...authConfig.callbacks,
@@ -117,3 +119,8 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
     }),
   ],
 });
+
+export const { handlers, signIn, signOut, unstable_update } = nextAuth;
+export const auth = isDemoServing()
+  ? (demoAuth as typeof nextAuth.auth)
+  : nextAuth.auth;

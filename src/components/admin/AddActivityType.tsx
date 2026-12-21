@@ -57,7 +57,11 @@ function AddActivityType({ reloadActivityTypes }: AddActivityTypeProps) {
   const onSubmit = (values: z.infer<typeof AddActivityTypeFormSchema>) => {
     startTransition(async () => {
       try {
-        await createActivityType(values.label);
+        const result = await createActivityType(values.label);
+        if (result.success === false) {
+          toastError(result.message);
+          return;
+        }
         toastSuccess("Activity type has been added successfully.");
         setDialogOpen(false);
         reset();

@@ -19,6 +19,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { toastError } from "@/lib/toast";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo/mode";
 import type { EntityOption } from "./types";
 
 // Generic chip input that searches existing DB entities and can create new ones.
@@ -42,6 +44,7 @@ export function EntityStringChipInput({
   loadOptions: () => Promise<EntityOption[]>;
   createOption: (label: string) => Promise<EntityOption | null>;
 }) {
+  const demoMode = useDemoMode();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [options, setOptions] = useState<EntityOption[]>([]);
@@ -86,7 +89,7 @@ export function EntityStringChipInput({
     startCreate(async () => {
       const created = await createOption(lbl);
       if (!created) {
-        toastError(`Failed to create ${noun}.`);
+        toastError(demoMode ? DEMO_READ_ONLY_MESSAGE : `Failed to create ${noun}.`);
         return;
       }
       setOptions((prev) =>

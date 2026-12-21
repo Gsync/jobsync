@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { triggerDownload } from "@/components/pdf-export/download";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { useDemoMode } from "@/context/DemoContext";
 import type { Resume } from "@/models/profile.model";
 import {
   defaultResumeExportSettings,
@@ -32,6 +33,7 @@ export function canExportResume(resume: Resume): boolean {
 // Owns PDF export: generating the blob, downloading it, and the follow-up
 // prompt when the resume already has a file attached.
 export function useResumePdfExport(resume: Resume) {
+  const demoMode = useDemoMode();
   const router = useRouter();
   const [isExporting, setIsExporting] = useState(false);
   const [pendingPdf, setPendingPdf] = useState<{
@@ -85,6 +87,12 @@ export function useResumePdfExport(resume: Resume) {
         output = await generateResumePdfBlob(resume, settings);
       }
       const { blob, filename } = output;
+
+      if (demoMode) {
+        triggerDownload(blob, filename);
+        toastSuccess("Saved to your Downloads folder.", "PDF exported");
+        return;
+      }
 
       if (!resume.FileId) {
         triggerDownload(blob, filename);

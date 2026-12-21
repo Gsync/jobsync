@@ -27,8 +27,10 @@ import { XCircle, Loader2, RefreshCw } from "lucide-react";
 import { checkLocalProviderConnection } from "@/utils/ai.utils";
 import { getUserSettings, updateAiSettings } from "@/actions/userSettings.actions";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
+import { useDemoMode } from "@/context/DemoContext";
 
 function AiSettings() {
+  const demoMode = useDemoMode();
   const { isOpen: isAgentChatOpen, refreshPreflight } = useAgentChat();
   const [selectedModel, setSelectedModel] = useState<AiModel>(defaultModel);
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
@@ -91,7 +93,7 @@ function AiSettings() {
     const entry = PROVIDER_REGISTRY[provider];
     if (!entry) return;
 
-    if (!entry.modelsEndpoint) {
+    if (demoMode || !entry.modelsEndpoint) {
       const fallbackModels = getFallbackModels(provider);
       setFetchedModels(fallbackModels);
       setSelectedModel((prev) =>
@@ -111,7 +113,7 @@ function AiSettings() {
   const fetchModelsForProvider = useCallback(
     (provider: AiProvider) => {
       const entry = PROVIDER_REGISTRY[provider];
-      if (!entry?.modelsEndpoint) return () => {};
+      if (demoMode || !entry?.modelsEndpoint) return () => {};
 
       const fallback = getFallbackModels(provider);
       let cancelled = false;
@@ -169,7 +171,7 @@ function AiSettings() {
 
       return () => { cancelled = true; };
     },
-    [],
+    [demoMode],
   );
 
   const activeProvider = isInitialized ? selectedModel.provider : null;

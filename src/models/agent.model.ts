@@ -255,6 +255,15 @@ export type AgentToolProgressData = {
 // "Timed out." rather than guess why the stream ended.
 export const AGENT_TURN_TIMEOUT_PART_TYPE = "data-turn-timeout";
 
+// The demo's scripted chat offers these below a reply; no real turn writes it
+export const DEMO_SUGGESTIONS_PART_TYPE = "data-demo-suggestions";
+
+export type DemoSuggestion =
+  | { kind: "prompt"; label: string }
+  | { kind: "link"; label: string; href: string };
+
+export type DemoSuggestionsData = { items: DemoSuggestion[] };
+
 // Why a reply stopped before its output arrived; known only to the client
 // (interrupted) or to the server's deadline signal (timedOut).
 export type AgentReplyStop = "interrupted" | "timedOut";

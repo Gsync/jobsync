@@ -24,6 +24,7 @@ import UserAvatar from "./UserAvatar";
 import { SupportDialog } from "./SupportDialog";
 import { useAppVersion } from "@/hooks/useAppVersion";
 import { useNotifications } from "@/context/NotificationContext";
+import { useDemoMode } from "@/context/DemoContext";
 import { cn } from "@/lib/utils";
 
 interface ProfileDropdownProps {
@@ -38,6 +39,7 @@ export function ProfileDropdown({
   signOutAction,
 }: ProfileDropdownProps) {
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
+  const demoMode = useDemoMode();
   const version = useAppVersion();
   const { summary } = useNotifications();
   const label = user?.email ?? "My Account";
@@ -151,15 +153,19 @@ export function ProfileDropdown({
               Update available
             </DropdownMenuItem>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild className="cursor-pointer">
-            <form action={signOutAction}>
-              <button type="submit" className="flex w-full items-center">
-                <PowerIcon className="w-5 mr-2" />
-                <div className="hidden md:block">Logout</div>
-              </button>
-            </form>
-          </DropdownMenuItem>
+          {!demoMode && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="cursor-pointer">
+                <form action={signOutAction}>
+                  <button type="submit" className="flex w-full items-center">
+                    <PowerIcon className="w-5 mr-2" />
+                    <div className="hidden md:block">Logout</div>
+                  </button>
+                </form>
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

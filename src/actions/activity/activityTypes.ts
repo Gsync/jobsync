@@ -2,6 +2,7 @@
 import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { DemoReadOnlyError } from "@/lib/demo/readOnly";
 import { requireUser } from "./shared";
 
 export const getAllActivityTypes = async (): Promise<any | undefined> => {
@@ -38,6 +39,7 @@ export const createActivityType = async (
     return upsertedActivityType;
   } catch (error) {
     const msg = "Failed to create activity type. ";
+    if (error instanceof DemoReadOnlyError) return handleError(error, msg);
     console.error(msg, error);
     throw new Error(msg);
   }
