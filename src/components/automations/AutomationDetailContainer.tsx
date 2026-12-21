@@ -10,6 +10,8 @@ import { DiscoveredJobsList } from "@/components/automations/DiscoveredJobsList"
 import { DiscoveredJobDetail } from "@/components/automations/DiscoveredJobDetail";
 import { RunHistoryList } from "@/components/automations/RunHistoryList";
 import { LogsTab } from "@/components/automations/LogsTab";
+import { DemoUnavailable } from "@/components/DemoUnavailable";
+import { useDemoMode } from "@/context/DemoContext";
 import { AutomationWizard } from "@/components/automations/AutomationWizard";
 import Loading from "@/components/Loading";
 import { useAutomationDetailData } from "./automation-detail-container/useAutomationDetailData";
@@ -30,6 +32,7 @@ interface AutomationDetailContainerProps {
 export function AutomationDetailContainer({
   automationId,
 }: AutomationDetailContainerProps) {
+  const demoMode = useDemoMode();
   const [activeTab, handleTabChange] = useTabQueryParam(
     AUTOMATION_DETAIL_TABS,
     "logs",
@@ -170,7 +173,7 @@ export function AutomationDetailContainer({
           <TabsTrigger value="history">Run History</TabsTrigger>
         </TabsList>
         <TabsContent value="logs" className="mt-4">
-          <LogsTab logData={logData} onClearLogs={handleClearLogs} />
+          {demoMode ? <DemoUnavailable /> : <LogsTab logData={logData} onClearLogs={handleClearLogs} />}
         </TabsContent>
         <TabsContent value="jobs" className="mt-4">
           <DiscoveredJobsList

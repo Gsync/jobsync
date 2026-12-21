@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { toastSuccess, toastError } from "@/lib/toast";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_UNAVAILABLE_MESSAGE } from "@/lib/demo/mode";
 import type { DiscoveredJob } from "@/models/automation.model";
 import {
   acceptDiscoveredJob,
@@ -15,6 +17,7 @@ export function useDiscoveredJobActions(
   onRefresh: () => void,
   onBusyChange?: (busy: boolean) => void,
 ) {
+  const demoMode = useDemoMode();
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,6 +25,10 @@ export function useDiscoveredJobActions(
   }, [loadingAction, onBusyChange]);
 
   const handleAnalyze = async (jobId: string) => {
+    if (demoMode) {
+      toastError(DEMO_UNAVAILABLE_MESSAGE);
+      return;
+    }
     setLoadingAction(jobId);
     try {
       const result = await analyzeDiscoveredJob(jobId);

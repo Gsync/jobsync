@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toastSuccess, toastError } from "@/lib/toast";
+import { useDemoMode } from "@/context/DemoContext";
+import { DEMO_UNAVAILABLE_MESSAGE } from "@/lib/demo/mode";
 import {
   Building2,
   MapPin,
@@ -50,6 +52,7 @@ export function DiscoveredJobDetail({
   onOpenChange,
   onRefresh,
 }: DiscoveredJobDetailProps) {
+  const demoMode = useDemoMode();
   const [loadingAction, setLoadingAction] = useState<
     "accept" | "dismiss" | "analyze" | null
   >(null);
@@ -59,6 +62,10 @@ export function DiscoveredJobDetail({
   const analyzed = matchData?.analyzed !== false;
 
   const handleAnalyze = async () => {
+    if (demoMode) {
+      toastError(DEMO_UNAVAILABLE_MESSAGE);
+      return;
+    }
     setLoadingAction("analyze");
     try {
       const result = await analyzeDiscoveredJob(job.id);
