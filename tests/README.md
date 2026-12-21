@@ -63,6 +63,14 @@ DEMO_TEST_DATABASE_URL=postgres://postgres:demo-owner@127.0.0.1:5433/jobsync_dem
 docker stop jobsync-demo-db
 ```
 
+## Demo mode
+
+The demo's specs need no database, apart from the opt-in one above:
+
+- `unit/lib/demo/`: the demo data and its date shifting, the fixed session, refused writes, blocked outbound requests, the scheduler staying off, and the scripted chat. `demoData.spec.ts` fails when a new model has no demo rows.
+- `unit/scripts/demo*.spec.ts`: the wipe and serve checks, the gate's paths and headers, and the environment the app starts with.
+- `component/components/agent/AgentChatProvider.demo.spec.tsx` and `component/components/profile/useResumePdfExport.demo.spec.tsx`: chat and PDF export send nothing to the server.
+
 ## Fixtures and helpers
 
 Keep helpers and fixtures beside the specs that use them, in a local `helpers/` or `fixtures/` directory (for example `unit/lib/jobs/timeline/helpers/timelineDbFake.ts`). Promote one to a top-level `tests/helpers/`, `tests/fixtures/` or `tests/factories/` only when specs in more than one feature need it. Playwright's shared fixture is `tests/e2e/fixtures.ts`; its conventions are in `tests/e2e/CLAUDE.md`.

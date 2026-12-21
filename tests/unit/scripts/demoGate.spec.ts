@@ -1,5 +1,5 @@
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import { createGate, decidePath } from "../../../scripts/demo/gate";
 
 const SECRET_HEADER = "X-Origin-Check";
@@ -57,11 +57,12 @@ describe("createGate", () => {
 
   let upstream: http.Server;
   let gate: http.Server;
+  let upstreamPort: number;
   let upstreamCalls = 0;
 
   const portOf = (server: http.Server) => (server.address() as AddressInfo).port;
-  const listen = (server: http.Server) =>
-    new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const listen = (server: http.Server, port = 0) =>
+    new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   const close = (server: http.Server) =>
     new Promise<void>((resolve) => {
       server.close(() => resolve());
@@ -92,11 +93,12 @@ describe("createGate", () => {
       res.end(JSON.stringify(seen));
     });
     await listen(upstream);
+    upstreamPort = portOf(upstream);
     gate = createGate({
       headerName: SECRET_HEADER,
       secret: SECRET,
       deployId: DEPLOY_ID,
-      upstreamPort: portOf(upstream),
+      upstreamPort,
     });
     await listen(gate);
   });
@@ -157,5 +159,32 @@ describe("createGate", () => {
     expect(reply.headers["x-robots-tag"]).toBe("noindex, nofollow");
     expect(reply.headers.location).toBe(status === 307 ? "/dashboard" : undefined);
     expect(upstreamCalls).toBe(status === 200 ? 1 : 0);
+  });
+
+  // Forwarded, it makes Node throw where no handler can catch it. A raw
+  // socket, because Node's own client refuses to send it
+  it("answers a request with a Trailer header", async () => {
+    const reply = await new Promise<string>((resolve) => {
+      let text = "";
+      const socket = net.connect(portOf(gate), "127.0.0.1", () =>
+        socket.write(
+          `GET /dashboard HTTP/1.1\r\nHost: x\r\n${SECRET_HEADER}: ${SECRET}\r\nTrailer: x\r\nConnection: close\r\n\r\n`,
+        ),
+      );
+      socket.on("data", (chunk) => (text += chunk));
+      socket.on("close", () => resolve(text));
+    });
+
+    expect(reply).toMatch(/^HTTP\/1\.1 200 /);
+  });
+
+  it("answers 502 when JobSync does not answer", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await close(upstream);
+    try {
+      expect((await request("/dashboard", withSecret())).status).toBe(502);
+    } finally {
+      await listen(upstream, upstreamPort);
+    }
   });
 });

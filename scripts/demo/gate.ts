@@ -26,7 +26,7 @@ const REDIRECTED_PATHS = new Set([
 const PUBLIC_PREFIXES = ["/_next/static/", "/images/", "/icons/"];
 
 // Per connection, so they must not cross the gate
-const HOP_HEADERS = new Set(["connection", "keep-alive", "upgrade"]);
+const HOP_HEADERS = new Set(["connection", "keep-alive", "trailer", "upgrade"]);
 
 function decodePath(rawPath: string): string | null {
   try {

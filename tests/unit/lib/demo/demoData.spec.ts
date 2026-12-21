@@ -112,6 +112,19 @@ describe("demo data file", () => {
     });
     expect(wrong.map((job) => job.id)).toEqual([]);
   });
+
+  // Resumes sort by createdAt, then by id, and every import gives new ids
+  it("lists each resume's jobs newest first", () => {
+    for (const section of data.ResumeSection.filter((s) => s.sectionType === "experience")) {
+      const jobs = data.WorkExperience.filter((job) => job.resumeSectionId === section.id);
+      const added = jobs.map((job) => job.createdAt.getTime());
+      expect(new Set(added).size, section.id).toBe(jobs.length);
+
+      const shown = [...jobs].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const newestFirst = [...jobs].sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+      expect(shown.map((job) => job.id)).toEqual(newestFirst.map((job) => job.id));
+    }
+  });
 });
 
 describe("demo data years later", () => {

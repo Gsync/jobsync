@@ -71,6 +71,7 @@ async function insertEvents(userId: string, now: Date): Promise<void> {
   });
 }
 
+// Fills whatever DATABASE_URL names; only demo-setup.ts may start it
 export async function runDemoSetup(now: Date = new Date()): Promise<void> {
   const userId = await createDemoUser();
   await importBackup(await buildShiftedBackup(now), userId, DEMO_USER.email, false);
