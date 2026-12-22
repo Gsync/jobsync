@@ -153,7 +153,6 @@ describe("donutLayout", () => {
     const layout = donutLayout(400);
 
     expect(layout.gutter).toBe(100);
-    expect(layout.maxLabelChars).toBe(12);
     expect(layout.holeDiameter).toBeCloseTo(148 * 0.72);
   });
 
@@ -165,7 +164,6 @@ describe("donutLayout", () => {
     const layout = donutLayout(320);
 
     expect(layout.gutter).toBe(86);
-    expect(layout.maxLabelChars).toBe(10);
     expect(layout.holeDiameter).toBeCloseTo(148 * 0.72);
   });
 
@@ -173,7 +171,6 @@ describe("donutLayout", () => {
     const layout = donutLayout(260);
 
     expect(layout.gutter).toBe(76);
-    expect(layout.maxLabelChars).toBe(8);
     expect(layout.holeDiameter).toBeCloseTo(108 * 0.72);
   });
 });

@@ -1,8 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Pie, PieSvgProps } from "@nivo/pie";
-import { animated } from "@react-spring/web";
+import { Pie, PieCustomLayerProps } from "@nivo/pie";
 import { useTheme } from "next-themes";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,12 +14,17 @@ import { usePersistedTabIndex } from "@/hooks/usePersistedTabIndex";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import {
+  ARC_LABEL_STRAIGHT_LENGTH,
   ARC_LABEL_TEXT_COLOR,
+  ARC_LABEL_TEXT_OFFSET,
   arcLabelLines,
+  arcLabelMaxChars,
+  arcLabelPositions,
   buildDonutSlices,
   CHART_HEIGHT,
   donutLayout,
   DonutSlice,
+  donutStartAngle,
 } from "./jobsActivityChart";
 
 interface JobsActivityCardProps {
@@ -30,47 +34,65 @@ interface JobsActivityCardProps {
   }[];
 }
 
-type ArcLinkLabelProps = Parameters<
-  NonNullable<PieSvgProps<DonutSlice>["arcLinkLabelComponent"]>
->[0];
-
 // Hole the total needs before the hours, jobs and trend lines all clear the
 // ring; under it the trend goes and the other two step down a size.
 const FULL_TOTAL_HOLE = 96;
 
-// nivo renders an arc link label as one <text>, so stacking the hours under
-// the name needs a custom component rather than a label formatter.
-// The budget arrives by context because a new component type would remount
-// the whole label subtree on every frame the card resizes.
-const MaxLabelCharsContext = createContext(0);
+// A custom layer rather than nivo's arcLinkLabelComponent: that one sees a
+// single label at a time, and keeping labels apart needs all of them.
+// These arrive by context because a new layer type would remount the whole
+// label subtree on every frame the card resizes.
+const ArcLabelContext = createContext({ chartWidth: 0, textColor: "" });
 
-function ArcLinkLabel({ datum, style }: ArcLinkLabelProps) {
-  const maxChars = useContext(MaxLabelCharsContext);
-  const [name, hours] = arcLabelLines(datum.data, maxChars);
+function ArcLabelsLayer({
+  dataWithArc,
+  centerX,
+  centerY,
+  radius,
+}: PieCustomLayerProps<DonutSlice>) {
+  const { chartWidth, textColor } = useContext(ArcLabelContext);
+  const positions = arcLabelPositions(
+    dataWithArc.map((datum) => datum.arc),
+    radius,
+  );
 
   return (
-    <animated.g opacity={style.opacity}>
-      <animated.path
-        fill="none"
-        stroke={style.linkColor}
-        strokeWidth={style.thickness}
-        d={style.path}
-      />
-      <animated.text
-        transform={style.textPosition}
-        textAnchor={style.textAnchor}
-        dominantBaseline="central"
-        fill={style.textColor}
-        fontSize={11}
-      >
-        <tspan x={0} dy="-0.5em">
-          {name}
-        </tspan>
-        <tspan x={0} dy="1.15em" fontWeight={600}>
-          {hours}
-        </tspan>
-      </animated.text>
-    </animated.g>
+    <g transform={`translate(${centerX},${centerY})`}>
+      {dataWithArc.map((datum, index) => {
+        const { side, start, elbow } = positions[index];
+        const linkEnd = elbow.x + side * ARC_LABEL_STRAIGHT_LENGTH;
+        const textX = linkEnd + side * ARC_LABEL_TEXT_OFFSET;
+        const [name, hours] = arcLabelLines(
+          datum.data,
+          arcLabelMaxChars(chartWidth, textX),
+        );
+
+        return (
+          <g key={datum.id}>
+            <path
+              fill="none"
+              stroke={datum.data.color}
+              strokeWidth={2}
+              d={`M${start.x},${start.y}L${elbow.x},${elbow.y}H${linkEnd}`}
+            />
+            <text
+              transform={`translate(${textX},${elbow.y})`}
+              textAnchor={side === 1 ? "start" : "end"}
+              dominantBaseline="central"
+              fill={textColor}
+              fontSize={11}
+            >
+              <tspan x={0} dy="-0.5em">
+                {name}
+              </tspan>
+              <tspan x={0} dy="1.15em" fontWeight={600}>
+                {hours}
+              </tspan>
+            </text>
+          </g>
+        );
+      })}
+    </g>
   );
 }
 
@@ -98,6 +120,7 @@ export default function JobsActivityCard({ data }: JobsActivityCardProps) {
     otherActivities,
   );
   const layout = donutLayout(chartWidth);
+  const startAngle = donutStartAngle(slices);
   const roomyTotal = layout.holeDiameter >= FULL_TOTAL_HOLE;
 
   return (
@@ -141,7 +164,12 @@ export default function JobsActivityCard({ data }: JobsActivityCardProps) {
             </div>
           ) : (
             chartWidth > 0 && (
-              <MaxLabelCharsContext.Provider value={layout.maxLabelChars}>
+              <ArcLabelContext.Provider
+                value={{
+                  chartWidth,
+                  textColor: ARC_LABEL_TEXT_COLOR[theme],
+                }}
+              >
                 <Pie
                   data={slices}
                   // Sized from the card's own measurement rather than a second
@@ -160,6 +188,8 @@ export default function JobsActivityCard({ data }: JobsActivityCardProps) {
                     bottom: 26,
                     left: layout.gutter,
                   }}
+                  startAngle={startAngle}
+                  endAngle={startAngle + 360}
                   innerRadius={0.72}
                   padAngle={2}
                   cornerRadius={2}
@@ -167,14 +197,7 @@ export default function JobsActivityCard({ data }: JobsActivityCardProps) {
                   colors={{ datum: "data.color" }}
                   borderWidth={0}
                   enableArcLabels={false}
-                  enableArcLinkLabels
-                  arcLinkLabelComponent={ArcLinkLabel}
-                  arcLinkLabelsThickness={2}
-                  arcLinkLabelsDiagonalLength={10}
-                  arcLinkLabelsStraightLength={12}
-                  arcLinkLabelsTextOffset={4}
-                  arcLinkLabelsColor={{ from: "data.color" }}
-                  arcLinkLabelsTextColor={ARC_LABEL_TEXT_COLOR[theme]}
+                  layers={["arcs", ArcLabelsLayer]}
                   theme={{
                     text: { fontSize: 11 },
                     tooltip: {
@@ -201,7 +224,7 @@ export default function JobsActivityCard({ data }: JobsActivityCardProps) {
                     </div>
                   )}
                 />
-              </MaxLabelCharsContext.Provider>
+              </ArcLabelContext.Provider>
             )
           )}
           <div

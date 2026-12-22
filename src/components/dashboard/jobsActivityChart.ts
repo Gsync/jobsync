@@ -69,10 +69,14 @@ export const ARC_LABEL_TEXT_COLOR = {
   dark: "#e2e8f0",
 } as const;
 
-// Arc link label geometry. The gutters either side of the donut hold these
-// labels; anything wider than the gutter runs off the SVG and is clipped.
-const ARC_LABEL_CHAR_WIDTH = 6;
-const ARC_LABEL_LINK_LENGTH = 26;
+// Arc link label geometry. The gutters are the least room a label gets;
+// anything that runs past the SVG's edge is clipped.
+const ARC_LABEL_CHAR_WIDTH = 6.5;
+const ARC_LABEL_DIAGONAL_LENGTH = 10;
+export const ARC_LABEL_STRAIGHT_LENGTH = 12;
+export const ARC_LABEL_TEXT_OFFSET = 4;
+// Two 11px lines and a little air.
+const ARC_LABEL_HEIGHT = 26;
 const MAX_ARC_LABEL_GUTTER = 100;
 const MIN_ARC_LABEL_GUTTER = 76;
 
@@ -87,7 +91,6 @@ const FULL_CHART_WIDTH = MAX_ARC_LABEL_GUTTER * 2 + MAX_DONUT_DIAMETER;
 
 export interface DonutLayout {
   gutter: number;
-  maxLabelChars: number;
   holeDiameter: number;
 }
 
@@ -108,11 +111,15 @@ export function donutLayout(width: number): DonutLayout {
 
   return {
     gutter,
-    maxLabelChars: Math.floor(
-      (gutter - ARC_LABEL_LINK_LENGTH) / ARC_LABEL_CHAR_WIDTH,
-    ),
     holeDiameter: diameter * INNER_RADIUS_RATIO,
   };
+}
+
+// Characters that fit between a label's inner end, measured from the donut's
+// center, and the chart's edge.
+export function arcLabelMaxChars(chartWidth: number, textX: number): number {
+  const room = chartWidth / 2 - Math.abs(textX);
+  return Math.max(1, Math.floor(room / ARC_LABEL_CHAR_WIDTH));
 }
 
 // The label renders as two lines, so the name is trimmed rather than left
@@ -127,4 +134,85 @@ export function arcLabelLines(
       : slice.label;
 
   return [name, `${slice.value}h`];
+}
+
+// Degrees that center the largest slice on the right, so the small ones land
+// on the left, where stacked labels have room and their links stay short.
+export function donutStartAngle(slices: DonutSlice[]): number {
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  if (total === 0) return 0;
+
+  const largest = slices.reduce(
+    (best, slice, index) => (slice.value > slices[best].value ? index : best),
+    0,
+  );
+  const before = slices
+    .slice(0, largest)
+    .reduce((sum, slice) => sum + slice.value, 0);
+
+  return 90 - ((before + slices[largest].value / 2) / total) * 360;
+}
+
+export interface ArcLabelPosition {
+  side: 1 | -1;
+  start: { x: number; y: number };
+  elbow: { x: number; y: number };
+}
+
+// Averaging a pass that only pushes down with one that only pushes up keeps
+// a crowded group centered on its slices. Takes and returns ascending values.
+function spreadVertically(ys: number[], limit: number): number[] {
+  const down = [...ys];
+  const up = [...ys];
+  for (let i = 1; i < ys.length; i++) {
+    down[i] = Math.max(down[i], down[i - 1] + ARC_LABEL_HEIGHT);
+  }
+  for (let i = ys.length - 2; i >= 0; i--) {
+    up[i] = Math.min(up[i], up[i + 1] - ARC_LABEL_HEIGHT);
+  }
+
+  return ys.map((_, i) => {
+    const highest = -limit + i * ARC_LABEL_HEIGHT;
+    const lowest = limit - (ys.length - 1 - i) * ARC_LABEL_HEIGHT;
+    return Math.min(lowest, Math.max(highest, (down[i] + up[i]) / 2));
+  });
+}
+
+// nivo puts each label at its own slice's angle and never checks for
+// collisions, so neighbouring small slices print over each other. Positions
+// are relative to the donut's center, in the order the arcs came in.
+export function arcLabelPositions(
+  arcs: { startAngle: number; endAngle: number }[],
+  radius: number,
+): ArcLabelPosition[] {
+  const elbowRadius = radius + ARC_LABEL_DIAGONAL_LENGTH;
+  const labels = arcs.map((arc, index) => {
+    const angle = (arc.startAngle + arc.endAngle) / 2;
+    const x = Math.sin(angle);
+    const y = -Math.cos(angle);
+    const side: 1 | -1 = x >= 0 ? 1 : -1;
+    return { index, side, start: { x: x * radius, y: y * radius }, y };
+  });
+
+  return ([1, -1] as const)
+    .flatMap((side) => {
+      const group = labels
+        .filter((label) => label.side === side)
+        .sort((a, b) => a.y - b.y);
+      const ys = spreadVertically(
+        group.map((label) => label.y * elbowRadius),
+        elbowRadius,
+      );
+      return group.map(({ index, start }, i) => ({
+        index,
+        side,
+        start,
+        elbow: {
+          x: side * Math.sqrt(Math.max(0, elbowRadius ** 2 - ys[i] ** 2)),
+          y: ys[i],
+        },
+      }));
+    })
+    .sort((a, b) => a.index - b.index)
+    .map(({ side, start, elbow }) => ({ side, start, elbow }));
 }
