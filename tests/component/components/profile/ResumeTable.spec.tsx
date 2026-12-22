@@ -26,6 +26,8 @@ const renderTable = (documents: any[]) =>
       exportCoverLetter={vi.fn()}
       copyResume={vi.fn()}
       reloadDocuments={vi.fn()}
+      sort={null}
+      onSort={vi.fn()}
     />,
   );
 

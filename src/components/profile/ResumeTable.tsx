@@ -24,7 +24,9 @@ import {
   TableHeader,
   TableRow,
 } from "../ui/table";
-import { ProfileDocument } from "@/models/profile.model";
+import { SortableTableHead } from "../SortableTableHead";
+import { DocumentSortField, ProfileDocument } from "@/models/profile.model";
+import type { SortState } from "@/models/sort.model";
 import { format } from "date-fns";
 import Link from "next/link";
 import { Button } from "../ui/button";
@@ -50,6 +52,8 @@ type DocumentTableProps = {
   copyResume: (doc: ProfileDocument) => void;
   reloadDocuments: () => void;
   defaultResumeId?: string | null;
+  sort: SortState<DocumentSortField> | null;
+  onSort: (field: DocumentSortField) => void;
 };
 
 function DocumentTable({
@@ -60,6 +64,8 @@ function DocumentTable({
   copyResume,
   reloadDocuments,
   defaultResumeId,
+  sort,
+  onSort,
 }: DocumentTableProps) {
   const [alertOpen, setAlertOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<ProfileDocument>();
@@ -146,13 +152,36 @@ function DocumentTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead className="whitespace-nowrap">Type</TableHead>
-            <TableHead className="whitespace-nowrap">Created</TableHead>
-            <TableHead className="hidden md:table-cell whitespace-nowrap">
+            <SortableTableHead field="title" sort={sort} onSort={onSort}>
+              Title
+            </SortableTableHead>
+            <SortableTableHead
+              field="type"
+              sort={sort}
+              onSort={onSort}
+              className="whitespace-nowrap"
+            >
+              Type
+            </SortableTableHead>
+            <SortableTableHead
+              field="createdAt"
+              sort={sort}
+              onSort={onSort}
+              className="whitespace-nowrap"
+            >
+              Created
+            </SortableTableHead>
+            <SortableTableHead
+              field="updatedAt"
+              sort={sort}
+              onSort={onSort}
+              className="hidden md:table-cell whitespace-nowrap"
+            >
               Updated
-            </TableHead>
-            <TableHead>Jobs</TableHead>
+            </SortableTableHead>
+            <SortableTableHead field="jobCount" sort={sort} onSort={onSort}>
+              Jobs
+            </SortableTableHead>
             <TableHead>Actions</TableHead>
             <TableHead>
               <span className="sr-only">Actions</span>

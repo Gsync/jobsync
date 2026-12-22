@@ -86,10 +86,10 @@ Click the ⚙ button (Set goals) at the bottom right of the Daily Goals calendar
 - **Tasks** — to-dos with a due date, priority and percent complete, and a timed activity you can start from each one.
 - **Activities** — time you spend on your job hunt, timed with a start/stop timer or logged afterwards, optionally started from a task.
 - **Questions** — a question bank for interview preparation.
-- **Profile** — your resumes, contact information and the profile the AI features read from.
+- **Profile** — the resumes and contact information AI features read, plus cover letters. Click column headers to sort.
 - **Library** — the shared reference lists behind the dropdowns: Companies, Job Titles, Locations, Sources, Skills, Activity Types, Contacts, Roles and Stages.
 
-**Settings is not one of the entries above.** Open the avatar menu at the bottom of the sidebar instead, below the navigation list, and choose **Settings**. It holds AI Provider, API Keys, Appearance, Access Tokens, Data (backup, export and import) and Security, plus Administration for administrators. That same menu also has Notifications, AI Usage, Support, Wiki and Logout.
+**Settings is not one of the entries above.** Open the avatar menu at the bottom of the sidebar instead, and choose **Settings**. It holds AI Provider, API Keys, Appearance, Access Tokens, Data (backup, export and import) and Security, plus Administration for administrators. That same menu also has Notifications, AI Usage, Support, Wiki and Logout.
 
 ## Where do I find installation and Docker instructions?
 

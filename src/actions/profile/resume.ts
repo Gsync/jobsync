@@ -3,13 +3,16 @@ import prisma from "@/lib/db";
 import { handleError } from "@/lib/utils";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { resumeDetailInclude } from "@/lib/jobs/resumeDetailInclude";
-import { requireUser, resumeListSelect } from "./shared";
+import { planListSort } from "@/lib/listSort";
+import type { SortState } from "@/models/sort.model";
+import { requireUser, resumeListSelect, RESUME_SORT_SPECS } from "./shared";
 import { createResume } from "./resumeUpload";
 import { deleteFile } from "./files";
 
 export const getResumeList = async (
   page: number = 1,
   limit: number = APP_CONSTANTS.RECORDS_PER_PAGE,
+  sort?: SortState,
 ): Promise<any | undefined> => {
   try {
     const user = await requireUser();
@@ -23,9 +26,12 @@ export const getResumeList = async (
       prisma.resume.count({ where }),
     ]);
     const defaultResumeId = userRow?.defaultResumeId ?? null;
+    const { orderBy } = planListSort(sort, RESUME_SORT_SPECS, [
+      { createdAt: "desc" },
+    ]);
 
     let rawData;
-    if (defaultResumeId) {
+    if (defaultResumeId && !sort) {
       // Pin the default resume to the very first row so it always lands on
       // page 1, then page through the remaining resumes excluding it.
       const restWhere = { ...where, id: { not: defaultResumeId } };
@@ -38,7 +44,7 @@ export const getResumeList = async (
           prisma.resume.findMany({
             where: restWhere,
             select: resumeListSelect,
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            orderBy,
             take: limit - 1,
           }),
         ]);
@@ -47,7 +53,7 @@ export const getResumeList = async (
         rawData = await prisma.resume.findMany({
           where: restWhere,
           select: resumeListSelect,
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          orderBy,
           skip: (page - 1) * limit - 1,
           take: limit,
         });
@@ -56,7 +62,7 @@ export const getResumeList = async (
       rawData = await prisma.resume.findMany({
         where,
         select: resumeListSelect,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       });

@@ -1,4 +1,5 @@
 import { Company, JobLocation, JobTitle, Tag } from "./job.model";
+import type { SortDir } from "./sort.model";
 
 export interface Resume {
   id?: string;
@@ -138,6 +139,17 @@ export interface CoverLetter {
 }
 
 export type ProfileDocumentType = "resume" | "cover-letter";
+
+// First-click direction per sortable column of the Profile table.
+export const DOCUMENT_SORT_FIELDS = {
+  title: "asc",
+  type: "asc",
+  createdAt: "desc",
+  updatedAt: "desc",
+  jobCount: "desc",
+} as const satisfies Record<string, SortDir>;
+
+export type DocumentSortField = keyof typeof DOCUMENT_SORT_FIELDS;
 
 export interface ProfileDocument {
   id: string;

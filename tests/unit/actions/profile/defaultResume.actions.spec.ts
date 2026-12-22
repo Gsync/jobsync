@@ -272,4 +272,53 @@ describe("Default Resume Actions", () => {
       );
     });
   });
+
+  describe("getResumeList sorting", () => {
+    const page2Of = async (sort: any) => {
+      await getResumeList(2, 25, sort);
+      return (prisma.resume.findMany as any).mock.calls[0][0];
+    };
+
+    beforeEach(() => {
+      (getCurrentUser as any).mockResolvedValue(mockUser);
+      (prisma.resume.count as any).mockResolvedValue(60);
+      (prisma.resume.findMany as any).mockResolvedValue([]);
+      (prisma.user.findUnique as any).mockResolvedValue({
+        defaultResumeId: "resume-default",
+      });
+    });
+
+    it.each([
+      ["title", { title: "asc" }],
+      ["createdAt", { createdAt: "asc" }],
+      ["updatedAt", { updatedAt: "asc" }],
+      ["jobCount", { Job: { _count: "asc" } }],
+    ])("orders by %s with stable tiebreaks", async (field, first) => {
+      const args = await page2Of({ field, dir: "asc" });
+
+      expect(args.orderBy).toEqual([
+        first,
+        { createdAt: "desc" },
+        { id: "desc" },
+      ]);
+    });
+
+    it("does not pin the default resume while sorted", async () => {
+      const args = await page2Of({ field: "title", dir: "asc" });
+
+      expect(prisma.resume.findFirst).not.toHaveBeenCalled();
+      expect(args).toMatchObject({
+        where: { profile: { userId: mockUser.id } },
+        skip: 25,
+        take: 25,
+      });
+      expect(args.where).not.toHaveProperty("id");
+    });
+
+    it("keeps the default order for a field resumes cannot sort on", async () => {
+      const args = await page2Of({ field: "type", dir: "desc" });
+
+      expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
+    });
+  });
 });

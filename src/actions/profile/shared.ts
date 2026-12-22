@@ -1,5 +1,7 @@
 import prisma from "@/lib/db";
 import { isResumeFilePath } from "@/lib/resumeFiles";
+import type { SortFieldSpec } from "@/lib/listSort";
+import type { DocumentSortField } from "@/models/profile.model";
 import { ENTRY_ORDER, CERTIFICATION_ORDER } from "@/lib/jobs/resumeDetailInclude";
 
 // Not a "use server" module: it exports selects, so it stays internal to
@@ -84,6 +86,17 @@ export const resumeListSelect = {
     },
   },
 } as const;
+
+// No `type`: every row here is a resume, so that sort keeps the default order.
+export const RESUME_SORT_SPECS: Record<
+  Exclude<DocumentSortField, "type">,
+  SortFieldSpec
+> = {
+  title: { orderBy: (dir) => ({ title: dir }) },
+  createdAt: { orderBy: (dir) => ({ createdAt: dir }) },
+  updatedAt: { orderBy: (dir) => ({ updatedAt: dir }) },
+  jobCount: { orderBy: (dir) => ({ Job: { _count: dir } }) },
+};
 
 // Full section tree for cloning. Unlike resumeDetailInclude this includes
 // `others` and omits File/Tag joins, which a copy does not need.

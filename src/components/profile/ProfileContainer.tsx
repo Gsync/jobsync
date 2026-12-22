@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CreateResume from "./CreateResume";
 import CreateCoverLetter from "./CreateCoverLetter";
 import CopyResumeDialog from "./CopyResumeDialog";
@@ -14,9 +14,14 @@ import { getCoverLetterList } from "@/actions/coverLetter.actions";
 import {
   ContactInfo,
   CoverLetter,
+  DOCUMENT_SORT_FIELDS,
+  DocumentSortField,
   ProfileDocument,
   Resume,
 } from "@/models/profile.model";
+import type { SortState } from "@/models/sort.model";
+import { useSort } from "@/hooks/useSort";
+import { sortDocuments } from "./sortDocuments";
 import { CoverLetterExportDialog } from "./CoverLetterExportDialog";
 import { APP_CONSTANTS } from "@/lib/constants";
 import Loading from "../Loading";
@@ -33,9 +38,12 @@ import {
 } from "../ui/dropdown-menu";
 
 // Resumes page through infinite scroll; letters load up to 100 at once.
-const fetchDocuments = (page: number) =>
+const fetchDocuments = (
+  page: number,
+  sort: SortState<DocumentSortField> | null,
+) =>
   Promise.all([
-    getResumeList(page, APP_CONSTANTS.RECORDS_PER_PAGE),
+    getResumeList(page, APP_CONSTANTS.RECORDS_PER_PAGE, sort ?? undefined),
     getCoverLetterList(1, 100),
   ]);
 
@@ -73,6 +81,8 @@ const ProfileContainer = () => {
   const [page, setPage] = useState<number>(1);
   // True from the start: the mount load below sets no state before its reply.
   const [loading, setLoading] = useState(true);
+  const { sort, toggleSort } = useSort(DOCUMENT_SORT_FIELDS);
+  const requestSeq = useRef(0);
   const applyResumes = useCallback(
     (page: number, result: Awaited<ReturnType<typeof getResumeList>>) => {
       const { data, total, success, message } = result;
@@ -124,21 +134,38 @@ const ProfileContainer = () => {
     [applyResumes, applyCoverLetters],
   );
 
+  // Only the newest request may write: a slower reply to an older sort must
+  // not replace or extend the newer list.
+  const fetchPage = useCallback(
+    async (page: number) => {
+      const request = ++requestSeq.current;
+      const result = await fetchDocuments(page, sort);
+      if (request === requestSeq.current) applyDocuments(page, result);
+    },
+    [applyDocuments, sort],
+  );
+
   const loadDocuments = useCallback(
     async (page: number) => {
       setLoading(true);
-      applyDocuments(page, await fetchDocuments(page));
+      await fetchPage(page);
     },
-    [applyDocuments],
+    [fetchPage],
   );
 
   const reloadDocuments = useCallback(async () => {
     await Promise.all([loadDocuments(1), loadDefaultResumeId()]);
   }, [loadDocuments, loadDefaultResumeId]);
 
+  // Runs on mount and again whenever the sort changes.
   useEffect(() => {
-    fetchDocuments(1).then((result) => applyDocuments(1, result));
-  }, [applyDocuments]);
+    fetchPage(1);
+  }, [fetchPage]);
+
+  const onSort = (field: DocumentSortField) => {
+    setLoading(true);
+    toggleSort(field);
+  };
 
   // The default pointer doesn't change between pages, so fetch it once on
   // mount (and again after a switch, via reloadDocuments) rather than per page.
@@ -167,12 +194,8 @@ const ProfileContainer = () => {
       jobCount: cl._count?.Job ?? 0,
       content: cl.content,
     }));
-    return [...resumeDocs, ...coverLetterDocs].sort((a, b) => {
-      if (a.isDefault && !b.isDefault) return -1;
-      if (!a.isDefault && b.isDefault) return 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-  }, [resumes, coverLetters, defaultResumeId]);
+    return sortDocuments([...resumeDocs, ...coverLetterDocs], sort);
+  }, [resumes, coverLetters, defaultResumeId, sort]);
 
   const totalDocuments = totalResumes + totalCoverLetters;
 
@@ -291,6 +314,8 @@ const ProfileContainer = () => {
               copyResume={onCopyResume}
               reloadDocuments={reloadDocuments}
               defaultResumeId={defaultResumeId}
+              sort={sort}
+              onSort={onSort}
             />
           </>
         )}
