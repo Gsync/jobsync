@@ -3,12 +3,12 @@ import { recentDates } from './fixtures/recent-dates';
 
 type AssertionResult = { pass: boolean; score: number; reason: string };
 
-// Mirrors the client parsing in src/utils/streamResumeReview.utils.ts so the
+// Mirrors src/lib/ai/resumeReview/parse.ts so the
 // eval validates exactly what a user would see rendered. `stripThinking` is
 // imported from src to avoid drift; the SCORES regex + body split are kept
-// local because the runtime parser also does app-only work (clamping, fetch).
+// local because the runtime parser also clamps scores.
 
-// Mirrors src/utils/streamResumeReview.utils.ts: match \d+ (not {1,3}) so an
+// Mirrors src/lib/ai/resumeReview/parse.ts: match \d+ (not {1,3}) so an
 // out-of-range score still parses instead of failing the whole line.
 const SCORES_RE =
   /SCORES:\s*overall=(\d+)\s+impact=(\d+)\s+clarity=(\d+)\s+ats=(\d+)/i;
@@ -36,7 +36,7 @@ function parseReview(output: string): { scores?: ParsedScores; body: string } {
         ats: Number(match[4]),
       }
     : undefined;
-  // Leading-only strip to match streamResumeReview.utils.ts (not .trim()).
+  // Leading-only strip to match resumeReview/parse.ts (not .trim()).
   const body = (
     match
       ? text.replace(match[0], '')

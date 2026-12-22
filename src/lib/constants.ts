@@ -113,7 +113,7 @@ export const APP_CONSTANTS = {
   AUTOMATION_MAX_MANUAL_RUNS_PER_HOUR: 5,
   AUTOMATION_RATE_LIMIT_WINDOW_MS: 60 * 60 * 1000, // 1 hour
 
-  // Per-run LLM match budget (top-K). Reused as the Greenhouse K.
+  // Per-run LLM match budget (top-K). Shared by every job board.
   MAX_JOBS_PER_RUN: 10,
 
   // Concurrent AI job-match calls per automation run (hosted providers only;
@@ -191,9 +191,9 @@ export const APP_CONSTANTS = {
   // Message count alone cannot bound context: one review output or resume read
   // is worth a dozen ordinary turns, and think:true adds 1.2-2.3k chars of
   // reasoning per turn that persists and replays. Derived from the
-  // AGENT_CHAT_NUM_CTX floor: ~700 system prompt + ~950 tool schemas + ~500
-  // paste head + ~3000 for reasoning and tool args across MAX_STEPS, rounded
-  // up to a ~7000 reserve. Symptom it is too tight: the assistant forgets
+  // AGENT_CHAT_NUM_CTX floor: ~1150 system prompt + ~2700 tool schemas + ~500
+  // paste head + ~3000 for reasoning and tool args across MAX_STEPS, which
+  // nearly fills the ~7400 left over. Symptom it is too tight: the assistant forgets
   // things a 20-message window used to carry.
   AGENT_CHAT_HISTORY_TOKEN_BUDGET: 9000,
   // No tokenizer dependency: with Ollama, DeepSeek and OpenAI models all
@@ -233,7 +233,7 @@ export const APP_CONSTANTS = {
   // No fallback model constant, deliberately. An unset settings.ai.model is
   // a pre-stream 503 pointing at Settings, not a silently substituted model
   // the user never chose.
-  // Must not be "ai-panel-width" — that key belongs to the three AI sheets.
+  // Not "ai-panel-width": the retired AI sheets left saved widths there.
   AGENT_CHAT_PANEL_WIDTH_KEY: "agent-chat-width",
 
   // Telemetry (OTLP export)
@@ -284,7 +284,7 @@ export const APP_CONSTANTS = {
   RESUME_IMPORT_MAX_DOCX_UNCOMPRESSED_BYTES: 100 * 1024 * 1024, // 100 MB
   RESUME_IMPORT_EXTRACT_TIMEOUT_MS: 30_000, // 30 seconds
 
-  // Resizable panel (AI job match / resume review sheets)
+  // Resizable panel (agent chat)
   RESIZABLE_PANEL_DEFAULT_WIDTH: 450,
   RESIZABLE_PANEL_MIN_WIDTH: 320,
   RESIZABLE_PANEL_MAX_WIDTH_RATIO: 0.9,
@@ -428,7 +428,7 @@ export const AI_USAGE_CONSTANTS = {
   CONTEXT_WARN_RATIO: 0.9,
 } as const;
 
-// Hard-coded until goals become a user setting
+// Default targets and limits; users set their own per month
 export const DAILY_GOALS = {
   JOBS_TARGET: 5,
   HOURS_TARGET: 4,

@@ -62,7 +62,7 @@ export const getRandomInt = (min: number, max: number): number => {
  * @example
  * // Example usage:
  * const daysAgo = 30 // for 30 days from current date
- * const randomDateValues = generateRandomDateValues(daysAgo);
+ * const randomDateValues = await getMockJobActivityData(daysAgo);
  * console.log(randomDateValues);
  * FormatType: "yyyy-MM-dd" = "2024-06-23", "PP" = "Jun 23, 2024"
  */

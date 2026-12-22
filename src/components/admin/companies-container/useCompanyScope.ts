@@ -28,7 +28,7 @@ export function boardProvider(scope: CompanyScope): JobBoard | null {
 }
 
 // Owns ?scope= directly rather than hoisting it into AdminTabsContainer,
-// which is shared by all six tabs. Safe to have two writers on one query
+// which is shared by every tab. Safe to have two writers on one query
 // string: each only sets its own key and rebuilds from the current params.
 export function useCompanyScope() {
   const router = useRouter();

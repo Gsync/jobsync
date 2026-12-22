@@ -42,7 +42,7 @@ export interface ModelSpec {
   delegate: string;
   // Ownership column written from the session user, never read from the file.
   owner?: "userId" | "createdBy";
-  // Resolved by (value, createdBy) upsert rather than minted fresh.
+  // Inserted ahead of the other models, by insertLookups.
   lookup?: boolean;
   // Foreign-key column -> the model whose ids it points at.
   fks: Record<string, BackupModel>;
@@ -69,7 +69,7 @@ export const MODEL_SPECS: Record<BackupModel, ModelSpec> = {
   Profile: { delegate: "profile", owner: "userId", fks: {}, scope: byUser },
 
   // File holds no foreign key — Resume.FileId points at it — so it is scoped
-  // through the back-relation, matching deleteFile in profile.actions.ts.
+  // through the back-relation, matching deleteFile in profile/files.ts.
   File: { delegate: "file", fks: {}, scope: byResume },
 
   Resume: {
@@ -153,8 +153,8 @@ export const MODEL_SPECS: Record<BackupModel, ModelSpec> = {
     },
     scope: byCreatedBy,
   },
-  // A lookup like every other (value, createdBy) reference table, so a restore
-  // into an account that already has the seeded roles does not double them.
+  // A lookup like every other (value, createdBy) reference table. The wipe
+  // clears the seeded roles first, so a restore does not double them.
   ContactRole: {
     delegate: "contactRole",
     owner: "createdBy",
@@ -167,8 +167,7 @@ export const MODEL_SPECS: Record<BackupModel, ModelSpec> = {
     fks: { jobId: "Job", contactId: "Contact", roleId: "ContactRole" },
     scope: (userId) => ({ Job: { userId } }),
   },
-  // A lookup like ContactRole, so a restore into an account that already holds
-  // the seeded stage types does not double them. `fks` is empty on purpose:
+  // A lookup like ContactRole, wiped before a restore for the same reason. `fks` is empty on purpose:
   // JobStatus is global and never a BackupModel, so statusId crosses as a
   // natural key (D3), exactly as Job.statusId does.
   JobStageType: {

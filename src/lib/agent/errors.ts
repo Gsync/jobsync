@@ -25,7 +25,7 @@ function nameOf(error: unknown): string {
 
 /**
  * One mapping shared by the route's pre-stream catch and by
- * toUIMessageStreamResponse's onError, so the same failure reads the same on
+ * the UI message stream's onError, so the same failure reads the same on
  * either side of the 200-response boundary.
  */
 export function mapAgentError(

@@ -336,7 +336,7 @@ async function handler(req: Request): Promise<Response> {
   // No scope gate, intentionally — unlike the tools above, review_resume,
   // save_resume_review and get_resume have no `resume:write` check. Tokens
   // created before this feature shipped don't have that scope and must keep
-  // working (see docs/plans/feature-mcp-resume-review.md, "Locked
+  // working (see docs/implemented/feature-mcp-resume-review.md, "Locked
   // decisions"). Do not add one without also backfilling existing tokens.
   server.registerTool(
     "review_resume",

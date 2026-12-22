@@ -34,7 +34,7 @@ type ReviewResumeContext = {
 
 /**
  * A second generation surface wearing a tool's clothes. execute makes its own
- * streamText call with the dedicated review route's exact inputs, so parity is
+ * streamText call with the retired review route's exact inputs, so parity is
  * true by construction rather than by two prompts agreeing. userId and
  * pageResumeId are closure parameters — the same IDOR boundary as the other
  * tools, and it has a dedicated test.

@@ -35,8 +35,8 @@ export class IdMap {
     return this.map.get(oldId);
   }
 
-  // Fresh uuids remove a whole class of collision, and an id map has to exist
-  // anyway because lookups resolve to pre-existing rows.
+  // Fresh uuids remove a whole class of collision with rows already in the
+  // database, such as another account restored from the same backup.
   mint(oldId: string): string {
     const newId = randomUUID();
     this.map.set(oldId, newId);
@@ -81,7 +81,7 @@ export function buildCreateData(
 
   // The client supplies the payload, the server supplies the owner — and no
   // model keeps an ownership column it does not declare. Both keys go
-  // unconditionally: 14 of the 30 models own through a relation chain and have
+  // unconditionally: about half the models own through a relation chain and have
   // neither column, so a stray userId riding in on a hand-edited data.json
   // would reach Prisma as an unknown argument and abort the whole import.
   delete data.userId;

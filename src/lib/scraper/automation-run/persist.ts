@@ -9,7 +9,7 @@ import type { SkillTerm } from "./skillTags";
 
 // Raw lexical score is ~0..PRERANK_MAX; scale into 0..99 so it fits the Int
 // matchScore column and stays below a perfect LLM score (100). Internal sort
-// only — never shown as a percentage.
+// only; the UI shows the raw score instead.
 const PRERANK_MAX =
   APP_CONSTANTS.ATS_TITLE_WEIGHT +
   APP_CONSTANTS.ATS_SKILL_WEIGHT +
@@ -21,7 +21,7 @@ export function scalePrerank(raw: number): number {
 
 // Returns saved: false (instead of throwing) when a concurrent run already saved
 // this exact URL first — the Job_userId_jobUrl_automation_key partial unique
-// index (migrations/20260710000002_job_automation_url_unique) is the
+// index (migrations/00000000000000_init_postgres) is the
 // backstop for that race, since app-level dedup only sees a point-in-time
 // snapshot of existing URLs.
 export async function persistDiscoveredJob(

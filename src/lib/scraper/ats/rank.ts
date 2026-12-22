@@ -81,7 +81,7 @@ function recencyTiebreak(postedDate?: string): number {
 
 // Returns the raw lexical score plus the component breakdown (persisted in
 // matchData.prerankComponents for tuning). Raw score sorts the un-analyzed
-// tier; it is never shown as a percentage.
+// tier; the UI shows it as a pre-rank percentage, never as an AI match.
 export function scoreJob(
   job: JobDetails,
   targetTitles: string[],

@@ -11,7 +11,7 @@ export interface ResumeUpload {
 }
 
 // A function, not a constant: tests override UPLOADS_DIR at runtime.
-// Never UPLOADS_DIR itself — it also holds the database and backups.
+// Never UPLOADS_DIR itself — it also holds backups, and dev.db on older installs.
 export function resumesDir(): string {
   return path.resolve(APP_CONSTANTS.UPLOADS_DIR, "files", "resumes");
 }

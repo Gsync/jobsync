@@ -58,7 +58,7 @@ function failed(
   return { kind: "failed", reason, ctx, ...(retryAfterSeconds !== undefined && { retryAfterSeconds }) };
 }
 
-// Estimated from characters, since Ollama truncates silently instead of failing
+// Estimated from characters, to refuse an oversized prompt before calling Ollama
 function exceedsOllamaBudget(system: string, prompt: string): boolean {
   const tokens = Math.ceil((system.length + prompt.length) / APP_CONSTANTS.AGENT_CHAT_CHARS_PER_TOKEN);
   return tokens > NUM_CTX - APP_CONSTANTS.AI_API_MATCH_OUTPUT_RESERVE_TOKENS;

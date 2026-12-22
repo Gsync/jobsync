@@ -3,7 +3,7 @@ import { stripThinking } from '../../src/lib/ai/stripThinking';
 type AssertionResult = { pass: boolean; score: number; reason: string };
 type Context = { vars: Record<string, string> };
 
-// Mirrors src/utils/streamCoverLetter.utils.ts, which does exactly
+// Mirrors src/lib/agent/tools/generateCoverLetter.ts, which does exactly
 // stripThinking(raw).trim() — there is nothing else to parse, the whole
 // response is the letter as saved and rendered.
 const clean = (output: string) => stripThinking(output).trim();

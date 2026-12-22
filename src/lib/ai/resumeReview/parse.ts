@@ -1,7 +1,7 @@
 import type { ResumeScores } from "@/models/ai.schemas";
 import { stripThinking } from "@/lib/ai/stripThinking";
 
-// Isomorphic parser shared by the client stream util and the MCP save
+// Isomorphic parser shared by the chat transcript and the MCP save
 // handler. No `server-only`, no `fetch` — pure text -> result.
 
 export type ResumeReviewResult = {

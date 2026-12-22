@@ -119,8 +119,8 @@ export const watchBoardCompany = async (
       return { success: true, data: { companyId: created.id, merged: false } };
     } catch (error) {
       // Steps above are check-then-act, so a second tab can reach this create
-      // after winning the race. Re-run both lookups rather than reading
-      // error.meta.target, whose shape differs between SQLite and Postgres.
+      // after losing the race. Re-run both lookups: either unique constraint
+      // may have fired, and each needs its own answer.
       if ((error as { code?: string }).code !== "P2002") throw error;
 
       const raced = await prisma.company.findFirst({

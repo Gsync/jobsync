@@ -10,7 +10,7 @@ export const SERIES_COLORS = {
 
 export const OTHER_COLOR = { light: "#94a3b8", dark: "#64748b" } as const;
 
-// Matches the "Other" bucket key charts/dashboard.actions builds server-side.
+// Display label only; the server's bucket key is OTHER_SLICE_ID below.
 export const OTHER_ACTIVITY_LABEL = "Other";
 
 export const OTHER_SLICE_ID = "__other__";

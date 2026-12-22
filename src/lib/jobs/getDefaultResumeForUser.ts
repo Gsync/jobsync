@@ -16,9 +16,9 @@ export async function getDefaultResumeRefForUser(userId: string): Promise<{ id: 
   return prisma.resume.findFirst({ where, select: { id: true, title: true } });
 }
 
-// Session-less equivalent of getDefaultResumeById + getResumeById, for the
+// Session-less equivalent of getDefaultResumeId + getResumeById, for the
 // MCP path where there is no auth() session to derive the user from — see
-// docs/plans/feature-mcp-add-job-match.md ("Session-less constraint").
+// docs/implemented/feature-mcp-add-job-match.md ("Session-less constraint").
 export async function getDefaultResumeForUser(
   userId: string,
 ): Promise<Resume | null> {

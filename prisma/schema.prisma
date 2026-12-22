@@ -1,7 +1,7 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
-// Step: 1 run `npx prisma migrate dev` after update, make sure code is updated afterwards
-// Step: 2 run `npx prisma generate`
+// Step: 1 run `npx -y prisma@7.10.1 migrate dev` after update, make sure code is updated afterwards
+// Step: 2 run `npx -y prisma@7.10.1 generate`
 
 generator client {
   provider = "prisma-client"
@@ -410,8 +410,8 @@ model JobStage {
   @@index([jobId])
   @@index([stageTypeId])
   // Also has a hand-written partial unique index (not expressible here):
-  // UNIQUE(jobId) WHERE isCurrent = 1
-  // See migrations/20260919000000_job_stages_timeline
+  // UNIQUE(jobId) WHERE isCurrent = true
+  // See migrations/00000000000000_init_postgres
 }
 
 model JobStageInterviewer {
@@ -492,7 +492,7 @@ model Job {
   @@index([userId, discoveryStatus])
   // Also has a hand-written partial unique index (not expressible here):
   // UNIQUE(userId, jobUrl) WHERE automationId IS NOT NULL
-  // See migrations/20260710000002_job_automation_url_unique
+  // See migrations/00000000000000_init_postgres
 }
 
 model ActivityType {
@@ -617,7 +617,7 @@ model AutomationRun {
   @@index([startedAt])
   // Also has a hand-written partial unique index (not expressible here):
   // UNIQUE(automationId) WHERE status IN ('running', 'cancelling')
-  // See migrations/20260710000001_automation_run_single_active
+  // See migrations/00000000000000_init_postgres
 }
 
 model Notification {

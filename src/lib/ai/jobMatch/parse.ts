@@ -5,8 +5,8 @@ import type {
 } from "@/models/ai.schemas";
 import { stripThinking } from "@/lib/ai/stripThinking";
 
-// Isomorphic parser shared by the client stream util and the server-side
-// automation runner. No `server-only`, no `fetch` — pure text -> result.
+// Isomorphic parser shared by the chat transcript and the server-side
+// match callers. No `server-only`, no `fetch` — pure text -> result.
 
 // Match greedily on digits (not {1,3}) so an out-of-range value like 1000 still
 // parses — clamp() below brings it back into 0-100 rather than failing the

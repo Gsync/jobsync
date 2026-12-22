@@ -3,7 +3,7 @@ import { stripThinking } from '../../src/lib/ai/stripThinking';
 type AssertionResult = { pass: boolean; score: number; reason: string };
 
 // Mirrors src/lib/ai/jobMatch/parse.ts so the eval validates exactly what the
-// runtime (stream util + automation runner) parses. The SCORES regex is kept
+// runtime (agent chat, MCP and automation runner) parses. The SCORES regex is kept
 // local because parseJobMatch imports `@`-aliased modules that don't resolve in
 // the promptfoo runtime; stripThinking is imported from src to avoid drift.
 const SCORES_RE =

@@ -57,7 +57,7 @@ type Preflight = {
   model?: string;
 };
 
-// Everything the five senders pass. Narrower than chat.sendMessage's union so
+// Everything the senders pass. Narrower than chat.sendMessage's union so
 // a held message can be re-dispatched and rendered without narrowing again.
 type QueuedMessage = { parts: UIMessage["parts"] };
 
@@ -113,8 +113,6 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   const [isOpen, setIsOpen] = useState(false);
   // Lives here, not in the panel: SidebarInset offsets page content by this
   // width so the panel docks beside the page instead of over it.
-  // Not "ai-panel-width": that key is shared by the three AI sheets, and
-  // dragging this panel would silently resize all of them.
   const {
     width: panelWidth,
     handleMouseDown: startResize,

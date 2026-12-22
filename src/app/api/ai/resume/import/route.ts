@@ -79,7 +79,7 @@ export const POST = async (req: NextRequest) => {
     );
   }
 
-  // UPLOADS_DIR also holds the database and backup snapshots
+  // UPLOADS_DIR also holds backups, and dev.db on older installs
   if (!isResumeFilePath(resume.File.filePath)) {
     return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
   }

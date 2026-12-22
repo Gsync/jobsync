@@ -4,9 +4,8 @@ import { useMemo } from "react";
 import { TipTapContentViewer } from "@/components/TipTapContentViewer";
 import { renderAgentMarkdown } from "@/lib/agent/markdown";
 
-// Re-rendered per streamed chunk, matching the review sheet's onUpdate
-// snapshots. Half-open markdown flickers for a frame; the old surface has
-// always lived with that and it is the price of progressive formatting.
+// Re-rendered per streamed chunk. Half-open markdown flickers for a frame,
+// which is the price of progressive formatting.
 export function AgentMarkdown({ text }: { text: string }) {
   const html = useMemo(() => renderAgentMarkdown(text), [text]);
   if (!html) return null;

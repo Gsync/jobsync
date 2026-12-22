@@ -5,7 +5,7 @@ import { canonicalizeEntityValue } from "@/lib/jobs/canonicalize";
 // path/query injection before the token is interpolated into a fetch URL.
 export const ATS_TOKEN_REGEX = /^[a-z0-9][a-z0-9_-]{1,79}$/;
 
-// Human-readable reason for a per-board fetch failure. Shared by both ATS
+// Human-readable reason for a per-board fetch failure. Shared by all ATS
 // providers so the runner logs a consistent label.
 export function errorReason(error: ScraperError): string {
   switch (error.type) {

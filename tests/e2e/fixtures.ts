@@ -37,17 +37,12 @@ export async function selectOrCreate(
   } else {
     await createOption.click();
   }
-  // The popover closes only once the selection (or the create server action,
-  // which runs inside a React transition) commits the field value. Wait on
-  // that — not the trigger label, which can render blank after a create
-  // because ComboBox mutates its options prop in place, so options.find()
-  // may miss the new row even though field.value is set correctly.
+  // The popover closes only once the pick or create commits the field value.
   await expect(input).not.toBeVisible({ timeout: 15000 });
 }
 
 // Same contract as selectOrCreate, but commits with the Enter key instead of
-// clicking the option — ComboBox handles Enter itself on the create path and
-// defers to cmdk when an option is highlighted, so both branches are covered.
+// clicking the option; cmdk selects the highlighted item.
 export async function selectOrCreateWithEnter(
   page: Page,
   label: string,
@@ -62,8 +57,7 @@ export async function selectOrCreateWithEnter(
   const existingOption = page.getByRole("option", { name: value, exact: true });
   await expect(createOption.or(existingOption).first()).toBeVisible();
   await input.press("Enter");
-  // Same rationale as selectOrCreate: wait for the popover to close, not the
-  // trigger label, which renders blank after an inline create.
+  // Closes only once the field value is committed, as in selectOrCreate.
   await expect(input).not.toBeVisible({ timeout: 15000 });
 }
 

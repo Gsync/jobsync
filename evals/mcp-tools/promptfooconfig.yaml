@@ -4,7 +4,7 @@ description: MCP tool-routing regression tests — which tool the agent picks, a
 # handler runs: the tools are declared statically from the same Zod shapes and
 # descriptions route.ts registers, so the model chooses and promptfoo asserts on
 # the raw tool_calls. Nothing touches the database and no PAT is needed.
-# Handler behaviour (dedupe, scopes, rate limits) stays in __tests__/mcp*.spec.ts.
+# Handler behaviour (dedupe, scopes, rate limits) stays in tests/unit.
 
 providers:
   - id: openai:chat:deepseek-v4-flash

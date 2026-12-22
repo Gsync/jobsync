@@ -67,8 +67,8 @@ export type JobMatchData = JobMatchScores & {
   // Which surface produced it. Optional: rows written before this existed
   // simply do not have it, and MatchDetails ignores it.
   surface?: string;
-  // Greenhouse-specific
-  prerankScore?: number; // raw lexical score (internal sort only; NOT shown as %)
+  // Automation jobs only
+  prerankScore?: number; // raw lexical score; NOT an AI match %
   analyzed?: boolean; // true once LLM match has run (auto top-K or on-demand)
   prerankComponents?: PrerankComponents;
   // Set by the MCP path: how complete the job description was when scored.

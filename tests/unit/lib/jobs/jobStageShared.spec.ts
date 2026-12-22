@@ -34,8 +34,8 @@ describe("sortStages", () => {
     ]);
   });
 
-  // SQLite sorts NULL first on ASC and Prisma's nulls:"last" is unsupported
-  // there, so ordering lives here and must not migrate into the query.
+  // The Timeline tab sorts with this too, so ordering lives here and must not
+  // migrate into the query.
   it("sorts undated stages last within one sortOrder", () => {
     const stages = [
       stage("c", 3, null, at("2026-01-01T00:00:00Z")),

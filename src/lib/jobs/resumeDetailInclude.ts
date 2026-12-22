@@ -1,7 +1,7 @@
 // Shared Prisma `include` for a full resume with relations, as consumed by
 // preprocessResume/convertResumeToText. Extracted so both the session-scoped
-// getResumeById (profile.actions.ts) and the userId-scoped
-// getDefaultResumeForUser (MCP path) stay in sync. profile.actions.ts has
+// getResumeById (profile/resume.ts) and the userId-scoped
+// getDefaultResumeForUser (MCP path) stay in sync. profile/resume.ts has
 // "use server" at the top, which only allows async-function exports, so this
 // object can't live there directly.
 // Postgres returns rows in storage order and an UPDATE moves the row, so an

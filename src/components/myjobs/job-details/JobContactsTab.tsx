@@ -44,7 +44,7 @@ export function JobContactsTab({
   const [removeTarget, setRemoveTarget] = useState<JobContactLink | null>(null);
   const loadedRef = useRef(false);
 
-  // The job page already runs seven parallel queries and most visits never
+  // The job page already runs many parallel queries and most visits never
   // leave Description, so the pickers wait for the first open of the form.
   const openForm = async () => {
     setShowForm(true);

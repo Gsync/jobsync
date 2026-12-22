@@ -78,7 +78,7 @@ describe("importBackup guards", () => {
   });
 
   // A JWT outlives the database it was minted against: a fresh container with
-  // a new dev.db still accepts the old cookie, and every scoped read comes
+  // a new database still accepts the old cookie, and every scoped read comes
   // back empty rather than failing.
   it("refuses a session whose user row no longer exists", async () => {
     mockDb.user.findUnique.mockResolvedValueOnce(null);
