@@ -67,9 +67,10 @@ export async function deleteAutomationRun(
 
     await db.automationRun.delete({ where: { id: runId } });
 
-    // Clear this automation's in-memory logs alongside the run history, unless a
-    // run is currently in flight (whose live logs we must not wipe).
-    if (!automationLogger.isRunning(run.automationId)) {
+    // The in-memory logs belong to the latest run only, so clear them just for
+    // that run, and never while it is in flight.
+    const store = automationLogger.getStore(run.automationId);
+    if (store?.runId === runId && !store.isRunning) {
       automationLogger.clearLogs(run.automationId);
     }
 

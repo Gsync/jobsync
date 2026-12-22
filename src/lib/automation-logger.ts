@@ -19,6 +19,7 @@ export interface AutomationLog {
 }
 
 export interface LogStore {
+  runId: string;
   logs: AutomationLog[];
   isRunning: boolean;
   startedAt?: Date;
@@ -30,14 +31,18 @@ class AutomationLoggerService {
   // Cancel requests for in-flight runs. Lives on the same shared singleton as
   // the log stores so the cancel route and the run route observe the same state.
   private cancelRequests = new Set<string>();
+  private cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly MAX_LOGS_PER_RUN = 500;
   private readonly LOG_RETENTION_MS = 1000 * 60 * 60; // 1 hour
 
-  startRun(automationId: string): void {
+  startRun(automationId: string, runId: string): void {
     console.log(`[Logger] Starting run for automation ${automationId}`);
     // Drop any stale cancel flag from a prior run before starting a new one.
     this.cancelRequests.delete(automationId);
+    // An earlier run's cleanup must not wipe this run's logs.
+    clearTimeout(this.cleanupTimers.get(automationId));
     this.logStores.set(automationId, {
+      runId,
       logs: [],
       isRunning: true,
       startedAt: new Date(),
@@ -57,9 +62,14 @@ class AutomationLoggerService {
       this.log(automationId, "info", "Automation run completed");
 
       // Schedule cleanup after retention period
-      setTimeout(() => {
-        this.clearLogs(automationId);
-      }, this.LOG_RETENTION_MS);
+      clearTimeout(this.cleanupTimers.get(automationId));
+      this.cleanupTimers.set(
+        automationId,
+        setTimeout(() => {
+          this.cleanupTimers.delete(automationId);
+          this.clearLogs(automationId);
+        }, this.LOG_RETENTION_MS),
+      );
     }
   }
 
@@ -138,9 +148,9 @@ class AutomationLoggerService {
 
 // Persist a single instance on globalThis. Next.js can load this module in
 // separate route bundles, giving each route its own copy — which would let the
-// /cancel route set a cancel flag the /run runner never sees. Sharing one
-// instance (like the Prisma singleton in db.ts) keeps the flag and log stores
-// visible across all routes.
+// /cancel route set a cancel flag the /run runner never sees. Unconditional,
+// unlike db.ts: production bundles the scheduler, the API routes and the server
+// actions with separate copies too.
 declare const globalThis: {
   automationLoggerGlobal: AutomationLoggerService;
 } & typeof global;
@@ -148,6 +158,4 @@ declare const globalThis: {
 export const automationLogger =
   globalThis.automationLoggerGlobal ?? new AutomationLoggerService();
 
-if (process.env.NODE_ENV !== "production") {
-  globalThis.automationLoggerGlobal = automationLogger;
-}
+globalThis.automationLoggerGlobal = automationLogger;

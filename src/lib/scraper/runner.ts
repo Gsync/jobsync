@@ -62,12 +62,9 @@ async function runAutomationTraced(
   signal?: AbortSignal,
 ): Promise<RunnerResult> {
   // Atomic claim: a partial unique index (AutomationRun_automationId_active_key,
-  // see migrations/20260710000001_automation_run_single_active) allows at most
-  // one running/cancelling row per automation. A prior SELECT-then-INSERT
-  // $transaction assumed SQLite serializes concurrent write transactions,
-  // but deferred transactions don't take a write lock until the first write,
-  // so two racing callers could both pass the SELECT before either INSERTed —
-  // relying on the DB constraint instead closes that race for good.
+  // see migrations/00000000000000_init_postgres) allows at most one
+  // running/cancelling row per automation, so two racing callers can't both
+  // start a run.
   let run;
   try {
     run = await db.automationRun.create({
@@ -87,7 +84,7 @@ async function runAutomationTraced(
     "automation.id": automation.id,
     "automation.name": automation.name,
   });
-  automationLogger.startRun(automation.id);
+  automationLogger.startRun(automation.id, run.id);
   log.info("[Automation] Created run", {
     "automation.id": automation.id,
     "run.id": run.id,
@@ -98,11 +95,9 @@ async function runAutomationTraced(
     `Created automation run with ID: ${run.id}`,
   );
 
-  // Abort the run from two sources: the request connection dropping, and a
-  // user cancel flag (polled). The cancel flag lives on automationLogger — the
-  // same shared singleton the SSE reads — so it is reliably visible here even
-  // though the cancel request arrives on a different route. Aborting the
-  // controller propagates into the in-flight LLM call (abortSignal).
+  // Abort the run from two sources: the caller's optional signal, and a user
+  // cancel, polled below. Aborting the controller propagates into the
+  // in-flight LLM call (abortSignal).
   const controller = new AbortController();
   const onParentAbort = () => controller.abort();
   if (signal) {

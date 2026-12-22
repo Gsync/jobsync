@@ -189,7 +189,7 @@ export function AutomationDetailContainer({
             automationId={automationId}
             onRefresh={loadData}
             onViewDetails={handleViewJobDetails}
-            runInProgress={runNowLoading}
+            runInProgress={runActive}
             onBusyChange={setJobsBusy}
           />
         </TabsContent>
@@ -210,6 +210,7 @@ export function AutomationDetailContainer({
         open={detailOpen}
         onOpenChange={setDetailOpen}
         onRefresh={loadData}
+        runInProgress={runActive}
       />
 
       <AutomationDetailDialogs

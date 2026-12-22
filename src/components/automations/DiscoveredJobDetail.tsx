@@ -43,6 +43,7 @@ interface DiscoveredJobDetailProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRefresh: () => void;
+  runInProgress: boolean;
 }
 
 export function DiscoveredJobDetail({
@@ -51,6 +52,7 @@ export function DiscoveredJobDetail({
   open,
   onOpenChange,
   onRefresh,
+  runInProgress,
 }: DiscoveredJobDetailProps) {
   const demoMode = useDemoMode();
   const [loadingAction, setLoadingAction] = useState<
@@ -153,7 +155,12 @@ export function DiscoveredJobDetail({
               <Button
                 variant="outline"
                 onClick={handleAnalyze}
-                disabled={loadingAction !== null}
+                disabled={loadingAction !== null || runInProgress}
+                title={
+                  runInProgress
+                    ? "A run is in progress. Wait until it completes."
+                    : undefined
+                }
                 className="shrink-0"
               >
                 {loadingAction === "analyze" ? (
