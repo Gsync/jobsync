@@ -1,6 +1,7 @@
 import {
   formatStageDate,
   formatStageDateTime,
+  stageHeading,
   stageInitials,
   isInterviewStage,
   terminalStagesFor,
@@ -14,6 +15,19 @@ const stage = (over: any = {}) => ({
   prepQuestions: [],
   StageType: { id: "t1", value: "offer", sortOrder: 7, Status: { value: "offer" } },
   ...over,
+});
+
+beforeEach(() => vi.stubGlobal("navigator", { language: "en-US" }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("stage dates in the browser locale", () => {
+  it("keeps the short date, detail and dialog in the same date order", () => {
+    vi.stubGlobal("navigator", { language: "en-GB" });
+    const date = new Date(2020, 5, 24, 10, 0);
+    expect(formatStageDate(date)).toBe("24 Jun");
+    expect(formatStageDateTime(date, 90)).toBe("24 Jun 2020 · 10:00 AM · 90 min");
+    expect(stageHeading(stage({ occurredAt: date }))).toBe("Stage · 24 Jun 2020");
+  });
 });
 
 describe("formatStageDate", () => {

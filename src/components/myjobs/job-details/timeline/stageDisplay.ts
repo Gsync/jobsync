@@ -1,10 +1,11 @@
 import { format } from "date-fns";
+import { formatJobDate } from "../../JobDate";
 import { TERMINAL_STAGE_STATUSES } from "@/lib/constants";
 import type { JobStage, JobStageTypeRef } from "@/models/jobStage.model";
 
 // An undated stage renders an em dash, never a fabricated date or a blank.
 export function formatStageDate(occurredAt: Date | null): string {
-  return occurredAt ? format(occurredAt, "MMM d") : "—";
+  return occurredAt ? formatJobDate(occurredAt, false) : "—";
 }
 
 // "Scheduled for" only while the stage is still ahead (the artboard's wording,
@@ -15,7 +16,7 @@ export function formatStageDateTime(
   durationMins: number | null,
 ): string {
   if (!occurredAt) return "No date set";
-  const base = format(occurredAt, "MMM d, yyyy · h:mm a");
+  const base = `${formatJobDate(occurredAt)} · ${format(occurredAt, "h:mm a")}`;
   const withDuration = durationMins ? `${base} · ${durationMins} min` : base;
   return occurredAt.getTime() > Date.now()
     ? `Scheduled for ${withDuration}`
@@ -26,7 +27,7 @@ export function formatStageDateTime(
 export function stageHeading(stage: JobStage): string {
   const label = stage.StageType?.label ?? "Stage";
   return stage.occurredAt
-    ? `${label} · ${format(stage.occurredAt, "MMM d, yyyy")}`
+    ? `${label} · ${formatJobDate(stage.occurredAt)}`
     : label;
 }
 
