@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/hooks/useHydrated";
 import { useState, useTransition } from "react";
 import { CalendarDays, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,7 @@ export function StageDetailPanel({
   onAddPrepQuestions,
   onChanged,
 }: StageDetailPanelProps) {
+  const hydrated = useHydrated();
   const [, startTransition] = useTransition();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [tab, setTab] = useState("overview");
@@ -151,10 +153,11 @@ export function StageDetailPanel({
 
       <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <CalendarDays className="h-3.5 w-3.5" />
-        {formatStageDateTime(
-          stage.occurredAt,
-          interview ? stage.durationMins : null,
-        )}
+        {hydrated &&
+          formatStageDateTime(
+            stage.occurredAt,
+            interview ? stage.durationMins : null,
+          )}
       </p>
 
       {/* A one-tab bar is a control that does nothing, so a non-interview

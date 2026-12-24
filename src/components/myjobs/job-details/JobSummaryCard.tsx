@@ -1,6 +1,6 @@
 "use client";
 
-import { format } from "date-fns";
+import { JobDate } from "../JobDate";
 import Link from "next/link";
 import { ExternalLink, FileText, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -71,7 +71,7 @@ export function JobSummaryCard({
             <p className="text-sm text-muted-foreground">Applied</p>
             <p className="mt-1 text-sm font-medium">
               {job.appliedDate
-                ? format(new Date(job.appliedDate), "PP")
+                ? <JobDate value={job.appliedDate} />
                 : job.applied
                   ? "Yes, no date"
                   : "Not applied"}
@@ -119,7 +119,7 @@ export function JobSummaryCard({
             <p className="text-sm text-muted-foreground">Added</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">
-                {job.createdAt ? format(new Date(job.createdAt), "PP") : "-"}
+                {job.createdAt ? <JobDate value={job.createdAt} /> : "-"}
               </span>
               {job.createdVia && (
                 <Badge
