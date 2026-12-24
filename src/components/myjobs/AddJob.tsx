@@ -716,7 +716,10 @@ export function AddJob({
                           </span>
                         </div>
                         <FormControl>
-                          <TiptapEditor field={field} />
+                          <TiptapEditor
+                            field={field}
+                            emptyValue={newJobDefaultValues.jobDescription}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
