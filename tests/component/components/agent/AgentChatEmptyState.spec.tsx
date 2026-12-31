@@ -49,6 +49,7 @@ describe("AgentChatEmptyState", () => {
     ["Review resume", "review_resume"],
     ["Match a job", "match_job"],
     ["Generate cover letter", "generate_cover_letter"],
+    ["Technical quiz", "start_quiz"],
   ] as const)("runs %s as a direct invoke", async (label, toolName) => {
     render(<AgentChatEmptyState />);
     await userEvent.click(screen.getByText(label));

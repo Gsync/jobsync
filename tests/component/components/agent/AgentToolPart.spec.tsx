@@ -1,5 +1,9 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { AgentToolPart } from "@/components/agent/AgentToolPart";
+import { newQuizProgress, reduceQuiz, type QuizAction } from "@/lib/quiz/progress";
 
 vi.mock("@/components/agent/AgentChatProvider", () => ({ useAgentChat: vi.fn() }));
 vi.mock("@/components/agent/AgentNestedStream", () => ({
@@ -165,5 +169,38 @@ describe("AgentToolPart", () => {
     setup({ ...approval(["resolve"]), running: true });
     expect(screen.queryByText(/waiting/i)).not.toBeInTheDocument();
     expect(screen.getByText("Resolving job details…")).toBeInTheDocument();
+  });
+
+  // The quiz has one slot, so finishing can't remount it
+  it("keeps the picked, focused option when a quiz finishes", async () => {
+    const questions = [{
+      question: "Which?", options: ["a", "b", "c", "d"], correct: 0,
+      explanation: "Because.", topic: "T", difficulty: "Easy" as const, skills: ["S"],
+    }];
+    const data = { job: { id: "j1", title: "Engineer", company: "Acme" }, target: 10, questions };
+    vi.mocked(useAgentChat).mockImplementation(function useFakeChat() {
+      const [progress, setProgress] = useState(() => newQuizProgress(10));
+      const act = (_id: string, action: QuizAction) =>
+        setProgress(reduceQuiz(progress, action, { questions, target: 10, done: false }));
+      return {
+        quiz: { read: () => ({ data, progress, done: false }), act },
+        messages: [],
+      } as any;
+    });
+    const quizPart = (overrides = {}) => part({ type: "tool-start_quiz", ...overrides });
+    const props = { steps: ["job", "generate"], onRespond: vi.fn() };
+
+    const { rerender } = render(<AgentToolPart {...props} part={quizPart()} running />);
+    const radio = screen.getAllByRole("radio")[1];
+    await userEvent.click(radio);
+    radio.focus();
+
+    rerender(<AgentToolPart {...props} running={false} part={quizPart({
+      state: "output-available",
+      output: { status: "ok", jobTitle: "Engineer", company: "Acme", questionCount: 1, requested: 10 },
+    })} />);
+    expect(screen.getAllByRole("radio")[1]).toBe(radio);
+    expect(radio).toBeChecked();
+    expect(radio).toHaveFocus();
   });
 });

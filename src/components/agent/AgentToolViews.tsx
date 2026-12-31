@@ -4,6 +4,8 @@ import type { ToolUIPart } from "ai";
 import type { ComponentType, ReactNode } from "react";
 import type { AgentToolName } from "@/lib/agent/registry";
 import { AddJobBody } from "./AgentApprovalCard/AddJobBody";
+import { AgentQuizCard } from "./AgentQuizCard";
+import { QuizNotice } from "./agent-quiz-card/QuizNotice";
 import { CoverLetterStream, MatchJobStream, ReviewResumeStream } from "./AgentNestedStream";
 import { AddJobResult } from "./AgentResultCard/AddJobResult";
 import { GetResumeResult } from "./AgentResultCard/GetResumeResult";
@@ -110,10 +112,9 @@ export const AGENT_TOOL_VIEWS: Record<AgentToolName, AgentToolView> = {
     Result: ({ output }) => <AddQuestionResult output={output as AgentAddQuestionResult} />,
     outcome: addQuestionOutcome,
   },
-  // Placeholders until the quiz card is built
   start_quiz: {
-    Result: () => null,
-    Card: () => null,
+    Result: ({ output }) => <QuizNotice output={output as AgentQuizResult} />,
+    Card: AgentQuizCard,
     outcome: quizOutcome,
   },
 };

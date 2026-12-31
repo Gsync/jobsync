@@ -15,6 +15,7 @@ const chat = {
   stoppedReplies: new Map<string, string>(),
   dismissInterrupted: vi.fn(),
   toolStreams: {} as Record<string, string>,
+  quiz: { read: () => undefined },
 };
 vi.mock("@/components/agent/AgentChatProvider", () => ({
   useAgentChat: () => chat,

@@ -75,6 +75,18 @@ export function AgentToolPart(props: Props) {
       />
     ) : null;
 
+  // Every state in one place, or React remounts the card when the call ends
+  const Card = isAgentToolName(toolName) ? AGENT_TOOL_VIEWS[toolName].Card : undefined;
+  if (Card) {
+    return (
+      <Card part={part} running={props.running}>
+        {part.state.startsWith("input-") && !reached && <AgentToolRunningCard part={part} />}
+        {progress("before")}
+        {progress("after")}
+      </Card>
+    );
+  }
+
   switch (part.state) {
     case "input-streaming":
     case "input-available":

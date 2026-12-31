@@ -26,9 +26,10 @@ export function AgentChatEmptyState() {
             I can add a job to your tracker — paste a posting or type the details,
             and I&apos;ll show you what I extracted before anything is saved. I can
             also read and review your resumes, and while you&apos;re looking at a
-            job I can score how well one of them matches it or write you a cover
-            letter. I can also save interview questions, and your answers, to your
-            question bank. I can&apos;t search your existing jobs or read your tasks yet.
+            job I can score how well one of them matches it, write you a cover
+            letter or give you a technical quiz on it. I can also save interview
+            questions, and your answers, to your question bank. I can&apos;t search
+            your existing jobs or read your tasks yet.
           </>
         )}
       </p>

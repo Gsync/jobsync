@@ -73,6 +73,14 @@ it("maps start_quiz outputs to outcomes", () => {
   }
 });
 
+it("draws a quiz in one card, with a fallback result for a call without one", () => {
+  const { Card, Result, Stream } = AGENT_TOOL_VIEWS.start_quiz;
+  expect(Card).toBeDefined();
+  expect(Stream).toBeUndefined();
+  render(<Result output={{ status: "ok" }} input={{}} />);
+  expect(screen.getByText(/no longer available/)).toBeInTheDocument();
+});
+
 it("maps add_question outputs to outcomes", () => {
   const outcome = AGENT_TOOL_VIEWS.add_question.outcome!;
   const item = (status: string) => ({ index: 1, question: "Q?", status });

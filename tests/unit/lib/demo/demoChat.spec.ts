@@ -252,7 +252,7 @@ it("stops mid-reply and answers the next message normally", async () => {
   expect(toolPart(chat).state).toBe("input-available");
 
   await say(chat, "hello");
-  expect(suggestions(chat)).toHaveLength(5);
+  expect(suggestions(chat)).toHaveLength(6);
   expect(chat.status).toBe("ready");
   expect(streamedText()).toBe(cutOff);
 });
