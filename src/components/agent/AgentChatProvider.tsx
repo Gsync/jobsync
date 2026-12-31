@@ -46,6 +46,8 @@ import {
   type AgentNestedStreamData,
 } from "@/models/agent.model";
 import { toolInvalidates } from "@/lib/agent/registry";
+import { hasQuizCall } from "@/lib/quiz/parts";
+import { useQuizSessions } from "@/components/agent/agent-chat-provider/useQuizSessions";
 
 export const AGENT_CHAT_PANEL_ID = "chat";
 
@@ -196,7 +198,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
       const { delta } = part.data as AgentNestedStreamData;
       setToolStreams((prev) => ({ ...prev, [id]: (prev[id] ?? "") + delta }));
     },
-    onFinish: ({ message, isAbort, isDisconnect, isError, finishReason }) => {
+    onFinish: ({ message, messages, isAbort, isDisconnect, isError, finishReason }) => {
       const timedOut = turnTimedOutRef.current;
       turnTimedOutRef.current = false;
       const stop = replyStop(timedOut, { isAbort, isDisconnect, finishReason });
@@ -211,6 +213,9 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
       // POST, and writing to useChat's store mid-stream risks being clobbered.
       // Before the abort return: a Stop after a save must still stub it.
       if (message && consumesPaste([message])) chat.setMessages((prev) => stubConsumedPastes(prev));
+      // Also before the return, and before a queued message goes out: a call
+      // without a result would break the next request.
+      if (message) finishQuiz(message, messages);
 
       // onFinish runs from a finally block, so it fires on abort too.
       if (isAbort || isError) return;
@@ -254,11 +259,16 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   }, [chat.messages]);
 
   const streaming = chat.status === "streaming" || chat.status === "submitted";
+  const { finish: finishQuiz, reset: resetQuizzes, ...quiz } = useQuizSessions({
+    messages: chat.messages, setMessages: chat.setMessages, stop: chat.stop, streaming, demoMode,
+  });
   // For the callbacks below, which must see the latest status without being
   // recreated on every token.
   const streamingRef = useRef(streaming);
+  const quizReplyRef = useRef(false);
   useLayoutEffect(() => {
     streamingRef.current = streaming;
+    quizReplyRef.current = hasQuizCall(chat.messages.at(-1));
   });
 
   // Every close path funnels through here — the X button, Escape, rail
@@ -267,10 +277,13 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
   const close = useCallback(() => {
     if (streamingRef.current) {
       chat.stop();
-      setInterruptedTurn(true);
+      // A stopped quiz is finished, and Continue would replace it
+      setInterruptedTurn(!quizReplyRef.current);
       // The one abort the user gets no on-screen signal for — the panel they
       // would have read it in is the thing that just went away.
-      toastInfo("Generation stopped. Reopen the assistant to continue.");
+      toastInfo(quizReplyRef.current
+        ? "Quiz stopped. The questions that arrived are kept."
+        : "Generation stopped. Reopen the assistant to continue.");
     }
     setIsOpen(false);
     releaseRail(AGENT_CHAT_PANEL_ID);
@@ -340,11 +353,12 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     setInterruptedTurn(false);
     setComposerNonce((n) => n + 1);
     setToolStreams({});
+    resetQuizzes();
     setStoppedReplies(new Map());
     setQueued(undefined);
     // Clearing an idle conversation aborted nothing worth reporting.
     if (wasStreaming) toastInfo("Conversation cleared and generation stopped.");
-  }, [chat, demoMode]);
+  }, [chat, demoMode, resetQuizzes]);
 
   const approvalPending = useMemo(
     () => hasPendingApproval(chat.messages),
@@ -454,6 +468,7 @@ function useAgentChatValue(initialMessages: UIMessage[]) {
     busy,
     messages: chat.messages,
     toolStreams,
+    quiz,
     jobWrites,
     questionWrites,
     status: chat.status,

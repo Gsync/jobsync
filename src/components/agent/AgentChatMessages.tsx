@@ -17,6 +17,7 @@ import { HeldQuestionChoices, HeldQuestionFallback } from "@/components/agent/ag
 import { hasCapabilities, heldAfterSilence, unresolvedHeld } from "@/components/agent/agent-chat-messages/heldQuestions";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { resolvePastedText } from "@/lib/agent/memory/paste";
+import { hasQuizCall } from "@/lib/quiz/parts";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import {
@@ -65,6 +66,8 @@ function showThinking(messages: UIMessage[], status: string): boolean {
   if (!tail) return true;
   if (tail.type === "text") return tail.text.trim().length === 0;
   if (!isStaticToolUIPart(tail)) return true;
+  // A row under a quiz would move it when the stream closes
+  if (tail.type === "tool-start_quiz") return false;
   switch (tail.state) {
     // The running card spins for these two.
     case "input-streaming":
@@ -122,10 +125,11 @@ export function AgentChatMessages() {
   const [dismissed, setDismissed] = useState(false);
 
   const pastedText = resolvePastedText(messages);
-  const showContinue =
-    !dismissed && (interruptedTurn || endsAwaitingReply(messages, status));
-  const inFlight = status === "streaming" || status === "submitted";
   const last = messages.at(-1);
+  // Continue would replace a quiz and lose its answers
+  const showContinue =
+    !dismissed && !hasQuizCall(last) && (interruptedTurn || endsAwaitingReply(messages, status));
+  const inFlight = status === "streaming" || status === "submitted";
   const directTool = pendingDirectTool(messages, status);
   const thinking = showThinking(messages, status);
   const held = status === "ready" && !interruptedTurn && !showContinue && last?.role === "assistant" &&

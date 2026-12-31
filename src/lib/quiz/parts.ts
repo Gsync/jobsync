@@ -16,6 +16,10 @@ function findPart(message: UIMessage, type: string, toolCallId: string): DataPar
   return (message.parts as DataPart[]).find((part) => part.type === type && part.id === toolCallId);
 }
 
+export function hasQuizCall(message?: UIMessage): boolean {
+  return !!message?.parts.some((part) => part.type === "tool-start_quiz");
+}
+
 export function quizPartOf(message: UIMessage, toolCallId: string): QuizPartData | undefined {
   const part = findPart(message, QUIZ_PART_TYPE, toolCallId);
   return part && dataOf(part, QuizPartSchema);
