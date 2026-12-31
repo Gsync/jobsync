@@ -1,6 +1,6 @@
 import {
   AGENT_ADD_JOB_INTRO, AGENT_PASTE_ONLY_USER_MESSAGE, agentChatSystemPrompt, historicalPageHint,
-  buildPasteContextMessage,
+  buildPasteContextMessage, livePageHint,
 } from '../../src/lib/agent/prompt';
 import { toJobDetailsResult } from '../../src/lib/agent/steps/jobDetails';
 import { APP_CONSTANTS } from '../../src/lib/constants';
@@ -11,6 +11,7 @@ import type { JobResponse } from '../../src/models/job.model';
 import type { SaveQuestionResult } from '../../src/models/question.model';
 
 import { longHistory } from './longHistory';
+import { quizResult } from './quizHistory';
 
 type Message = Record<string, unknown>;
 
@@ -243,6 +244,20 @@ function matchTurn(providerId: string): Message[] {
   ];
 }
 
+// A finished quiz with two misses, summarised as the route does
+function quizTurn(providerId: string): Message[] {
+  return [
+    {
+      role: 'assistant', content: null, reasoning_content: '',
+      tool_calls: [{
+        id: 'call_start_quiz_1', type: 'function',
+        function: { name: 'start_quiz', arguments: toolArguments({}, providerId) },
+      }],
+    },
+    { role: 'tool', tool_call_id: 'call_start_quiz_1', content: JSON.stringify(quizResult()) },
+  ];
+}
+
 const DEADLINE = 'Applications close 12 December 2026.';
 
 const EVAL_JOB = {
@@ -362,6 +377,7 @@ export default function prompt({
   if (vars.priorResumeSelection) messages.push(...resumeSelectionTurn(providerId));
   if (vars.priorNoJob) messages.push(...noJobTurn(providerId));
   if (vars.priorMatch) messages.push(...matchTurn(providerId));
+  if (vars.priorQuiz) messages.push(...quizTurn(providerId));
   if (vars.priorJobDetails) {
     messages.push(...jobDetailsTurn(vars.priorJobDetails, providerId, vars.priorAssistantReply));
   }
@@ -374,8 +390,10 @@ export default function prompt({
 
   const withPages = messages.flatMap((message, index) => {
     if (message.role !== 'user' || message === ADD_JOB_SEED) return [message];
-    const location = index === messages.length - 1 ? vars.pageLocation : vars.priorPageLocation;
-    return [message, { role: 'user', content: historicalPageHint(location) }];
+    const hint = index === messages.length - 1
+      ? livePageHint(vars.pageLocation, vars.jobPosting)
+      : historicalPageHint(vars.priorPageLocation);
+    return [message, { role: 'user', content: hint }];
   });
 
   if (!vars.jobPosting) return withPages;

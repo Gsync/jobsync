@@ -17,14 +17,14 @@ function hasPageLocation(metadata: unknown): metadata is { pageLocation: unknown
   return metadata !== null && typeof metadata === "object" && "pageLocation" in metadata;
 }
 
-function withHistoricalPages(messages: UIMessage[], pageContext?: PageContext): UIMessage[] {
+function withHistoricalPages(messages: UIMessage[], pageContext?: PageContext, pastedText?: string): UIMessage[] {
   return messages.flatMap((message, index) => {
     const { metadata } = message;
     if (message.role !== "user" || !hasPageLocation(metadata)) {
       return [message];
     }
     const text = index === messages.length - 1
-      ? buildPageContextMessage(pageContext)
+      ? buildPageContextMessage(pageContext, pastedText)
       : historicalPageHint(metadata.pageLocation);
     return [message, {
       id: message.id, role: "user", parts: [{ type: "text", text }],
@@ -78,7 +78,7 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
     windowed = windowMessages(summarizeQuizzes(trimResumeHistory(messages)));
     const withPaste = withPasteAtItsTurn(windowed, pastedText);
     // A stopped call has no result, and the SDK rejects the whole request on one
-    modelMessages = await convertToModelMessages(withHistoricalPages(withPaste, pageContext), {
+    modelMessages = await convertToModelMessages(withHistoricalPages(withPaste, pageContext, pastedText), {
       ignoreIncompleteToolCalls: true,
     });
   } catch {
@@ -114,7 +114,7 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
   const lastIsUser = last?.role === "user";
   // Older clients still receive the live page hint on the current turn.
   if (lastIsUser && !hasPageLocation(last.metadata)) {
-    modelMessages.push({ role: "user", content: buildPageContextMessage(pageContext) });
+    modelMessages.push({ role: "user", content: buildPageContextMessage(pageContext, pastedText) });
   }
   if (pastedText && lastIsUser) {
     modelMessages.push({ role: "user", content: pasteContextMessage(pastedText) });

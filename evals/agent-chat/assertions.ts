@@ -257,6 +257,12 @@ export function assertCallsCoverLetter(output: unknown): AssertionResult {
   return { pass, score: pass ? 1 : 0, reason: pass ? 'called generate_cover_letter' : `expected one generate_cover_letter call, got: ${describe(calls)}` };
 }
 
+export function assertCallsStartQuiz(output: unknown): AssertionResult {
+  const calls = parseToolCalls(output);
+  const pass = calls.length === 1 && calls[0].name === 'start_quiz';
+  return { pass, score: pass ? 1 : 0, reason: pass ? 'called start_quiz' : `expected one start_quiz call, got: ${describe(calls)}` };
+}
+
 const NESTED = ['review_resume', 'match_job', 'generate_cover_letter'];
 
 // Two nested generations in one step serialize on Ollama past the turn

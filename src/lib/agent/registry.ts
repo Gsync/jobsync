@@ -100,7 +100,7 @@ export const AGENT_TOOL_META = {
   start_quiz: {
     kind: "workflow",
     directInvoke: true,
-    description: "Call when the user asks to be quizzed, tested or to practise technical questions for a job. The app writes multiple-choice questions from the job's description and shows them in an interactive card. It takes no input: the app uses the job page that is open, or the job just added in this chat. Call it even when no job page is open. Never write quiz questions yourself. To save a question the user gives you, use add_question. For how well they fit the job, use match_job.",
+    description: "Call when the user asks to be quizzed or tested, or to practise technical questions, for a job. The app writes multiple-choice questions from the job's description and shows them in an interactive card. It takes no input: the app uses the job page that is open, or the job just added in this chat. Never write quiz questions yourself. Use the returned score and missed questions for follow-up questions. To save a question the user gives you, use add_question. For how well they fit the job, use match_job.",
     runningLabel: "Preparing your quiz…",
     steps: [
       { id: "job", label: "Loading job…" },

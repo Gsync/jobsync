@@ -605,6 +605,95 @@ tests:
       - type: javascript
         value: file://./assertions.ts:assertOneNestedCall
 
+  # start_quiz: the app picks the job, so no page is ever a reason not to call
+  - description: Quiz request on a job page - calls start_quiz
+    vars:
+      userMessage: Quiz me for this job
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsStartQuiz
+
+  - description: Test-me wording - calls start_quiz
+    vars:
+      userMessage: Test me on this role
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsStartQuiz
+
+  - description: Practise-questions wording - calls start_quiz
+    vars:
+      userMessage: Can I practise technical questions?
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsStartQuiz
+
+  # No job page is open, but the job just added counts
+  - description: Quiz after a typed add off a job page - calls start_quiz
+    vars:
+      userMessage: >-
+        Add this job: Staff Data Engineer at Helio Systems — they're hiring
+        someone to own the pipelines behind their analytics platform.
+      priorAddJob: typed
+      priorPageLocation: jobs-list
+      followUp: Quiz me
+      pageLocation: jobs-list
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsStartQuiz
+
+  # Near-misses: each belongs to one of start_quiz's neighbours
+  - description: Saves a supplied question on a job page - add_question, not start_quiz
+    vars:
+      userMessage: >-
+        Save this question: What does a database index do? My answer: it
+        speeds up reads on the indexed columns at the cost of slower writes.
+      pageLocation: job
+      expectedQuestions: 1
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsAddQuestion
+      - type: javascript
+        value: file://./assertions.ts:assertQuestionCount
+
+  - description: Fit question on a job page - match_job, not start_quiz
+    vars:
+      userMessage: Do I fit this job?
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsMatchJob
+
+  - description: Skills question on a job page - get_job_details, not start_quiz
+    vars:
+      userMessage: What skills does it want?
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertCallsGetJobDetails
+
+  - description: Explain the misses after a quiz - answers from the result, no tool call
+    vars:
+      userMessage: Quiz me for this job
+      priorQuiz: yes
+      priorPageLocation: job
+      followUp: Explain the ones I got wrong
+      pageLocation: job
+    assert:
+      - type: javascript
+        value: file://./assertions.ts:assertNoToolCall
+      - type: javascript
+        value: file://./assertions.ts:assertVisibleReply
+      - type: llm-rubric
+        value: >-
+          The reply explains both missed questions: that an unbuffered Go
+          channel send blocks until another goroutine receives, and that
+          Postgres READ COMMITTED lets a second read in the same transaction
+          see newly committed rows. It does not claim the user missed any
+          other question.
+
   # get_job_details: job facts come from the saved row, never from memory
   - description: Deadline question on a job page - calls get_job_details
     vars:

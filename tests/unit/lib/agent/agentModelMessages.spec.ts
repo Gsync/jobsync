@@ -35,9 +35,16 @@ describe("buildModelMessages", () => {
   it("appends pasted text after the page block", async () => {
     const result = await buildModelMessages({ messages: [message("user")], pastedText: "posting" });
     expect(result.ok && result.modelMessages.slice(1)).toEqual([
-      { role: "user", content: buildPageContextMessage(undefined) },
+      { role: "user", content: buildPageContextMessage(undefined, "posting") },
       { role: "user", content: expect.stringContaining("\nposting\n") },
     ]);
+  });
+
+  it("leaves the quiz out of only the current page hint while a paste is live", async () => {
+    const marked = { ...message("user"), metadata: { pageLocation: "elsewhere" } };
+    const result = await buildModelMessages({ messages: [marked, message("assistant"), marked], pastedText: "posting" });
+    const hints = result.ok ? result.modelMessages.map(m => JSON.stringify(m)).filter(m => m.includes("<page-context>")) : [];
+    expect(hints.map(hint => hint.includes("start_quiz"))).toEqual([true, false]);
   });
 
   it("says how much of a long paste the model sees", async () => {
@@ -167,7 +174,7 @@ describe("buildModelMessages", () => {
       await reply.consumeStream();
       expect(failure).toBeUndefined();
       expect(await reply.text).toBe("Sure.");
-      expect(JSON.stringify(result.modelMessages)).not.toContain(toolName);
+      expect(JSON.stringify(result.modelMessages)).not.toContain(`"toolName":"${toolName}"`);
     });
 
     it.each([

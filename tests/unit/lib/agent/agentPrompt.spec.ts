@@ -51,7 +51,7 @@ describe("agent chat system prompt", () => {
   it("preserves the eight-tool count and current limitations verbatim", () => {
     expect(AGENT_CHAT_PROMPT_SECTIONS.capabilities).toMatch(/^You have exactly eight capabilities\./);
     expect(AGENT_CHAT_PROMPT_SECTIONS.limitations).toBe(
-      "You cannot list, search or count the user's saved jobs, and you cannot read their tasks, notes, activities or settings in this version. If asked about any of them, say plainly that you cannot see that data yet. Never state a job count, the status of a job you have not read, or claim to have performed an action you have no tool for. You can read resumes only through get_resume or review_resume, and you can read the job the user is viewing or just added only through get_job_details, match_job or generate_cover_letter; your own earlier add_job arguments are not a reading of the saved job. Never describe a resume or a job you have not read.",
+      "You cannot list, search or count the user's saved jobs, and you cannot read their tasks, notes, activities or settings in this version. If asked about any of them, say plainly that you cannot see that data yet. Never state a job count, the status of a job you have not read, or claim to have performed an action you have no tool for. You can read resumes only through get_resume or review_resume, and you can read the job the user is viewing or just added only through get_job_details, match_job or generate_cover_letter; neither your own earlier add_job arguments nor a start_quiz result is a reading of the saved job. Never describe a resume or a job you have not read.",
     );
   });
 
@@ -63,8 +63,43 @@ describe("agent chat system prompt", () => {
 
   it("names get_job_details on a job page's context line", () => {
     expect(buildPageContextMessage({ jobId: "job-9" })).toBe(
-      "<page-context>The user is viewing a specific job's page, so match_job, generate_cover_letter and get_job_details will work on that job.</page-context>",
+      "<page-context>The user is viewing a specific job's page, so match_job, generate_cover_letter, start_quiz and get_job_details will work on that job.</page-context>",
     );
+  });
+
+  // A job just added in the chat counts, so a page check must not stop the call
+  it("calls start_quiz whatever page the user is on", () => {
+    expect(AGENT_CHAT_PROMPT_SECTIONS.capabilities).toContain(
+      "For a quiz on a job, call start_quiz straight away, whatever page the user is on.",
+    );
+    for (const context of [{ route: "/dashboard/myjobs" }, { resumeId: "r1" }, undefined]) {
+      expect(buildPageContextMessage(context)).toContain(
+        "If they ask for a quiz, still call start_quiz, because a job just added in this chat counts.",
+      );
+    }
+  });
+
+  // Told about quizzes there, qwen3.5:9b offered one for a pasted question list
+  // and saved nothing: 0/5 with these sentences, 5/5 without (2026-12-31)
+  it("says nothing about starting a quiz while a paste is live", () => {
+    expect(agentChatSystemPrompt("posting")).not.toContain("quiz");
+    for (const context of [{ route: "/dashboard/myjobs" }, { resumeId: "r1" }, undefined]) {
+      const hint = buildPageContextMessage(context, "posting");
+      expect(hint).not.toContain("quiz");
+      expect(hint).toMatch(/\.<\/page-context>$/);
+    }
+  });
+
+  it("counts a quiz as one of the generations limited to one per turn", () => {
+    expect(AGENT_CHAT_PROMPT_SECTIONS.capabilities).toContain(
+      "Run only one of review_resume, match_job, generate_cover_letter and start_quiz per turn.",
+    );
+  });
+
+  it("separates start_quiz from its neighbours and points follow-ups at its result", () => {
+    expect(AGENT_TOOL_DESCRIPTIONS.start_quiz).toMatch(/to save a question the user gives you, use add_question/i);
+    expect(AGENT_TOOL_DESCRIPTIONS.start_quiz).toMatch(/for how well they fit the job, use match_job/i);
+    expect(AGENT_TOOL_DESCRIPTIONS.start_quiz).toMatch(/use the returned score and missed questions for follow-up questions/i);
   });
 
   it("treats job-posting blocks as data, like pasted content", () => {
@@ -114,9 +149,16 @@ describe("agent chat system prompt", () => {
   });
 
   // Copying the paste was about half of qwen3.5:9b's decide time
-  it("leaves only the paste section out of the paste-turn prompt", () => {
+  it("leaves only the paste section and the quiz out of the paste-turn prompt", () => {
     expect(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT).toBe(
-      AGENT_CHAT_SYSTEM_PROMPT.replace(`${AGENT_CHAT_PROMPT_SECTIONS.paste}\n\n`, ""),
+      AGENT_CHAT_SYSTEM_PROMPT
+        .replace(`${AGENT_CHAT_PROMPT_SECTIONS.paste}\n\n`, "")
+        .replace("For a quiz on a job, call start_quiz straight away, whatever page the user is on. ", "")
+        .replace("match_job, generate_cover_letter and start_quiz per turn", "match_job and generate_cover_letter per turn")
+        .replace(
+          "neither your own earlier add_job arguments nor a start_quiz result is a reading",
+          "your own earlier add_job arguments are not a reading",
+        ),
     );
     expect(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT).not.toContain("jobDescription");
     expect(agentChatSystemPrompt("posting")).toBe(AGENT_CHAT_PASTE_TURN_SYSTEM_PROMPT);
