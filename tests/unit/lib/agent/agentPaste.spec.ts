@@ -338,6 +338,42 @@ describe("consumesPaste", () => {
   });
 });
 
+describe("a paste left waiting while the user clicks a button", () => {
+  const click = (id: string, toolName: string) =>
+    userMsg(id, [
+      { type: "text", text: "Add 1 to question bank" },
+      { type: "data-direct-invoke", data: { toolName, input: {} } },
+    ]);
+  const asked = [
+    userMsg("1", [pastePart("p1", "the posting")]),
+    assistantMsg("2", [{ type: "text", text: "Which resume?" }]),
+  ];
+  const added = (status: string) => assistantMsg("4", [questionPart({ items: [item(status)] })]);
+
+  it.each(["add_question", "start_quiz"])("does not count a %s click", (toolName) => {
+    const messages = [...asked, click("3", toolName), click("5", toolName), userMsg("7", [])];
+    expect(resolvePastedText(messages as any)).toBe("the posting");
+  });
+
+  it("survives adding from a quiz", () => {
+    const messages = [...asked, click("3", "add_question"), added("saved"), userMsg("5", [])];
+    expect(resolvePastedText(stubConsumedPastes(messages as any))).toBe("the posting");
+  });
+
+  it("survives an exact duplicate resolved by a merge button", () => {
+    const messages = [
+      ...asked, click("3", "add_question"), added("exists"),
+      click("5", "add_question"), added("merged"), userMsg("7", []),
+    ];
+    expect(resolvePastedText(stubConsumedPastes(messages as any))).toBe("the posting");
+  });
+
+  it("is still used up by a typed add_question", () => {
+    const messages = [...asked, userMsg("3", [{ type: "text", text: "save this one" }]), added("saved")];
+    expect(resolvePastedText(stubConsumedPastes(messages as any))).toBeUndefined();
+  });
+});
+
 describe("hasPendingApproval", () => {
   it("is true while a tool part is awaiting a response", () => {
     expect(

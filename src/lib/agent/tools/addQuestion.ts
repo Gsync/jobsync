@@ -72,10 +72,12 @@ export function buildAddQuestionTool({
   userId,
   pastedText,
   writer,
+  similarAsNew,
 }: {
   userId: string;
   pastedText?: string;
   writer: UIMessageStreamWriter;
+  similarAsNew?: boolean;
 }) {
   // Built once per request: later calls in the turn would name a different
   // last question for the same paste
@@ -99,6 +101,7 @@ export function buildAddQuestionTool({
           createdVia: APP_CONSTANTS.AGENT_CHAT_CREATED_VIA,
           // No card confirms a replace, so app-written answers stay append-only
           replaceAgentCreatedOnly: true,
+          similarAsNew,
           onStep: report,
         });
         report.finish();

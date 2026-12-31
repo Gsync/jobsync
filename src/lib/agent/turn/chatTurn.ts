@@ -120,6 +120,7 @@ export function runChatTurn(input: {
           pageContext,
           addedJobId: findChatAddedJobId(messages),
           quizRequest: call?.quiz,
+          fromQuiz: call?.fromQuiz,
           // The full chat, not the windowed copy, or old questions could repeat
           quizAsked: (jobId) => askedQuestions(messages, jobId),
           model,

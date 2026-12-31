@@ -316,3 +316,25 @@ describe("decideQuestion", () => {
     expect(decision).toMatchObject({ result: { status: "similar", hasIncomingAnswer } });
   });
 });
+
+describe("decideQuestion with similarAsNew", () => {
+  const saved = row({ id: "q-null", question: "What does `typeof null` return in JavaScript?" });
+  const decide = (question: string, similarAsNew?: boolean) =>
+    decideQuestion(item({ question, answers: ["An answer long enough."] }), matchQuestion(question, [saved]), {
+      replaceAgentCreatedOnly: true,
+      similarAsNew,
+    });
+  const similar = "What does `typeof []` return in JavaScript?";
+
+  it("holds a similar question without the flag", () => {
+    expect(decide(similar)).toMatchObject({ kind: "result", result: { status: "similar" } });
+  });
+
+  it("inserts a similar question with the flag", () => {
+    expect(decide(similar, true)).toEqual({ kind: "insert" });
+  });
+
+  it("still holds an exact match with the flag", () => {
+    expect(decide(saved.question, true)).toMatchObject({ kind: "result", result: { status: "exists" } });
+  });
+});

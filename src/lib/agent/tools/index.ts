@@ -18,6 +18,8 @@ export type AgentToolContext = {
   pageContext?: PageContext;
   addedJobId?: string;
   quizRequest?: QuizRequest;
+  // The click came from a quiz card's Add button
+  fromQuiz?: boolean;
   // Question texts already used for a job in this chat
   quizAsked: (jobId: string) => string[];
   model: LanguageModel;
@@ -79,6 +81,7 @@ const AGENT_TOOL_SERVER: Record<AgentToolName, AgentToolServerEntry> = {
       userId: ctx.userId,
       pastedText: ctx.pastedText,
       writer: ctx.writer,
+      similarAsNew: ctx.fromQuiz,
     }),
     settled: addQuestionSettled,
   },

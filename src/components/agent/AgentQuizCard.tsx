@@ -68,10 +68,11 @@ type ScreenProps = {
   act: (action: QuizAction) => void;
 };
 
-function QuizScreen({ session: { data: { questions }, progress }, view, index, output, headingRef, act }: ScreenProps) {
+function QuizScreen({ session: { data: { job, questions }, progress }, view, index, output, headingRef, act }: ScreenProps) {
   if (index === undefined) {
     return (
       <ResultsView
+        jobId={job.id}
         questions={questions}
         progress={progress}
         shortfall={shortfallOf(output)}

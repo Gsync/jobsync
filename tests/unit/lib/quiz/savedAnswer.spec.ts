@@ -2,6 +2,13 @@
 import { describe, it, expect } from "vitest";
 import { renderAnswerMarkdown } from "@/lib/questions/renderAnswer";
 import { buildQuizAnswer, fencedCode, literalMarkdown } from "@/lib/quiz/savedAnswer";
+import { saveQuestions } from "@/lib/questions/saveQuestions";
+
+const { bank } = vi.hoisted(() => ({ bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() } }));
+vi.mock("@/lib/db", () => ({ default: { question: bank } }));
+vi.mock("@/lib/jobs/resolve", () => ({
+  resolveTags: vi.fn(async () => ({ resolved: [{ id: "tag-1", label: "JavaScript", created: false }], dropped: [] })),
+}));
 
 function render(markdown: string): HTMLElement {
   const root = document.createElement("div");
@@ -73,5 +80,49 @@ describe("buildQuizAnswer", () => {
 
   it("never includes the wrong options", () => {
     expect(buildQuizAnswer(question)).not.toContain("wrong");
+  });
+});
+
+describe("saving missed quiz questions", () => {
+  const missed = (type: string, correct: string) => ({
+    question: `What does \`typeof ${type}\` return in JavaScript?`,
+    code: { text: `typeof ${type};`, language: "js" },
+    options: [correct, "wrong one", "wrong two", "wrong three"],
+    correct: 0,
+    explanation: `The rule for ${type} says so.`,
+    topic: "Types",
+    difficulty: "Easy" as const,
+    skills: ["JavaScript"],
+  });
+  const quiz = [missed("null", "`\"object\"`"), missed("undefined", "__init__"), missed("NaN", "# comment")];
+
+  it("saves three similar misses as three entries, as written", async () => {
+    bank.findMany.mockResolvedValue([
+      {
+        id: "old",
+        question: "What does `typeof []` return in JavaScript?",
+        answer: "<p>object</p>",
+        createdVia: "chat",
+        tags: [],
+      },
+    ]);
+    const results = await saveQuestions(
+      quiz.map((q) => ({ question: q.question, answer: buildQuizAnswer(q), tags: q.skills })),
+      "user-1",
+      { createdVia: "chat", replaceAgentCreatedOnly: true, similarAsNew: true },
+    );
+
+    expect(results.map((r) => r.status)).toEqual(["saved", "saved", "saved"]);
+    expect(bank.create).toHaveBeenCalledTimes(3);
+    bank.create.mock.calls.forEach(([{ data }], i) => {
+      expect(data.tags).toEqual({ connect: [{ id: "tag-1" }] });
+      const root = document.createElement("div");
+      root.innerHTML = data.answer;
+      expect(root.querySelector("pre code")?.textContent).toBe(`${quiz[i].code.text}\n`);
+      const shown = quiz[i].options[0].replace(/`/g, "");
+      expect(root.querySelector("p")?.textContent).toBe(`Answer: ${shown}`);
+      expect(root.textContent).toContain(quiz[i].explanation);
+      expect(root.textContent).not.toContain("wrong");
+    });
   });
 });

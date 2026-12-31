@@ -123,7 +123,7 @@ function decideMerge(
 export function decideQuestion(
   item: PreparedQuestion,
   match: QuestionMatch,
-  options: { replaceAgentCreatedOnly: boolean },
+  options: { replaceAgentCreatedOnly: boolean; similarAsNew?: boolean },
 ): QuestionDecision {
   const base = { index: item.index, question: item.question };
   if (item.notSameAs?.length && item.mergeInto) {
@@ -141,7 +141,7 @@ export function decideQuestion(
       result: { ...base, status: "exists", existing: { id, question, hasAnswer: hasAnswer(answer), canReplace } },
     };
   }
-  if (match.candidates.length === 0) return { kind: "insert" };
+  if (match.candidates.length === 0 || options.similarAsNew) return { kind: "insert" };
   const rejected = new Set(item.notSameAs ?? []);
   if (match.candidates.every((c) => rejected.has(c.id))) return { kind: "insert" };
   const candidates = heldCandidates(match, options.replaceAgentCreatedOnly);

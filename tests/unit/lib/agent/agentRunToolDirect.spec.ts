@@ -3,7 +3,7 @@ import { z } from "zod";
 import { directCallFor, reasonlessCancelFor, recordToolProgress, runToolDirect } from "@/lib/agent/turn/runToolDirect";
 import { buildAddQuestionTool } from "@/lib/agent/tools/addQuestion";
 import type { AgentToolName } from "@/lib/agent/registry";
-import { AGENT_TOOL_PROGRESS_PART_TYPE, directInvokeParts, heldQuestionInvokeParts, quizInvokeParts } from "@/models/agent.model";
+import { AGENT_TOOL_PROGRESS_PART_TYPE, directInvokeParts, heldQuestionInvokeParts, quizInvokeParts, quizSaveInvokeParts } from "@/models/agent.model";
 
 const { bank } = vi.hoisted(() => ({ bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ default: { question: bank } }));
@@ -167,6 +167,37 @@ describe("a quiz click", () => {
   it("reads a request for start_quiz only", () => {
     const parts = [{ type: "data-direct-invoke", data: { toolName: "match_job", input: {}, jobId: "job-1", more: true } }];
     expect(callOf(parts)).not.toHaveProperty("quiz");
+  });
+});
+
+describe("a quiz save click", () => {
+  const questions = [{ question: "Why Postgres?", answer: "Joins and constraints." }];
+  const clickData = (data: Record<string, unknown>) =>
+    ({ id: "k1", role: "user", parts: [{ type: "data-direct-invoke", data }] }) as UIMessage;
+
+  it("marks the held-question shape as coming from a quiz", () => {
+    expect(quizSaveInvokeParts("Add 1 to question bank", questions, "click_1")).toEqual([
+      { type: "text", text: "Add 1 to question bank" },
+      { type: "data-direct-invoke", data: {
+        toolName: "add_question", toolCallId: "click_1", input: { questions }, fromQuiz: true,
+      } },
+    ]);
+  });
+
+  it("is read beside the input", () => {
+    const call = directCallFor({ id: "k1", role: "user", parts: quizSaveInvokeParts("Add", questions, "click_1") });
+    expect(call).toMatchObject({ toolName: "add_question", toolCallId: "click_1", fromQuiz: true });
+  });
+
+  it("is not read from the input", () => {
+    const input = { questions, fromQuiz: true, similarAsNew: true };
+    expect(directCallFor(clickData({ toolName: "add_question", toolCallId: "click_1", input })))
+      .not.toHaveProperty("fromQuiz");
+  });
+
+  it("is read for add_question only", () => {
+    expect(directCallFor(clickData({ toolName: "match_job", input: {}, fromQuiz: true })))
+      .not.toHaveProperty("fromQuiz");
   });
 });
 

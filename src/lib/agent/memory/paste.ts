@@ -1,6 +1,7 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
 import {
+  AGENT_DIRECT_INVOKE_PART_TYPE,
   isAgentPastePart,
   type AgentAddJobResult,
   type AgentAddQuestionResult,
@@ -10,6 +11,16 @@ import type { SaveQuestionResult } from "@/models/question.model";
 
 // Client-safe by design: no node:crypto here. truncateForModel lives in
 // paste.server.ts so the composer and transcript can import these helpers.
+
+const BUTTON_TOOLS: readonly unknown[] = ["start_quiz", "add_question"];
+
+// A quiz or held-question button, not something the user said
+function isButtonClick(message: UIMessage | undefined): boolean {
+  if (message?.role !== "user") return false;
+  return (message.parts ?? []).some((part) =>
+    part.type === AGENT_DIRECT_INVOKE_PART_TYPE &&
+    BUTTON_TOOLS.includes((part as { data?: { toolName?: unknown } }).data?.toolName));
+}
 
 // Newest unconsumed paste wins, but only while it is recent. A paste is only
 // marked consumed by a successful create, so a paste the user moved past —
@@ -25,7 +36,7 @@ export function resolvePastedText(messages: UIMessage[]): string | undefined {
   let userMessagesSeen = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message?.role === "user") {
+    if (message?.role === "user" && !isButtonClick(message)) {
       userMessagesSeen++;
       if (
         userMessagesSeen > APP_CONSTANTS.AGENT_CHAT_PASTE_ACTIVE_USER_MESSAGES
@@ -81,7 +92,10 @@ export function findConsumingWrite(
 ): { label: string; messageIndex: number } | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i]?.parts ?? [];
+    // An add from a button never read the paste
+    const clicked = isButtonClick(messages[i - 1]);
     for (let j = parts.length - 1; j >= 0; j--) {
+      if (clicked && parts[j]!.type === "tool-add_question") continue;
       const label = consumingLabel(parts[j]!);
       if (label) return { label, messageIndex: i };
     }

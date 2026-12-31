@@ -57,6 +57,21 @@ export function heldQuestionInvokeParts(
   ];
 }
 
+// A quiz card's add: a held-question click that also saves similar questions
+export function quizSaveInvokeParts(
+  text: string,
+  questions: SaveQuestionInput[],
+  toolCallId: string,
+): UIMessage["parts"] {
+  return [
+    { type: "text", text },
+    {
+      type: AGENT_DIRECT_INVOKE_PART_TYPE,
+      data: { toolName: "add_question", toolCallId, input: { questions }, fromQuiz: true },
+    },
+  ];
+}
+
 // Fixed copy for a held-question click the server could not run as sent
 export const HELD_CHOICE_FAILED_TEXT = "This choice couldn't be applied. Reply with what you'd like to do.";
 export const HELD_CHOICE_STALE_TARGET_TEXT =

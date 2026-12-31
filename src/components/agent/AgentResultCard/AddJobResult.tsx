@@ -1,8 +1,27 @@
 "use client";
 
 import Link from "next/link";
+import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { Badge } from "@/components/ui/badge";
-import type { AgentAddJobResult } from "@/models/agent.model";
+import { Button } from "@/components/ui/button";
+import { quizInvokeParts, type AgentAddJobResult } from "@/models/agent.model";
+
+// The only quick way to a quiz here: suggestions show in an empty chat only
+function QuizButton({ jobId }: { jobId: string }) {
+  const { busy, preflight, sendMessage } = useAgentChat();
+  return (
+    <Button
+      className="mt-2 flex"
+      disabled={busy || !preflight.ok}
+      onClick={() => sendMessage({ parts: quizInvokeParts("Technical quiz", { jobId }) })}
+      size="sm"
+      type="button"
+      variant="outline"
+    >
+      Technical quiz
+    </Button>
+  );
+}
 
 // Composed from the tool result's STRUCTURED fields, never from
 // createJobFromNames' message string — that prose is MCP-facing protocol text
@@ -51,6 +70,7 @@ export function AddJobResult({
         >
           Open the existing job
         </Link>
+        <QuizButton jobId={output.duplicateOf.id} />
       </div>
     );
   }
@@ -94,6 +114,7 @@ export function AddJobResult({
           )}
         </p>
       )}
+      {output.jobId && <QuizButton jobId={output.jobId} />}
     </div>
   );
 }

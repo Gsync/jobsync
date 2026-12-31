@@ -1,10 +1,15 @@
 import type { Ref } from "react";
+import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { AnswerReview } from "@/components/agent/agent-quiz-card/AnswerReview";
+import { MissedQuestions } from "@/components/agent/agent-quiz-card/MissedQuestions";
 import { Button } from "@/components/ui/button";
+import { useDemoMode } from "@/context/DemoContext";
 import { quizScore, retryRound, type QuizAction } from "@/lib/quiz/progress";
+import { quizInvokeParts } from "@/models/agent.model";
 import type { QuizProgress, QuizQuestion } from "@/models/quiz.model";
 
 type Props = {
+  jobId: string;
   questions: readonly QuizQuestion[];
   progress: QuizProgress;
   shortfall?: string;
@@ -12,7 +17,9 @@ type Props = {
   act: (action: QuizAction) => void;
 };
 
-export function ResultsView({ questions, progress, shortfall, headingRef, act }: Props) {
+export function ResultsView({ jobId, questions, progress, shortfall, headingRef, act }: Props) {
+  const { busy, preflight, sendMessage } = useAgentChat();
+  const demoMode = useDemoMode();
   const { correct, answered } = quizScore(progress, questions);
   const canRetry = retryRound(progress, questions).length > 0;
 
@@ -37,7 +44,19 @@ export function ResultsView({ questions, progress, shortfall, headingRef, act }:
             Retry missed
           </Button>
         )}
+        {!demoMode && (
+          <Button
+            disabled={busy || !preflight.ok}
+            onClick={() => sendMessage({ parts: quizInvokeParts("5 more questions", { jobId, more: true }) })}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            5 more questions
+          </Button>
+        )}
       </div>
+      <MissedQuestions questions={questions} progress={progress} act={act} />
       <div>
         <h4 className="mb-1 font-semibold">Review answers</h4>
         {progress.answers.map(({ q, pick }, i) => (

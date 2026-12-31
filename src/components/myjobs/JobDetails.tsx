@@ -86,6 +86,7 @@ function JobDetails({
     sendMessage,
     approvalPending,
     busy: chatBusy,
+    quiz,
   } = useAgentChat();
   const [showClearChatConfirm, setShowClearChatConfirm] = useState(false);
   const [pendingChatParts, setPendingChatParts] = useState<UIMessage["parts"]>([]);
@@ -144,7 +145,7 @@ function JobDetails({
   };
 
   const requestChat = (parts: UIMessage["parts"]) => {
-    if (approvalPending) {
+    if (approvalPending || quiz.atRisk) {
       setPendingChatParts(parts);
       setShowClearChatConfirm(true);
       return;
@@ -397,8 +398,9 @@ function JobDetails({
           <AlertDialogHeader>
             <AlertDialogTitle>Clear the assistant conversation?</AlertDialogTitle>
             <AlertDialogDescription>
-              A job is waiting for your approval in the assistant. Starting this
-              clears the conversation, and that job will not be saved.
+              {approvalPending
+                ? "A job is waiting for your approval in the assistant. Starting this clears the conversation, and that job will not be saved."
+                : "Your quiz is unfinished or has missed questions you haven't added. Starting this clears the conversation and the quiz."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

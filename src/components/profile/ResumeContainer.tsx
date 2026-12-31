@@ -51,6 +51,7 @@ function ResumeContainer({
     sendMessage,
     clear: clearChat,
     approvalPending,
+    quiz,
   } = useAgentChat();
   const [showClearChatConfirm, setShowClearChatConfirm] = useState(false);
   const parsedReviewData = useMemo(() => {
@@ -121,7 +122,7 @@ function ResumeContainer({
   };
 
   const onReviewClick = () => {
-    if (approvalPending) {
+    if (approvalPending || quiz.atRisk) {
       setShowClearChatConfirm(true);
       return;
     }
@@ -312,6 +313,7 @@ function ResumeContainer({
       />
 
       <ClearChatBeforeReviewDialog
+        approvalPending={approvalPending}
         open={showClearChatConfirm}
         onOpenChange={setShowClearChatConfirm}
         onConfirm={() => void startReview()}
