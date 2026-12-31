@@ -2,6 +2,7 @@ import "server-only";
 
 import { convertToModelMessages, type ModelMessage, type UIMessage } from "ai";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { summarizeQuizzes } from "@/lib/quiz/modelSummary";
 import { isAgentPastePart, omitHistoricalJobDescription, omitHistoricalResumeText, type PageContext } from "@/models/agent.model";
 import {
   AGENT_PASTE_ONLY_USER_MESSAGE,
@@ -74,9 +75,12 @@ export async function buildModelMessages({ messages, pageContext, pastedText }: 
 
   let modelMessages;
   try {
-    windowed = windowMessages(trimResumeHistory(messages));
+    windowed = windowMessages(summarizeQuizzes(trimResumeHistory(messages)));
     const withPaste = withPasteAtItsTurn(windowed, pastedText);
-    modelMessages = await convertToModelMessages(withHistoricalPages(withPaste, pageContext));
+    // A stopped call has no result, and the SDK rejects the whole request on one
+    modelMessages = await convertToModelMessages(withHistoricalPages(withPaste, pageContext), {
+      ignoreIncompleteToolCalls: true,
+    });
   } catch {
     return { ok: false };
   }
