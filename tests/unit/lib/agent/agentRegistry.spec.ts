@@ -2,6 +2,7 @@ import {
   AGENT_CHAT_TERMINAL_TOOLS,
   AGENT_TOOL_META,
   AGENT_TOOL_NAMES,
+  isDirectInvokeTool,
   toolInvalidates,
 } from "@/lib/agent/registry";
 import {
@@ -15,7 +16,7 @@ import { APP_CONSTANTS } from "@/lib/constants";
 describe("agent tool metadata", () => {
   it("preserves the model's tool order", () => {
     expect(AGENT_TOOL_NAMES).toEqual([
-      "add_job", "get_resume", "get_job_details", "review_resume", "match_job", "generate_cover_letter", "add_question",
+      "add_job", "get_resume", "get_job_details", "review_resume", "match_job", "generate_cover_letter", "add_question", "start_quiz",
     ]);
   });
 
@@ -38,6 +39,12 @@ describe("agent tool metadata", () => {
       if (meta.kind !== "workflow") continue;
       expect(meta.steps.map((step) => step.id)).toContain("generate");
     }
+  });
+
+  it("lets a button run start_quiz, which refreshes nothing because it saves nothing", () => {
+    expect(isDirectInvokeTool("start_quiz")).toBe(true);
+    expect(toolInvalidates("start_quiz")).toEqual([]);
+    expect(AGENT_TOOL_META.start_quiz.steps.map((step) => step.id)).toEqual(["job", "generate"]);
   });
 
   it("gives get_resume no steps", () => {
@@ -84,6 +91,7 @@ describe("agent tool server map", () => {
       provider: "ollama",
       writer: { write() {}, merge() {}, onError: undefined },
       nestedGuard: { running: false, elapsedMs: 0 },
+      quizAsked: () => [],
     });
     expect(Object.keys(tools)).toEqual(AGENT_TOOL_NAMES);
     for (const tool of Object.values(tools)) expect(tool).not.toHaveProperty("needsApproval");

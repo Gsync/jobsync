@@ -1,6 +1,6 @@
 import "server-only";
 
-import { streamText, type LanguageModel, type UIMessageStreamWriter } from "ai";
+import { streamText, type FinishReason, type LanguageModel, type UIMessageStreamWriter } from "ai";
 import { AGENT_NESTED_STREAM_PART_TYPE } from "@/models/agent.model";
 import {
   genAiRequestAttrs,
@@ -22,7 +22,7 @@ import type { AiUsageFeature } from "@/models/aiUsage.model";
 
 export type NestedGenerationResult =
   | { status: "ok"; text: string }
-  | { status: "incomplete" }
+  | { status: "incomplete"; finishReason: FinishReason }
   | { status: "busy" }
   | { status: "failed"; timedOut?: true };
 
@@ -54,6 +54,9 @@ type NestedGenerationArgs = {
   // Called once the guard accepts the call, so a "busy" rejection never
   // announces a generation that did not start.
   report: (step: "generate") => void;
+  // Takes the text in place of the transcript stream, as it arrives, so a
+  // caller keeps what it has read when the call is cut off.
+  onDelta?: (delta: string) => void;
 };
 
 /**
@@ -81,6 +84,7 @@ export async function runNestedGeneration({
   userId,
   attrs,
   report,
+  onDelta,
 }: NestedGenerationArgs): Promise<NestedGenerationResult> {
   // Started before the guard check so a rejected call is visible too — "busy"
   // is exactly the outcome you go looking for when a review never appeared.
@@ -162,6 +166,10 @@ export async function runNestedGeneration({
       for await (const delta of sub.textStream) {
         tracker.markFirstToken();
         text += delta;
+        if (onDelta) {
+          onDelta(delta);
+          continue;
+        }
         writer.write({
           type: AGENT_NESTED_STREAM_PART_TYPE,
           id: toolCallId,
@@ -188,7 +196,7 @@ export async function runNestedGeneration({
         endGeneration("incomplete", genAiResponseAttrs(
           PHOENIX_ENABLED ? { usage: tokens, finishReason, text } : { finishReason },
         ));
-        return { status: "incomplete" };
+        return { status: "incomplete", finishReason };
       }
 
       endGeneration("ok", genAiResponseAttrs({ usage: tokens, finishReason, text }));

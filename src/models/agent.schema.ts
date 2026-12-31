@@ -91,6 +91,9 @@ export const AgentCoverLetterSchema = z.object({
 
 export type AgentCoverLetterInput = z.infer<typeof AgentCoverLetterSchema>;
 
+// Empty on purpose: the server picks the job, and the model never supplies one
+export const AgentStartQuizSchema = z.object({});
+
 // Item derived from the MCP shape, never restated; userId is a closure param
 export const AgentAddQuestionSchema = z.object({
   questions: z

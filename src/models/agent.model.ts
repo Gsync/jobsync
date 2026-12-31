@@ -31,6 +31,17 @@ export function directInvokeParts(
   ];
 }
 
+// A quiz button's own job, sent beside the tool's input so the model never sees
+// a job field
+export type QuizRequest = { jobId?: string; more?: boolean };
+
+export function quizInvokeParts(text: string, request: QuizRequest): UIMessage["parts"] {
+  return [
+    { type: "text", text },
+    { type: AGENT_DIRECT_INVOKE_PART_TYPE, data: { toolName: "start_quiz", input: {}, ...request } },
+  ];
+}
+
 // A held-question click; the id lets a stale retry find its stored result
 export function heldQuestionInvokeParts(
   text: string,
@@ -329,6 +340,17 @@ export type AgentCoverLetterResult =
   | { status: "needs_selection"; resumes: { id: string; title: string }[] }
   | { status: "no_resumes" }
   | { status: "unreadable"; what: "job" | "resume"; title: string; reason: string }
+  | { status: "generation_failed"; jobTitle: string; reason: string; timedOut?: true; busy?: true };
+
+// What start_quiz returns to the model AND to the quiz card. The questions are
+// in the data-quiz part, never here, so a quiz costs the history nothing.
+// stopped is set only by the browser, for a quiz the user cut short.
+export type AgentQuizResult =
+  | { status: "ok"; jobTitle: string; company: string; questionCount: number; requested: number; stopped?: true }
+  | { status: "no_job" }
+  | { status: "job_not_found" }
+  | { status: "no_description"; jobId: string; jobTitle: string }
+  | { status: "description_too_long"; jobId: string; jobTitle: string }
   | { status: "generation_failed"; jobTitle: string; reason: string; timedOut?: true; busy?: true };
 
 export const AGENT_CHAT_RESUME_MAX_CHARS = 12_000;

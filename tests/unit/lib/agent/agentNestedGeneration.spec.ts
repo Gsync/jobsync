@@ -118,9 +118,32 @@ describe("runNestedGeneration", () => {
     async (finishReason) => {
       streamText.mockReturnValue(textStreamOf(["partial"], finishReason));
       const result = await runNestedGeneration(args());
-      expect(result).toEqual({ status: "incomplete" });
+      expect(result).toEqual({ status: "incomplete", finishReason });
     },
   );
+
+  it("hands the text to onDelta instead of streaming it to the transcript", async () => {
+    const onDelta = vi.fn();
+    const result = await runNestedGeneration({ ...args(), onDelta });
+    expect(onDelta.mock.calls).toEqual([["hello "], ["world"]]);
+    expect(writer.write).not.toHaveBeenCalled();
+    expect(result).toEqual({ status: "ok", text: "hello world" });
+  });
+
+  it("has already handed over the text that arrived before an abort", async () => {
+    const onDelta = vi.fn();
+    const rejected = Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    rejected.catch(() => {});
+    streamText.mockReturnValue({
+      textStream: (async function* () {
+        yield "partial";
+      })(),
+      finishReason: rejected,
+    });
+    const result = await runNestedGeneration({ ...args(), onDelta });
+    expect(result).toEqual({ status: "failed" });
+    expect(onDelta.mock.calls).toEqual([["partial"]]);
+  });
 
   // A rejected finishReason throws into the catch, so an abort lands on
   // "failed", not "incomplete". Do not "fix" this to match the other case.
@@ -220,7 +243,7 @@ describe("runNestedGeneration", () => {
 
     const result = await runNestedGeneration(args());
 
-    expect(result).toEqual({ status: "incomplete" });
+    expect(result).toEqual({ status: "incomplete", finishReason: "error" });
     expect(JSON.stringify(warned.mock.calls)).toContain("upstream model crashed");
   });
 

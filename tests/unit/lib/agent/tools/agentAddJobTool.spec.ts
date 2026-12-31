@@ -34,6 +34,7 @@ const toolCtx = {
   modelName: "qwen3.5:9b",
   writer: { write: () => {}, merge: () => {}, onError: undefined } as any,
   nestedGuard: { running: false, elapsedMs: 0 },
+  quizAsked: () => [],
 };
 
 describe("add_job agent tool", () => {
@@ -262,6 +263,7 @@ describe("add_job agent tool", () => {
       "match_job",
       "generate_cover_letter",
       "add_question",
+      "start_quiz",
     ]);
   });
 });

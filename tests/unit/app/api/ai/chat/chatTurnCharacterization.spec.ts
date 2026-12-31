@@ -2,7 +2,8 @@ import { asSchema, InvalidToolInputError, NoSuchToolError, type ToolSet, type UI
 import { numCtxFor } from "@/lib/ai/numCtx";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/ai/chat/route";
-import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
+import { AGENT_PASTE_PART_TYPE, quizInvokeParts, type QuizRequest } from "@/models/agent.model";
+import { APP_CONSTANTS } from "@/lib/constants";
 import { repairStringifiedInput } from "@/lib/agent/turn/repairToolInput";
 import { stubConsumedPastes } from "@/lib/agent/memory/paste";
 
@@ -41,8 +42,8 @@ vi.mock("@/lib/aiUsage/tracker", async (importOriginal) => ({
   startAiCall: startUsage,
 }));
 vi.mock("@/lib/agent/memory/paste.server", async (importOriginal) => {
-  const { truncateForModel } = await importOriginal<typeof import("@/lib/agent/memory/paste.server")>();
-  return { truncateForModel: (text: string) => truncateForModel(text, "CHARACTERIZE0001") };
+  const { truncateForModel, ...rest } = await importOriginal<typeof import("@/lib/agent/memory/paste.server")>();
+  return { ...rest, truncateForModel: (text: string) => truncateForModel(text, "CHARACTERIZE0001") };
 });
 
 type TurnArgs = {
@@ -280,13 +281,49 @@ it.each(["match_job", "generate_cover_letter"])(
   },
 );
 
-it.each(["match_job", "generate_cover_letter"])(
+it.each(["match_job", "generate_cover_letter", "start_quiz"])(
   "returns no_job directly for %s off a job page", async (toolName) => {
     const stream = await postTurn({ messages: [untitledInvoke(toolName)] });
     expect(streamText).not.toHaveBeenCalled();
     expect(stream).toContain('"status":"no_job"');
   },
 );
+
+describe("a quiz button", () => {
+  const quizClick = (request: QuizRequest) => ({ id: "go", role: "user", parts: quizInvokeParts("Technical quiz", request) });
+
+  it("uses its own job, not the open page's, with no model turn", async () => {
+    const stream = await postTurn({
+      pageContext: { route: "/dashboard/myjobs/job-1", jobId: "job-1" }, messages: [quizClick({ jobId: "job-9" })],
+    });
+    expect(streamText).not.toHaveBeenCalled();
+    expect(resolveJob.mock.calls).toEqual([["user-1", "job-9"]]);
+    expect(stream).toContain('"status":"job_not_found"');
+  });
+
+  // The windowed copy the model gets would have dropped this quiz
+  it("avoids questions from a quiz the model's history no longer holds", async () => {
+    resolveJob.mockResolvedValueOnce({ status: "ok", job: {
+      id: "job-9", description: "Build TypeScript services on Postgres. ".repeat(12),
+      JobTitle: { label: "Engineer" }, Company: { label: "Acme" },
+    } } as never);
+    streamText.mockReturnValueOnce({
+      textStream: (async function* () {})(), finishReason: Promise.resolve("other"), usage: Promise.resolve(undefined),
+    } as never);
+    const question = {
+      question: "What is a closure?", options: ["a", "b", "c", "d"], correct: 0, explanation: "Because.",
+      topic: "JS", difficulty: "Easy", skills: ["JS"],
+    };
+    const oldQuiz = { id: "a0", role: "assistant", parts: [{ type: "data-quiz", id: "q1", data: {
+      job: { id: "job-9", title: "Engineer", company: "Acme" }, target: 10, questions: [question],
+    } }, { type: "text", text: "Here is your quiz." }] };
+    const later = Array.from({ length: APP_CONSTANTS.AGENT_CHAT_HISTORY_MESSAGES + 5 }, (_, i) => user(`u${i}`, `Message ${i}`));
+    await postTurn({ messages: [user("first", "Quiz me"), oldQuiz, ...later, quizClick({ jobId: "job-9", more: true })] });
+    const { prompt } = streamText.mock.calls[0]![0] as unknown as { prompt: string };
+    expect(prompt).toContain("- What is a closure?");
+    expect(prompt).toContain("exactly 5 question blocks");
+  });
+});
 
 // A direct run has no model step, so its saved message must still replay as a
 // tool call and result for the follow-up to discuss.

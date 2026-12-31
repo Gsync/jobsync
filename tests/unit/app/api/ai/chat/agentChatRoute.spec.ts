@@ -327,6 +327,7 @@ describe("POST /api/ai/chat", () => {
       "match_job",
       "generate_cover_letter",
       "add_question",
+      "start_quiz",
     ]);
   });
 

@@ -191,11 +191,16 @@ async function generateCoverLetter(stage: Stage) {
   });
 }
 
+async function startQuiz(stage: Stage) {
+  await suggest(stage, "The technical quiz isn't available in this demo.", []);
+}
+
 // Typed by the registry, so a new button-run tool fails here until it has a script
 const TOOL_SCRIPTS: Record<DirectInvokeToolName, (stage: Stage) => Promise<void>> = {
   review_resume: reviewResume,
   match_job: matchJob,
   generate_cover_letter: generateCoverLetter,
+  start_quiz: startQuiz,
 };
 
 async function addJob({ writer, pause }: Stage) {

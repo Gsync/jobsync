@@ -3,7 +3,7 @@ import { z } from "zod";
 import { directCallFor, reasonlessCancelFor, recordToolProgress, runToolDirect } from "@/lib/agent/turn/runToolDirect";
 import { buildAddQuestionTool } from "@/lib/agent/tools/addQuestion";
 import type { AgentToolName } from "@/lib/agent/registry";
-import { AGENT_TOOL_PROGRESS_PART_TYPE, heldQuestionInvokeParts } from "@/models/agent.model";
+import { AGENT_TOOL_PROGRESS_PART_TYPE, directInvokeParts, heldQuestionInvokeParts, quizInvokeParts } from "@/models/agent.model";
 
 const { bank } = vi.hoisted(() => ({ bank: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ default: { question: bank } }));
@@ -72,6 +72,7 @@ describe("a direct call that returns after cancellation", () => {
     ["review_resume", { status: "generation_failed", title: "Engineer", reason: "The review stopped." }],
     ["match_job", { ...okReview, saved: false, saveError: "db down" }],
     ["generate_cover_letter", { status: "no_job" }],
+    ["start_quiz", { status: "ok", jobTitle: "Engineer", company: "Acme", questionCount: 4, requested: 10 }],
     ["add_job", { created: false, resolutions: [], validationError: "company: Required" }],
     ["add_question", { items: [
       { index: 0, question: "A?", status: "similar" }, { index: 1, question: "B?", status: "exists" },
@@ -129,6 +130,43 @@ describe("reasonlessCancelFor", () => {
   it("ignores a user message and no message", () => {
     expect(reasonlessCancelFor({ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] })).toBeUndefined();
     expect(reasonlessCancelFor(undefined)).toBeUndefined();
+  });
+});
+
+describe("a quiz click", () => {
+  const callOf = (parts: unknown) => directCallFor({ id: "k1", role: "user", parts } as UIMessage);
+  const clickData = (data: Record<string, unknown>) => [{ type: "data-direct-invoke", data: { toolName: "start_quiz", ...data } }];
+
+  it("sends the job beside the tool's input, never inside it", () => {
+    expect(quizInvokeParts("5 more questions", { jobId: "job-1", more: true })).toEqual([
+      { type: "text", text: "5 more questions" },
+      { type: "data-direct-invoke", data: { toolName: "start_quiz", input: {}, jobId: "job-1", more: true } },
+    ]);
+  });
+
+  it("returns the button's request beside an empty input", () => {
+    expect(callOf(quizInvokeParts("5 more questions", { jobId: "job-1", more: true }))).toMatchObject({
+      toolName: "start_quiz", input: {}, quiz: { jobId: "job-1", more: true },
+    });
+  });
+
+  it("leaves the job out when the suggestion names none", () => {
+    expect(callOf(directInvokeParts("Technical quiz", "start_quiz"))?.quiz).toEqual({});
+  });
+
+  it.each([["empty", ""], ["a number", 7], ["null", null], ["an object", { id: "job-1" }]])(
+    "turns a job id that is %s into an empty one, so it never falls back", (_label, jobId) => {
+      expect(callOf(clickData({ jobId }))?.quiz).toEqual({ jobId: "" });
+    },
+  );
+
+  it("ignores a job placed in the input", () => {
+    expect(callOf(clickData({ input: { jobId: "job-1", more: true } }))).toMatchObject({ input: {}, quiz: {} });
+  });
+
+  it("reads a request for start_quiz only", () => {
+    const parts = [{ type: "data-direct-invoke", data: { toolName: "match_job", input: {}, jobId: "job-1", more: true } }];
+    expect(callOf(parts)).not.toHaveProperty("quiz");
   });
 });
 
