@@ -1,0 +1,29 @@
+DevOps Engineer
+Tidewater Logistics | Remote (Canada)
+
+Tidewater tracks 30,000 shipping containers a day. Our platform team of four keeps 60 services running across two AWS regions, and we need one more person to share the work.
+
+Responsibilities
+- Maintain our Terraform modules and review infrastructure changes
+- Run our EKS clusters: upgrades, autoscaling, network policies, resource limits
+- Improve GitHub Actions pipelines so a change reaches production in under 20 minutes
+- Build smaller and safer Docker images, and scan them before release
+- Own monitoring and alerting with Prometheus, Alertmanager and Grafana
+- Take part in an on-call rotation (one week in five) and write blameless incident reviews
+- Manage secrets, IAM roles and least-privilege access
+
+Requirements
+- 3 to 5 years in a DevOps, SRE or platform role
+- Solid Linux administration and networking: DNS, TLS, load balancing, systemd, file permissions
+- Production Kubernetes and Helm experience
+- Terraform, including remote state, modules and drift
+- Bash and one of Python or Go for automation
+- CI/CD design, including blue-green or canary releases
+- AWS: VPC, IAM, EC2, S3, RDS, CloudWatch
+
+Bonus
+- Argo CD or Flux
+- PostgreSQL backups and failover
+- Cost optimisation
+
+We offer $115,000 - $135,000 CAD, a home office allowance and four weeks of vacation.

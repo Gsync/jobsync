@@ -1,0 +1,29 @@
+Mechanical Design Engineer
+Redstone Pump & Valve | Guelph, ON (On site)
+
+Redstone designs and builds centrifugal pumps for water treatment plants and food processing. We are hiring a mechanical design engineer to take products from concept to production with our machinists, foundry partners and test lab.
+
+Key responsibilities
+- Design pump casings, shafts, impellers and mounting frames in SolidWorks
+- Prepare detailed manufacturing drawings with GD&T to ASME Y14.5
+- Size shafts, bearings, seals, fasteners and couplings, and document the calculations
+- Run finite element analysis for stress, fatigue and vibration, and check it against hand calculations
+- Select materials and surface treatments for corrosion and wear, mainly stainless steels and cast irons
+- Support prototype builds, pressure tests and performance tests, and investigate field failures
+- Lead design reviews and DFMEA sessions
+- Work with suppliers on machining, casting and welding questions to reduce cost
+
+Qualifications
+- Bachelor's degree in mechanical engineering
+- 4+ years of design experience with rotating equipment or similar machinery
+- Strong grasp of statics, strength of materials, fluid mechanics and heat transfer
+- Working knowledge of tolerance stack-up analysis and fits
+- Understanding of pump curves, NPSH and cavitation
+- P.Eng. licence, or working towards one
+
+Assets
+- Experience with ASME B16.5 flanges or pressure vessel codes
+- Exposure to CFD
+- Familiarity with an ERP or PDM system
+
+Salary $82,000 - $98,000, RRSP matching and paid professional dues.

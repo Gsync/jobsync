@@ -105,6 +105,14 @@ export const APP_CONSTANTS = {
   // output is a single 250-400 word letter, not a multi-section analysis.
   AI_COVER_LETTER_TIMEOUT_MS: 120_000,
 
+  // Technical quiz: one deadline for the first call and the extra call that
+  // replaces dropped questions.
+  AI_QUIZ_TIMEOUT_MS: 240_000,
+  QUIZ_QUESTION_COUNT: 10,
+  QUIZ_MORE_COUNT: 5,
+  QUIZ_MAX_SKILLS: 5,
+  QUIZ_DESCRIPTION_MAX_CHARS: 50_000,
+
   // Floor for "too short to be a letter", shared by the agent tool and the
   // save action so the two cannot drift apart.
   MIN_COVER_LETTER_CHARS: 10,

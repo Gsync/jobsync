@@ -36,3 +36,9 @@ export {
   COVER_LETTER_SYSTEM_PROMPT,
   buildCoverLetterPrompt,
 } from "./cover-letter";
+
+// Technical Quiz exports
+export {
+  TECHNICAL_QUIZ_SYSTEM_PROMPT,
+  buildTechnicalQuizPrompt,
+} from "./technical-quiz";

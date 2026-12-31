@@ -1,0 +1,29 @@
+Senior Frontend Engineer
+Larkspur Health | Toronto, ON (Hybrid, 2 days on site)
+
+ABOUT THE ROLE
+Larkspur builds scheduling and messaging software used by more than 900 clinics. You will lead the frontend of our patient portal, a React and Next.js application that has to work on old phones, slow connections and with screen readers.
+
+WHAT YOU'LL DO
+- Own the architecture of the patient portal and our shared component library
+- Move remaining client-rendered pages to server rendering and streaming
+- Set performance budgets and keep Core Web Vitals in the green
+- Review code, mentor three intermediate developers and run frontend design reviews
+- Work with designers to keep the product at WCAG 2.2 AA
+
+WHAT WE'RE LOOKING FOR
+- 6+ years building production web applications
+- Expert TypeScript and modern JavaScript, including async code and the event loop
+- Deep React knowledge: hooks, rendering behaviour, state management, Suspense
+- Strong CSS: grid, flexbox, container queries, cascade layers
+- Hands-on accessibility work: semantic HTML, ARIA, keyboard and focus handling
+- Automated testing with Vitest or Jest, React Testing Library and Playwright
+- Web security basics: XSS, CSRF, content security policy, cookie settings
+
+NICE TO HAVE
+- GraphQL and client-side caching
+- Design tokens and Storybook
+- Experience with healthcare privacy rules
+
+COMPENSATION
+$150,000 - $175,000 CAD plus benefits and an annual learning budget.

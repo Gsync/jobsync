@@ -35,6 +35,7 @@
     "eval:agent-chat": "npm --prefix evals run eval:agent-chat --",
     "eval:agent-chat-latency": "npm --prefix evals run eval:agent-chat-latency --",
     "eval:match-stability": "npm --prefix evals run eval:match-stability --",
+    "eval:technical-quiz": "npm --prefix evals run eval:technical-quiz --",
     "eval:all": "npm --prefix evals run eval:all --",
     "eval:view": "npm --prefix evals run eval:view"
   },
