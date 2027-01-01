@@ -115,6 +115,11 @@ describe("checkQuizQuestion", () => {
     "Options A and D describe other languages.",
     "Option **B** follows from the spec.",
     "B is correct because the check comes first.",
+    "The correct answer is B.",
+    "The answer is C because it reads the variable.",
+    "So the right choice is (A).",
+    "The answer is **A**, since it runs first.",
+    "Answer: B, since it is a reference.",
   ])("drops an explanation that names an option by letter: %s", (explanation) => {
     expect(rejected({ explanation })).toMatch(/letter/);
   });
@@ -123,6 +128,9 @@ describe("checkQuizQuestion", () => {
     "The answer: A closure keeps a reference.",
     "An answer a user sends is validated first.",
     "C is compiled ahead of time.",
+    "The answer is A closure over the variable.",
+    "The answer is C++ because it has destructors.",
+    "The answer: B-tree indexes keep keys sorted.",
   ])("keeps an explanation that only looks like it: %s", (explanation) => {
     expect(rejected({ explanation })).toBeUndefined();
   });

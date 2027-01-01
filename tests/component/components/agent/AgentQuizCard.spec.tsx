@@ -161,6 +161,17 @@ describe("AgentQuizCard", () => {
     expect(screen.getByRole("button", { name: "View results" })).toBeInTheDocument();
   });
 
+  it("keeps the feedback on screen when Submit is double-clicked", async () => {
+    session = quiz(questions(10), { done: true });
+    render(view());
+    await userEvent.click(radio("wrong 1"));
+    await userEvent.dblClick(screen.getByRole("button", { name: "Submit" }));
+    expect(screen.getByText(/Because of reason 1/)).toBeInTheDocument();
+
+    await press("Next question");
+    expect(screen.getByText("Question 2 of 10")).toBeInTheDocument();
+  });
+
   it("waits for the next question, then shows and focuses it", async () => {
     session = quiz(questions(1));
     const { rerender } = render(view());

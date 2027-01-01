@@ -238,6 +238,23 @@ describe("agentChat actions", () => {
     });
   });
 
+  it("Clear waits for a save already running, so the save can't bring the chat back", async () => {
+    let finishRead = (_row: null) => {};
+    (prisma.chatConversation.findUnique as any).mockReturnValueOnce(
+      new Promise((resolve) => { finishRead = resolve; }),
+    );
+    const save = saveChatConversation([msg("a")] as any);
+    await vi.waitFor(() => expect(prisma.chatConversation.findUnique).toHaveBeenCalled());
+    const clear = clearChatConversation();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finishRead(null);
+    await Promise.all([save, clear]);
+
+    const [saved] = (prisma.chatConversation.upsert as any).mock.invocationCallOrder;
+    const [deleted] = (prisma.chatConversation.deleteMany as any).mock.invocationCallOrder;
+    expect(deleted).toBeGreaterThan(saved);
+  });
+
   it("every action fails closed without a session", async () => {
     (getCurrentUser as any).mockResolvedValue(null);
     expect((await getChatConversation()).success).toBe(false);

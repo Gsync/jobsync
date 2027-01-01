@@ -17,6 +17,9 @@ const {
 // Shuffling moves the options, so an explanation that says "option B" is wrong
 const NAMES_LETTER =
   /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)s?\s+[("'*`]*[A-D]\b|\b[A-D]\)? is (?:the )?(?:correct|right|wrong|incorrect)\b/;
+// "The answer is B", "Answer: B". A is also a word, so it needs an end after it
+const GIVES_LETTER =
+  /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)s?(?:\s+is:?|:)\s+[("'*`]*(?:[B-D]\b(?![-+#])|A(?=[)"'*`.,;:]|\s*$))/;
 
 const clean = (text: string) => sanitizeString(text).trim();
 const within = (text: string, min: number, max: number) => text.length >= min && text.length <= max;
@@ -59,7 +62,7 @@ export function checkQuizQuestion(
 
   const explanation = clean(raw.explanation);
   if (!explanation) return drop("no explanation");
-  if (NAMES_LETTER.test(explanation)) return drop("explanation names an option letter");
+  if (NAMES_LETTER.test(explanation) || GIVES_LETTER.test(explanation)) return drop("explanation names an option letter");
 
   const question: QuizQuestion = {
     question: text,

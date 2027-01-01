@@ -1,4 +1,4 @@
-import { useId, type Ref } from "react";
+import { useId, type MouseEvent, type Ref } from "react";
 import { CheckIcon, XIcon } from "lucide-react";
 import { AgentMarkdown } from "@/components/agent/AgentMarkdown";
 import { InlineCode } from "@/components/agent/agent-quiz-card/InlineCode";
@@ -92,7 +92,13 @@ function mainButton({ answer, pick, waiting, isLast, act }: Props) {
   if (answer === undefined) {
     return { label: "Submit", disabled: pick === undefined, onClick: () => act({ type: "submit" }) };
   }
-  return { label: isLast ? "View results" : "Next question", onClick: () => act({ type: "next" }) };
+  return {
+    label: isLast ? "View results" : "Next question",
+    // Same button as Submit: a double click there must not skip the feedback
+    onClick: (event: MouseEvent) => {
+      if (event.detail < 2) act({ type: "next" });
+    },
+  };
 }
 
 export function QuestionView(props: Props) {

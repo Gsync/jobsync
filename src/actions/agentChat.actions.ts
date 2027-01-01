@@ -147,7 +147,9 @@ export const clearChatConversation = async (): Promise<{
 
     // deleteMany, not delete: deleting a row that does not exist must not
     // throw, since Clear is the hard reset and has to always work.
-    await prisma.chatConversation.deleteMany({ where: { userId: user.id } });
+    // Queued, or a save that has read the chat would write it back.
+    await serializeByUser(user.id, () =>
+      prisma.chatConversation.deleteMany({ where: { userId: user.id } }));
 
     return { success: true };
   } catch (error) {
