@@ -16,18 +16,34 @@ const {
 
 // Shuffling moves the options, so an explanation that says "option B" is wrong
 const NAMES_LETTER =
-  /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)s?\s+[("'*`]*[A-D]\b|\b[A-D]\)? is (?:the )?(?:correct|right|wrong|incorrect)\b/;
+  /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)s?\s+[("'*`]*[A-D]\b|\b[A-D]\)?(?:,? (?:and |or )?\(?[A-D]\)?)* (?:is|are) (?:the |both |all )?(?:correct|right|wrong|incorrect)\b/;
 // "The answer is B", "Answer: B". A is also a word, so it needs an end after it
 const GIVES_LETTER =
   /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)s?(?:\s+is:?|:)\s+[("'*`]*(?:[B-D]\b(?![-+#])|A(?=[)"'*`.,;:]|\s*$))/;
+// "Both A and B", "A and C", "Option B", "All of the above"
+const REFERS_BY_LETTER =
+  /\b(?:[Bb]oth|[Ee]ither|[Nn]either|[Oo]nly|[Oo]ptions?) [A-D]\b|^[A-D](?:,? (?:and |or |& )?[A-D])+\.?$/;
+const REFERS_TO_ALL = /\b(?:all|both|any|none|neither) of (?:the above\b|(?:these|the others?)\.?$)/i;
 
 const clean = (text: string) => sanitizeString(text).trim();
 const within = (text: string, min: number, max: number) => text.length >= min && text.length <= max;
+
+// Formatting around a lone letter would hide it from the checks above
+const plainLetters = (text: string) => text.replace(/([*_`]+)([A-D])\1/g, "$2");
+
+function namesOptionLetter(explanation: string): boolean {
+  return [explanation, plainLetters(explanation)].some((text) => NAMES_LETTER.test(text) || GIVES_LETTER.test(text));
+}
+
+function refersToOption(option: string): boolean {
+  return REFERS_BY_LETTER.test(plainLetters(option)) || REFERS_TO_ALL.test(option);
+}
 
 function optionsProblem(options: string[]): string | null {
   if (options.length !== 4) return "not four options";
   if (options.some((option) => !option)) return "empty option";
   if (new Set(options).size !== options.length) return "same option twice";
+  if (options.some(refersToOption)) return "refers to another option";
   return null;
 }
 
@@ -62,7 +78,7 @@ export function checkQuizQuestion(
 
   const explanation = clean(raw.explanation);
   if (!explanation) return drop("no explanation");
-  if (NAMES_LETTER.test(explanation) || GIVES_LETTER.test(explanation)) return drop("explanation names an option letter");
+  if (namesOptionLetter(explanation)) return drop("explanation names an option letter");
 
   const question: QuizQuestion = {
     question: text,

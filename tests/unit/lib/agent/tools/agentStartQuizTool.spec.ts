@@ -180,6 +180,15 @@ describe("start_quiz agent tool", () => {
     expect(lastTexts()).toEqual(asked(2, 11));
   });
 
+  it("lists only the newest earlier questions, but still drops a repeat of an older one", async () => {
+    streams(streamOf([block(1), ...blocks(41, 50)]));
+    await run(ctx({ askedFor: () => asked(1, 40) }));
+    expect(promptOf(0).match(/- What is thing number/g)).toHaveLength(30);
+    expect(promptOf(0)).toContain(`- ${ask(40)}`);
+    expect(promptOf(0)).not.toContain(`- ${ask(10)}`);
+    expect(lastTexts()).toEqual(asked(41, 50));
+  });
+
   it("gives the second call only what is left of the time limit", async () => {
     vi.useFakeTimers();
     const timeout = vi.spyOn(AbortSignal, "timeout");

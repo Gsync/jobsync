@@ -15,7 +15,7 @@ import type { SaveQuestionResult } from "@/models/question.model";
 const BUTTON_TOOLS: readonly unknown[] = ["start_quiz", "add_question"];
 
 // A quiz or held-question button, not something the user said
-function isButtonClick(message: UIMessage | undefined): boolean {
+export function isButtonClick(message: UIMessage | undefined): boolean {
   if (message?.role !== "user") return false;
   return (message.parts ?? []).some((part) =>
     part.type === AGENT_DIRECT_INVOKE_PART_TYPE &&

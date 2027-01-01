@@ -183,6 +183,7 @@ export function AgentChatMessages() {
                 <Fragment key={part.toolCallId}>
                   <SelectedTool name={getToolName(part)} />
                   <AgentToolPart
+                    messageId={message.id}
                     part={part}
                     steps={progress.get(part.toolCallId)?.steps}
                     stepLabels={progress.get(part.toolCallId)?.labels}

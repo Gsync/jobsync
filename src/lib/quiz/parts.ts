@@ -25,9 +25,19 @@ export function quizPartOf(message: UIMessage, toolCallId: string): QuizPartData
   return part && dataOf(part, QuizPartSchema);
 }
 
+function fitsQuiz({ phase, round, answers, missed, unticked }: QuizProgress, { questions }: QuizPartData): boolean {
+  if (phase === "feedback" && answers.length === 0) return false;
+  if (answers.length > (round ?? questions).length) return false;
+  const used = [...answers.map(({ q }) => q), ...(round ?? []), ...missed, ...unticked];
+  return used.every((q) => q < questions.length);
+}
+
+// Progress that doesn't fit its quiz would break the card on every load
 export function quizProgressOf(message: UIMessage, toolCallId: string): QuizProgress | undefined {
   const part = findPart(message, QUIZ_PROGRESS_PART_TYPE, toolCallId);
-  return part && dataOf(part, QuizProgressSchema);
+  const progress = part && dataOf(part, QuizProgressSchema);
+  const quiz = progress && quizPartOf(message, toolCallId);
+  return quiz && !fitsQuiz(progress, quiz) ? undefined : progress;
 }
 
 // Every question already used for this job in the chat, so a new quiz can

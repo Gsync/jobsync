@@ -77,7 +77,7 @@ type AgentToolView = {
   Approval?: ComponentType<{ input: Record<string, unknown>; pastedText?: string }>;
   Stream?: ComponentType<{ text: string; live?: boolean }>;
   // One card for the whole call, drawn in place of Stream and Result
-  Card?: ComponentType<{ part: ToolUIPart; running: boolean; children?: ReactNode }>;
+  Card?: ComponentType<{ messageId: string; part: ToolUIPart; running: boolean; children?: ReactNode }>;
   outcome?: (output: unknown) => AgentToolOutcome;
 };
 

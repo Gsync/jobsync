@@ -30,6 +30,7 @@ function setup(
 ) {
   return render(
     <AgentToolPart
+      messageId="m1"
       part={part()}
       running={false}
       onRespond={vi.fn()}
@@ -99,7 +100,7 @@ describe("AgentToolPart", () => {
   });
 
   it("passes live while running and clears it when stopped or timed out", () => {
-    const toolProps = { part: part(), streamed: "x", onRespond: vi.fn() };
+    const toolProps = { messageId: "m1", part: part(), streamed: "x", onRespond: vi.fn() };
     const { rerender } = render(<AgentToolPart {...toolProps} running />);
     expect(screen.getByTestId("stream")).toHaveAttribute("data-live", "true");
 
@@ -180,7 +181,7 @@ describe("AgentToolPart", () => {
     const data = { job: { id: "j1", title: "Engineer", company: "Acme" }, target: 10, questions };
     vi.mocked(useAgentChat).mockImplementation(function useFakeChat() {
       const [progress, setProgress] = useState(() => newQuizProgress(10));
-      const act = (_id: string, action: QuizAction) =>
+      const act = (_messageId: string, _id: string, action: QuizAction) =>
         setProgress(reduceQuiz(progress, action, { questions, target: 10, done: false }));
       return {
         quiz: { read: () => ({ data, progress, done: false }), act },
@@ -188,7 +189,7 @@ describe("AgentToolPart", () => {
       } as any;
     });
     const quizPart = (overrides = {}) => part({ type: "tool-start_quiz", ...overrides });
-    const props = { steps: ["job", "generate"], onRespond: vi.fn() };
+    const props = { messageId: "m1", steps: ["job", "generate"], onRespond: vi.fn() };
 
     const { rerender } = render(<AgentToolPart {...props} part={quizPart()} running />);
     const radio = screen.getAllByRole("radio")[1];

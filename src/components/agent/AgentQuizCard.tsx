@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
-import type { ToolUIPart } from "ai";
+import type { ToolUIPart, UIMessage } from "ai";
 import { useAgentChat } from "@/components/agent/AgentChatProvider";
 import { QuestionView } from "@/components/agent/agent-quiz-card/QuestionView";
 import { QuizHeader } from "@/components/agent/agent-quiz-card/QuizHeader";
@@ -13,10 +13,12 @@ import {
   currentQuestion, quizScore, quizView, type QuizAction, type QuizView,
 } from "@/lib/quiz/progress";
 import { cn } from "@/lib/utils";
-import { quizInvokeParts, type AgentQuizResult } from "@/models/agent.model";
+import {
+  AGENT_DIRECT_INVOKE_PART_TYPE, quizInvokeParts, type AgentQuizResult, type QuizRequest,
+} from "@/models/agent.model";
 import type { QuizPartData } from "@/models/quiz.model";
 
-type Props = { part: ToolUIPart; running: boolean; children?: ReactNode };
+type Props = { messageId: string; part: ToolUIPart; running: boolean; children?: ReactNode };
 type Session = NonNullable<ReturnType<ReturnType<typeof useAgentChat>["quiz"]["read"]>>;
 
 // Focuses the heading when the screen changes, never on mount or on arrivals
@@ -55,7 +57,17 @@ function shortfallOf(output?: AgentQuizResult): string | undefined {
   return `${output.questionCount} questions. The AI couldn't produce the other ${missing}.`;
 }
 
-function retryRequest({ job, target }: QuizPartData) {
+// The click that asked for this quiz, when its job never loaded. An empty job
+// id is kept: dropping it would quiz the user on the open page's job.
+function clickedRequest(messages: UIMessage[], messageId: string): QuizRequest {
+  const request = messages[messages.findIndex(({ id }) => id === messageId) - 1];
+  const click = request?.parts.find((part) => part.type === AGENT_DIRECT_INVOKE_PART_TYPE);
+  if (!click) return {};
+  const { jobId, more } = (click as { data: QuizRequest }).data;
+  return { ...(jobId !== undefined && { jobId }), ...(more && { more }) };
+}
+
+function retryRequest({ job, target }: QuizPartData): QuizRequest {
   return { jobId: job.id, ...(target === APP_CONSTANTS.QUIZ_MORE_COUNT && { more: true }) };
 }
 
@@ -105,9 +117,9 @@ function QuizScreen({ session: { data: { job, questions }, progress }, view, ind
 }
 
 // One card for the whole call, so finishing never remounts the question
-export function AgentQuizCard({ part, children }: Props) {
+export function AgentQuizCard({ messageId, part, children }: Props) {
   const { quiz, messages, busy, preflight, sendMessage } = useAgentChat();
-  const session = quiz.read(part.toolCallId);
+  const session = quiz.read(messageId, part.toolCallId);
   const output = part.state === "output-available" ? (part.output as AgentQuizResult) : undefined;
   const { view, key, index } = screenOf(session);
   const headingRef = useFocusOnChange(key);
@@ -117,13 +129,11 @@ export function AgentQuizCard({ part, children }: Props) {
   const errored = part.state === "output-error";
   const failed = !hasQuestions && (errored || output?.status === "generation_failed");
   const stopped = output?.status === "ok" && output.stopped;
-  const onLastMessage = !!messages.at(-1)?.parts.some(
-    (other) => "toolCallId" in other && other.toolCallId === part.toolCallId,
-  );
+  const onLastMessage = messages.at(-1)?.id === messageId;
 
   const tryAgain = () =>
     sendMessage({
-      parts: quizInvokeParts("Technical quiz", session ? retryRequest(session.data) : {}),
+      parts: quizInvokeParts("Technical quiz", session ? retryRequest(session.data) : clickedRequest(messages, messageId)),
     });
 
   return (
@@ -137,7 +147,7 @@ export function AgentQuizCard({ part, children }: Props) {
           index={index}
           output={output}
           headingRef={headingRef}
-          act={(action) => quiz.act(part.toolCallId, action)}
+          act={(action) => quiz.act(messageId, part.toolCallId, action)}
         />
       ) : (
         <>

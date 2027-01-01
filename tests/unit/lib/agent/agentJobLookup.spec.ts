@@ -166,6 +166,18 @@ describe("findChatAddedJobId", () => {
     },
   );
 
+  it.each(["start_quiz", "add_question"])("does not count a %s click", (toolName) => {
+    const click = (id: string) => ({
+      id, role: "user", parts: [{ type: "data-direct-invoke", data: { toolName, input: {} } }],
+    }) as unknown as UIMessage;
+    const messages = [
+      assistant("a1", created("job-1")),
+      ...["c1", "c2", "c3", "c4", "c5"].map(click),
+      user("u1"),
+    ];
+    expect(findChatAddedJobId(messages)).toBe("job-1");
+  });
+
   it("finds an add followed by 5 user messages", () => {
     const messages = [
       assistant("a1", created("job-1")),

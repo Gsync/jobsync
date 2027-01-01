@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { UIMessage } from "ai";
 import { AgentToolPart } from "@/components/agent/AgentToolPart";
 import { newQuizProgress, reduceQuiz, type QuizAction } from "@/lib/quiz/progress";
 import { quizInvokeParts } from "@/models/agent.model";
@@ -11,6 +12,7 @@ type Session = { data: QuizPartData; progress: QuizProgress; done: boolean };
 const sendMessage = vi.fn();
 let session: Session | undefined;
 let isLastMessage = true;
+let request: UIMessage["parts"] = [];
 let busy = false;
 let preflight = { checked: true, ok: true };
 
@@ -21,14 +23,14 @@ function useFakeChat() {
   return {
     quiz: {
       read: () => session && { ...session, progress: progress! },
-      act: (_id: string, action: QuizAction) => {
+      act: (_messageId: string, _id: string, action: QuizAction) => {
         const { data: { questions, target }, done } = session!;
         setStored(reduceQuiz(progress!, action, { questions, target, done }));
       },
       banked: new Set<string>(),
     },
     messages: isLastMessage
-      ? [{ id: "m1", role: "assistant", parts: [{ type: "tool-start_quiz", toolCallId: "c1" }] }]
+      ? [{ id: "m0", role: "user", parts: request }, { id: "m1", role: "assistant", parts: [{ type: "tool-start_quiz", toolCallId: "c1" }] }]
       : [{ id: "m2", role: "user", parts: [] }],
     busy,
     preflight,
@@ -70,7 +72,7 @@ const ok = (count: number, extra: Record<string, unknown> = {}) =>
   finished({ status: "ok", jobTitle: job.title, company: job.company, questionCount: count, requested: 10, ...extra });
 
 function view(part: object = running(), steps?: string[]) {
-  return <AgentToolPart part={part as any} steps={steps} running onRespond={vi.fn()} />;
+  return <AgentToolPart messageId="m1" part={part as any} steps={steps} running onRespond={vi.fn()} />;
 }
 
 const heading = (n: number) => screen.getByRole("heading", { name: `Question text ${n}?` });
@@ -86,6 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   session = undefined;
   isLastMessage = true;
+  request = [];
   busy = false;
   preflight = { checked: true, ok: true };
 });
@@ -254,6 +257,17 @@ describe("AgentQuizCard", () => {
     expect(sendMessage).toHaveBeenCalledWith({
       parts: quizInvokeParts("Technical quiz", { jobId: "j1", more: true }),
     });
+  });
+
+  it.each([
+    ["a 5 more click", quizInvokeParts("5 more questions", { jobId: "j2", more: true }), { jobId: "j2", more: true }],
+    ["a click with an unusable job id", quizInvokeParts("Technical quiz", { jobId: "" }), { jobId: "" }],
+    ["a typed request", [{ type: "text" as const, text: "quiz me" }], {}],
+  ])("tries %s again when its job never loaded", async (_name, parts, expected) => {
+    request = parts;
+    render(view({ ...running(), state: "output-error", errorText: "x" }));
+    await press("Try again");
+    expect(sendMessage).toHaveBeenCalledWith({ parts: quizInvokeParts("Technical quiz", expected) });
   });
 
   const failure = () => finished({ status: "generation_failed", jobTitle: job.title, reason: "x" });

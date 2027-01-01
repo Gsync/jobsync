@@ -14,16 +14,19 @@ type DataPart = { type: string; id?: string };
 type LiveProgress = ReadonlyMap<string, QuizProgress>;
 type QuizSession = { data: QuizPartData; progress: QuizProgress; done: boolean };
 
+// Some providers reuse a tool call id in a later turn
+const progressKey = (message: UIMessage, toolCallId: string) => `${message.id}:${toolCallId}`;
+
 function quizIds(message: UIMessage): string[] {
   return (message.parts as DataPart[]).flatMap(({ type, id }) => (type === QUIZ_PART_TYPE && id ? [id] : []));
 }
 
 function withProgress(message: UIMessage, progress: LiveProgress): UIMessage {
-  const ids = quizIds(message).filter((id) => progress.has(id));
+  const ids = quizIds(message).filter((id) => progress.has(progressKey(message, id)));
   if (ids.length === 0) return message;
   const kept = (message.parts as DataPart[]).filter(({ type, id }) =>
     type !== QUIZ_PROGRESS_PART_TYPE || !ids.includes(id ?? ""));
-  const parts = ids.map((id) => ({ type: QUIZ_PROGRESS_PART_TYPE, id, data: progress.get(id) }));
+  const parts = ids.map((id) => ({ type: QUIZ_PROGRESS_PART_TYPE, id, data: progress.get(progressKey(message, id)) }));
   return { ...message, parts: [...kept, ...parts] as UIMessage["parts"] };
 }
 
@@ -38,7 +41,7 @@ function sessionOf(
     part.type === "tool-start_quiz" && part.toolCallId === toolCallId && part.state.startsWith("output-"));
   return {
     data,
-    progress: progress.get(toolCallId) ?? quizProgressOf(message, toolCallId) ?? newQuizProgress(data.target),
+    progress: progress.get(progressKey(message, toolCallId)) ?? quizProgressOf(message, toolCallId) ?? newQuizProgress(data.target),
     done: hasResult || !live,
   };
 }
@@ -85,8 +88,8 @@ export function useQuizSessions({ messages, setMessages, stop, streaming, demoMo
     [messages, streaming],
   );
 
-  const read = useCallback((toolCallId: string): QuizSession | undefined => {
-    const message = messages.find((other) => quizIds(other).includes(toolCallId));
+  const read = useCallback((messageId: string, toolCallId: string): QuizSession | undefined => {
+    const message = messages.find(({ id }) => id === messageId);
     return message && sessionOf(message, toolCallId, { live: isLive(message), progress });
   }, [messages, isLive, progress]);
 
@@ -98,8 +101,8 @@ export function useQuizSessions({ messages, setMessages, stop, streaming, demoMo
     void saveQuiz(message, all[index - 1]?.id ?? "");
   }, [setMessages, demoMode]);
 
-  const act = useCallback((toolCallId: string, action: QuizAction) => {
-    const message = messages.find((other) => quizIds(other).includes(toolCallId));
+  const act = useCallback((messageId: string, toolCallId: string, action: QuizAction) => {
+    const message = messages.find(({ id }) => id === messageId);
     if (!message) return;
     const live = isLive(message);
     const session = sessionOf(message, toolCallId, { live, progress: progressRef.current });
@@ -108,7 +111,7 @@ export function useQuizSessions({ messages, setMessages, stop, streaming, demoMo
     const next = reduceQuiz(session.progress, action, { questions, target, done });
     if (next === session.progress) return;
 
-    updateProgress(new Map(progressRef.current).set(toolCallId, next));
+    updateProgress(new Map(progressRef.current).set(progressKey(message, toolCallId), next));
     if (action.type === "end" && !done) void stop();
     // A live quiz is stored by finish, once its reply ends
     if (action.type === "pick" || live) return;

@@ -70,6 +70,19 @@ describe("checkQuizQuestion", () => {
     expect(rejected({ options })).toMatch(reason);
   });
 
+  it.each([
+    "Both A and B", "Both **A** and **B**", "A and C", "Neither A nor B", "Option A or B",
+    "All of the above", "None of the above.", "All of these",
+  ])("drops an option that refers to others: %s", (option) => {
+    expect(rejected({ options: ["a", "b", option, "d"] })).toMatch(/refers to another option/);
+  });
+
+  it.each([
+    "All of the rows are locked", "Both threads wait", "It loads above existing text", "All of these rows are locked",
+  ])("keeps an option that only looks like it: %s", (option) => {
+    expect(rejected({ options: ["a", "b", option, "d"] })).toBeUndefined();
+  });
+
   it("keeps options that differ only by case", () => {
     expect(rejected({ options: ["`Map`", "`map`", "`set`", "`Set`"] })).toBeUndefined();
   });
@@ -120,6 +133,10 @@ describe("checkQuizQuestion", () => {
     "So the right choice is (A).",
     "The answer is **A**, since it runs first.",
     "Answer: B, since it is a reference.",
+    "**B** is correct because of a legacy rule.",
+    "`B` is correct.",
+    "B and C are wrong.",
+    "A, C and D are all incorrect because they copy the value.",
   ])("drops an explanation that names an option by letter: %s", (explanation) => {
     expect(rejected({ explanation })).toMatch(/letter/);
   });
@@ -131,6 +148,7 @@ describe("checkQuizQuestion", () => {
     "The answer is A closure over the variable.",
     "The answer is C++ because it has destructors.",
     "The answer: B-tree indexes keep keys sorted.",
+    "`C` and `D` are compiled ahead of time.",
   ])("keeps an explanation that only looks like it: %s", (explanation) => {
     expect(rejected({ explanation })).toBeUndefined();
   });

@@ -17,6 +17,7 @@ import {
 import type { AgentReplyStop } from "@/models/agent.model";
 
 type Props = {
+  messageId: string;
   part: ToolUIPart;
   steps?: readonly string[];
   stepLabels?: Readonly<Record<string, string>>;
@@ -79,7 +80,7 @@ export function AgentToolPart(props: Props) {
   const Card = isAgentToolName(toolName) ? AGENT_TOOL_VIEWS[toolName].Card : undefined;
   if (Card) {
     return (
-      <Card part={part} running={props.running}>
+      <Card messageId={props.messageId} part={part} running={props.running}>
         {part.state.startsWith("input-") && !reached && <AgentToolRunningCard part={part} />}
         {progress("before")}
         {progress("after")}

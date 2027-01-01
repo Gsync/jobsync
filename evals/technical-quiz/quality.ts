@@ -49,7 +49,7 @@ async function* postForLines(name: string, url: string, headers: Record<string, 
   const decoder = new TextDecoder();
   let buffer = '';
   for await (const bytes of res.body!) {
-    const lines = (buffer + decoder.decode(bytes, { stream: true })).split('\n');
+    const lines = (buffer + decoder.decode(bytes, { stream: true })).split(/\r?\n/);
     buffer = lines.pop()!;
     yield* lines.filter((line) => line.trim());
   }

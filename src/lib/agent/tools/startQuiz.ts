@@ -83,7 +83,9 @@ export function buildStartQuizTool(ctx: StartQuizContext) {
           prompt: buildTechnicalQuizPrompt({
             jobText,
             count: target - quiz.accepted.length,
-            asked: [...asked, ...quiz.accepted.map((question) => question.question)],
+            // The collector still checks repeats against all of them
+            asked: [...asked, ...quiz.accepted.map((question) => question.question)]
+              .slice(-APP_CONSTANTS.QUIZ_PROMPT_ASKED_MAX),
           }),
           temperature: TEMPERATURES.ANALYSIS,
           numCtx: numCtxFor("chat_nested"),

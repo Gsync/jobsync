@@ -108,6 +108,9 @@ function scriptRoute() {
   };
 }
 
+// The message each test puts its quiz in
+const messageOf = (callId: string) => (callId === "new" ? "a-new" : "a1");
+
 function setup(initialMessages: UIMessage[] = [], { demoMode = false } = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <DemoProvider enabled={demoMode}>
@@ -127,9 +130,9 @@ function setup(initialMessages: UIMessage[] = [], { demoMode = false } = {}) {
   return {
     chat,
     send,
-    quiz: (id = "new") => chat().quiz.read(id),
+    quiz: (id = "new") => chat().quiz.read(messageOf(id), id),
     run: async (id: string, ...actions: QuizAction[]) => {
-      for (const action of actions) await act(async () => chat().quiz.act(id, action));
+      for (const action of actions) await act(async () => chat().quiz.act(messageOf(id), id, action));
     },
     ready: () => waitFor(() => expect(chat().status).toBe("ready")),
     message: (id: string) => chat().messages.find((message) => message.id === id)!,
@@ -189,9 +192,21 @@ describe("quizzes in AgentChatProvider", () => {
     expect(saveQuizMessage).not.toHaveBeenCalled();
   });
 
+  it("keeps two quizzes apart when a provider reuses the tool call id", async () => {
+    const { chat, run, message } = setup([
+      user("u1"), savedQuiz("a1", "call_0"), user("u2"), savedQuiz("a2", "call_0"),
+    ]);
+    await run("call_0", ...answer(WRONG));
+    await act(async () => answer(RIGHT).forEach((action) => chat().quiz.act("a2", "call_0", action)));
+
+    expect(chat().quiz.read("a1", "call_0")!.progress.answers).toEqual([{ q: 0, pick: WRONG }]);
+    expect(chat().quiz.read("a2", "call_0")!.progress.answers).toEqual([{ q: 0, pick: RIGHT }]);
+    expect(lastSave()).toEqual({ message: message("a2"), afterMessageId: "u2" });
+  });
+
   it("applies two actions made before a render in order", async () => {
     const { chat, quiz } = setup([user("u1"), savedQuiz("a1", "old")]);
-    await act(async () => answer(RIGHT).forEach((action) => chat().quiz.act("old", action)));
+    await act(async () => answer(RIGHT).forEach((action) => chat().quiz.act("a1", "old", action)));
     expect(quiz("old")!.progress).toMatchObject({ phase: "feedback", answers: [{ q: 0, pick: RIGHT }] });
   });
 

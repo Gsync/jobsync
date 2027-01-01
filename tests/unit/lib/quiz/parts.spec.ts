@@ -41,6 +41,29 @@ describe("quizPartOf and quizProgressOf", () => {
   });
 });
 
+describe("quizProgressOf with progress that doesn't fit its quiz", () => {
+  const read = (over: object) => quizProgressOf(message(
+    quizPart("c1", quiz("job-1", "What is one?", "What is two?")),
+    { type: "data-quiz-progress", id: "c1", data: { ...progress, ...over } },
+  ), "c1");
+
+  it.each([
+    ["feedback with no answers", { phase: "feedback", answers: [] }],
+    ["an answer to a question past the end", { answers: [{ q: 2, pick: 0 }] }],
+    ["an answer past the last option", { answers: [{ q: 0, pick: 4 }] }],
+    ["a pick past the last option", { pick: 4 }],
+    ["a round past the end", { answers: [], round: [2] }],
+    ["more answers than the round asks", { round: [0], answers: [{ q: 0, pick: 1 }, { q: 0, pick: 1 }] }],
+    ["a miss past the end", { missed: [2] }],
+  ])("ignores %s", (_label, over) => {
+    expect(read(over)).toBeUndefined();
+  });
+
+  it("keeps a finished retry round", () => {
+    expect(read({ phase: "results", round: [1], answers: [{ q: 1, pick: 3 }], missed: [1], unticked: [1] })).toBeDefined();
+  });
+});
+
 describe("askedQuestions", () => {
   it("collects every question of that job's quizzes in the chat", () => {
     expect(askedQuestions([

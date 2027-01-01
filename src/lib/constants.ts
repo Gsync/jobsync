@@ -112,6 +112,8 @@ export const APP_CONSTANTS = {
   QUIZ_MORE_COUNT: 5,
   QUIZ_MAX_SKILLS: 5,
   QUIZ_DESCRIPTION_MAX_CHARS: 50_000,
+  // Earlier questions listed in the prompt, newest kept: about 1k tokens
+  QUIZ_PROMPT_ASKED_MAX: 30,
 
   // Floor for "too short to be a letter", shared by the agent tool and the
   // save action so the two cannot drift apart.
