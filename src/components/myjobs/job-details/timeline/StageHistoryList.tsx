@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/hooks/useHydrated";
 import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function StageHistoryList({
   onSelect,
   onAddStage,
 }: StageHistoryListProps) {
+  const hydrated = useHydrated();
   const currentIndex = stages.findIndex((s) => s.id === currentStageId);
 
   return (
@@ -109,7 +111,7 @@ export function StageHistoryList({
                       : "text-muted-foreground",
                   )}
                 >
-                  {formatStageDate(stage.occurredAt)}
+                  {hydrated && formatStageDate(stage.occurredAt)}
                 </span>
                 {isCurrent && <span className="sr-only">Current stage</span>}
               </button>

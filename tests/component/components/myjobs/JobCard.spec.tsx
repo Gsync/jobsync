@@ -52,6 +52,16 @@ function renderCard(job: JobResponse) {
 }
 
 describe("JobCard", () => {
+  it("uses the browser locale for the applied date", () => {
+    const language = vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+    try {
+      renderCard(makeJob());
+      expect(screen.getByText("1 Jun 2024")).toBeInTheDocument();
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it("renders the title as a link to the job details page", () => {
     renderCard(makeJob());
 

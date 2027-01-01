@@ -8,7 +8,7 @@ import {
   StickyNote,
   Trash,
 } from "lucide-react";
-import { format } from "date-fns";
+import { JobDate } from "./JobDate";
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -98,7 +98,7 @@ export function JobCard({
         <span className="flex items-center gap-1 whitespace-nowrap">
           <Calendar className="h-3.5 w-3.5 shrink-0" />
           {job.appliedDate
-            ? format(job.appliedDate, "PP")
+            ? <JobDate value={job.appliedDate} />
             : job.applied
               ? "Applied"
               : "Not applied"}

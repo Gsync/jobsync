@@ -10,7 +10,7 @@ import {
 import { Pencil, StickyNote, Trash } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { format } from "date-fns";
+import { JobDate } from "./JobDate";
 import { useState } from "react";
 import {
   JobResponse,
@@ -123,11 +123,11 @@ function MyJobsTable({
                 </TableCell>
                 <TableCell className="hidden md:table-cell w-[120px] whitespace-nowrap">
                   {job.appliedDate
-                    ? format(job.appliedDate, "PP")
+                    ? <JobDate value={job.appliedDate} />
                     : "Not Applied"}
                   {job.createdAt && (
                     <span className="block text-xs text-muted-foreground">
-                      Added {format(job.createdAt, "PP")}
+                      Added <JobDate value={job.createdAt} />
                     </span>
                   )}
                 </TableCell>

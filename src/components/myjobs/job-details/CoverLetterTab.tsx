@@ -1,6 +1,6 @@
 "use client";
 
-import { format } from "date-fns";
+import { JobDate } from "../JobDate";
 import { FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TipTapContentViewer } from "@/components/TipTapContentViewer";
@@ -39,8 +39,12 @@ export function CoverLetterTab({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs text-muted-foreground">
           {letter.title}
-          {generatedAt &&
-            ` · Generated ${format(new Date(generatedAt), "PP")}`}
+          {generatedAt && (
+            <>
+              {" · Generated "}
+              <JobDate value={generatedAt} />
+            </>
+          )}
         </span>
         <Button
           variant="outline"
