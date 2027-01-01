@@ -243,7 +243,7 @@ describe("TaskForm Component", () => {
       status: "needs-attention",
       priority: 7,
       percentComplete: 60,
-      dueDate: new Date("2026-12-31"),
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       activityTypeId: "type-1",
       activityType: {
         id: "type-1",
