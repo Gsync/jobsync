@@ -18,7 +18,7 @@ vi.mock("@/actions/userSettings.actions", () => ({
 vi.mock("@/actions/demo.actions", () => ({
   getDemoAiTargets: vi.fn(async () => ({
     success: true,
-    data: { match: { id: "j1", label: "Developer at Acme" }, coverLetter: null, review: null },
+    data: { match: { id: "j1", label: "Developer at Acme" }, coverLetter: null, review: null, quiz: null },
   })),
 }));
 vi.mock("@/actions/job.actions", () => ({ getJobDetails: vi.fn() }));

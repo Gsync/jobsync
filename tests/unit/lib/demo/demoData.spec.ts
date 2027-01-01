@@ -1,8 +1,13 @@
 import { addDays, endOfDay, startOfDay, subDays } from "date-fns";
 import { Prisma } from "@/generated/prisma/client";
+import { cleanDescription } from "@/lib/agent/steps/jobDetails";
 import { BackupDataSchema, ManifestSchema, type BackupData } from "@/lib/backup/schema";
+import { DEMO_QUIZ_JOB_URL, DEMO_QUIZ_QUESTIONS } from "@/lib/demo/chat/quiz";
 import { DEMO_USER } from "@/lib/demo/mode";
 import { daysToShift, shiftBackupData } from "@/lib/demo/shiftDates";
+import { classifyDescriptionCompleteness } from "@/lib/jobs/descriptionCompleteness";
+import { normalizeQuestionText } from "@/lib/questions/similarity";
+import { checkQuizQuestion } from "@/lib/quiz/validate";
 import { DEMO_AI_CALLS, DEMO_NOTIFICATIONS, resolveDaysAgo } from "../../../../demo/events";
 import rawData from "../../../../demo/data.json";
 import manifest from "../../../../demo/manifest.json";
@@ -124,6 +129,24 @@ describe("demo data file", () => {
       const newestFirst = [...jobs].sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
       expect(shown.map((job) => job.id)).toEqual(newestFirst.map((job) => job.id));
     }
+  });
+});
+
+describe("demo quiz", () => {
+  it("names one tracked job with a full description", () => {
+    const jobs = data.Job.filter((job) => job.jobUrl === DEMO_QUIZ_JOB_URL);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].discoveryStatus).toBeNull();
+    expect(classifyDescriptionCompleteness(cleanDescription(jobs[0].description))).not.toBe("title-only");
+  });
+
+  it("has ten different questions the real quiz would accept unchanged", () => {
+    const seen = new Set<string>();
+    for (const question of DEMO_QUIZ_QUESTIONS) {
+      expect(checkQuizQuestion(question, seen)).toEqual({ ok: true, question });
+      seen.add(normalizeQuestionText(question.question));
+    }
+    expect(seen.size).toBe(10);
   });
 });
 
