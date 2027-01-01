@@ -19,9 +19,11 @@ import { CodeLanguageSelect } from "./CodeLanguageSelect";
 const Tiptap = ({
   field,
   codeBlocks = false,
+  emptyValue,
 }: {
   field: ControllerRenderProps<any, any>;
   codeBlocks?: boolean;
+  emptyValue?: string;
 }) => {
   const editor = useEditor({
     extensions: richTextExtensions,
@@ -35,7 +37,9 @@ const Tiptap = ({
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => {
-      field.onChange(editor.getHTML());
+      field.onChange(
+        emptyValue !== undefined && editor.isEmpty ? emptyValue : editor.getHTML(),
+      );
     },
   });
 

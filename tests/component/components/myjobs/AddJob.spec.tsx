@@ -604,6 +604,24 @@ describe("AddJob Component - Edit Mode", () => {
     workplaceRadios.forEach((radio) => expect(radio).not.toBeChecked());
   });
 
+  it("saves a cleared job description with the same fallback as a new job", async () => {
+    await renderEditMode();
+    const user = userEvent.setup({ skipHover: true });
+    const editor = screen
+      .getByLabelText("Job Description")
+      .querySelector(".ProseMirror")!;
+    expect(editor).toHaveTextContent("Existing job description");
+    await user.clear(editor);
+    expect(editor).toHaveTextContent(/^$/);
+    await user.click(screen.getByTestId("save-job-btn"));
+
+    await waitFor(() => {
+      expect(updateJob).toHaveBeenCalledWith(
+        expect.objectContaining({ jobDescription: "N/A" }),
+      );
+    });
+  });
+
   it("calls updateJob (not addJob) with the job id when saving an edited job", async () => {
     await renderEditMode();
 
