@@ -50,7 +50,7 @@ describe("taskActions", () => {
     status: "in-progress" as const,
     priority: 5,
     percentComplete: 50,
-    dueDate: new Date("2026-12-31"),
+    dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     activityTypeId: "activity-type-id",
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -369,7 +369,7 @@ describe("taskActions", () => {
       status: "in-progress" as const,
       priority: 5,
       percentComplete: 0,
-      dueDate: new Date("2026-12-31"),
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       activityTypeId: "activity-type-id",
     };
 
@@ -464,7 +464,7 @@ describe("taskActions", () => {
       status: "complete" as const,
       priority: 8,
       percentComplete: 100,
-      dueDate: new Date("2026-12-31"),
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       activityTypeId: "activity-type-id",
     };
 

@@ -28,6 +28,7 @@ const chat = {
   clear: vi.fn().mockResolvedValue(undefined),
   sendMessage: vi.fn(),
   approvalPending: false,
+  quiz: { atRisk: false },
 };
 
 vi.mock("@/components/agent/AgentChatProvider", () => ({
@@ -512,6 +513,58 @@ describe("JobDetails – AI Match", () => {
       screen.getByText(/clear the assistant conversation/i),
     ).toBeInTheDocument();
     expect(chat.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("JobDetails – unfinished quiz", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    chat.clear.mockResolvedValue(undefined);
+    chat.approvalPending = false;
+    chat.quiz = { atRisk: true };
+    searchParams = new URLSearchParams();
+  });
+  afterEach(() => {
+    chat.quiz = { atRisk: false };
+  });
+
+  const warning = /unfinished or has missed questions/i;
+  const press = async (name: RegExp) => {
+    await userEvent.click(screen.getByRole("button", { name }));
+    await act(async () => {});
+  };
+
+  it.each([/ai match/i, /cover letter/i])("warns before %s clears it", async (name) => {
+    render(<JobDetails job={makeJob({ descriptionCompleteness: "full" })} {...baseProps} />);
+    await userEvent.click(screen.getAllByRole("button", { name })[0]);
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(chat.clear).not.toHaveBeenCalled();
+    await press(/clear and continue/i);
+    expect(chat.sendMessage).toHaveBeenCalled();
+  });
+
+  it("sends and clears nothing on cancel", async () => {
+    render(<JobDetails job={makeJob()} {...baseProps} />);
+    await press(/ai match/i);
+    await press(/^cancel$/i);
+    expect(chat.clear).not.toHaveBeenCalled();
+    expect(chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps the approval wording when a job is waiting", async () => {
+    chat.approvalPending = true;
+    render(<JobDetails job={makeJob()} {...baseProps} />);
+    await press(/ai match/i);
+    expect(screen.getByText(/waiting for your approval/i)).toBeInTheDocument();
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  });
+
+  it("does not warn with nothing to lose", async () => {
+    chat.quiz = { atRisk: false };
+    render(<JobDetails job={makeJob()} {...baseProps} />);
+    await press(/ai match/i);
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    expect(chat.sendMessage).toHaveBeenCalled();
   });
 });
 

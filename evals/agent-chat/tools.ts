@@ -9,6 +9,7 @@ import {
   AgentGetResumeSchema,
   AgentMatchJobSchema,
   AgentReviewResumeSchema,
+  AgentStartQuizSchema,
 } from '../../src/models/agent.schema';
 
 const SCHEMAS: Record<AgentToolName, z.ZodType> = {
@@ -19,6 +20,7 @@ const SCHEMAS: Record<AgentToolName, z.ZodType> = {
   match_job: AgentMatchJobSchema,
   generate_cover_letter: AgentCoverLetterSchema,
   add_question: AgentAddQuestionSchema,
+  start_quiz: AgentStartQuizSchema,
 };
 
 function toolEntry(name: AgentToolName, schema: z.ZodType) {

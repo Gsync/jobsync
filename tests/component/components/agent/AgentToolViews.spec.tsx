@@ -13,7 +13,7 @@ it.each(AGENT_TOOL_NAMES)("provides the required views for %s", (name) => {
   const view = AGENT_TOOL_VIEWS[name];
   expect(view.Result).toBeDefined();
   expect(Boolean(view.Approval)).toBe(approvalGated.includes(name));
-  if (AGENT_TOOL_META[name].kind === "workflow") expect(view.Stream).toBeDefined();
+  if (AGENT_TOOL_META[name].kind === "workflow") expect(view.Stream ?? view.Card).toBeDefined();
 });
 
 const retiredPart = { type: "tool-retired_tool", toolCallId: "c1", input: {} } as const;
@@ -59,6 +59,26 @@ it("maps an add_job refusal to answer", () => {
   expect(AGENT_TOOL_VIEWS.add_job.outcome?.({
     created: false, companyBlock: { company: "Acme", reason: "Rejected 3 times" },
   })).toBe("answer");
+});
+
+it("maps start_quiz outputs to outcomes", () => {
+  const outcome = AGENT_TOOL_VIEWS.start_quiz.outcome!;
+  const failed = { status: "generation_failed", jobTitle: "Engineer", reason: "x" };
+  expect(outcome({ status: "ok", questionCount: 8, requested: 10 })).toBe("ok");
+  expect(outcome({ ...failed, busy: true })).toBe("answer");
+  expect(outcome({ ...failed, timedOut: true })).toBe("timedOut");
+  expect(outcome(failed)).toBe("failed");
+  for (const status of ["no_job", "job_not_found", "no_description", "description_too_long"]) {
+    expect(outcome({ status }), status).toBe("answer");
+  }
+});
+
+it("draws a quiz in one card, with a fallback result for a call without one", () => {
+  const { Card, Result, Stream } = AGENT_TOOL_VIEWS.start_quiz;
+  expect(Card).toBeDefined();
+  expect(Stream).toBeUndefined();
+  render(<Result output={{ status: "ok" }} input={{}} />);
+  expect(screen.getByText(/no longer available/)).toBeInTheDocument();
 });
 
 it("maps add_question outputs to outcomes", () => {

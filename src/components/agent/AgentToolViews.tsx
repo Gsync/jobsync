@@ -1,8 +1,11 @@
 "use client";
 
-import type { ComponentType } from "react";
+import type { ToolUIPart } from "ai";
+import type { ComponentType, ReactNode } from "react";
 import type { AgentToolName } from "@/lib/agent/registry";
 import { AddJobBody } from "./AgentApprovalCard/AddJobBody";
+import { AgentQuizCard } from "./AgentQuizCard";
+import { QuizNotice } from "./agent-quiz-card/QuizNotice";
 import { CoverLetterStream, MatchJobStream, ReviewResumeStream } from "./AgentNestedStream";
 import { AddJobResult } from "./AgentResultCard/AddJobResult";
 import { GetResumeResult } from "./AgentResultCard/GetResumeResult";
@@ -18,6 +21,7 @@ import type {
   AgentGetJobDetailsResult,
   AgentGetResumeResult,
   AgentMatchJobResult,
+  AgentQuizResult,
   AgentReviewResumeResult,
 } from "@/models/agent.model";
 
@@ -60,10 +64,20 @@ function addQuestionOutcome(output: unknown): AgentToolOutcome {
   return statuses.includes("failed") ? "failed" : "ok";
 }
 
+// Not workflowOutcome: a quiz saves nothing, so its ok carries no saved flag
+function quizOutcome(output: unknown): AgentToolOutcome {
+  const result = output as AgentQuizResult;
+  if (result?.status === "ok") return "ok";
+  if (result?.status !== "generation_failed" || result.busy) return "answer";
+  return result.timedOut ? "timedOut" : "failed";
+}
+
 type AgentToolView = {
   Result: ComponentType<{ output: unknown; input: Record<string, unknown> }>;
   Approval?: ComponentType<{ input: Record<string, unknown>; pastedText?: string }>;
   Stream?: ComponentType<{ text: string; live?: boolean }>;
+  // One card for the whole call, drawn in place of Stream and Result
+  Card?: ComponentType<{ messageId: string; part: ToolUIPart; running: boolean; children?: ReactNode }>;
   outcome?: (output: unknown) => AgentToolOutcome;
 };
 
@@ -97,5 +111,10 @@ export const AGENT_TOOL_VIEWS: Record<AgentToolName, AgentToolView> = {
   add_question: {
     Result: ({ output }) => <AddQuestionResult output={output as AgentAddQuestionResult} />,
     outcome: addQuestionOutcome,
+  },
+  start_quiz: {
+    Result: ({ output }) => <QuizNotice output={output as AgentQuizResult} />,
+    Card: AgentQuizCard,
+    outcome: quizOutcome,
   },
 };

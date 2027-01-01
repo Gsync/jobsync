@@ -6,12 +6,16 @@ import { getDemoAiTargets } from "@/actions/demo.actions";
 import { getJobDetails } from "@/actions/job.actions";
 import { getDefaultResumeId, getResumeById } from "@/actions/profile.actions";
 import { AGENT_SUGGESTIONS } from "@/lib/agent/suggestions";
+import { DEMO_QUIZ_JOB_URL, DEMO_QUIZ_QUESTIONS } from "@/lib/demo/chat/quiz";
 import { SAMPLE_JOB_INPUT, SAMPLE_POSTING, SAMPLE_QUESTION } from "@/lib/demo/chat/samples";
 import { DemoChatTransport } from "@/lib/demo/chat/transport";
+import { quizPartOf } from "@/lib/quiz/parts";
 import { AgentAddJobPasteTurnSchema, AgentAddQuestionSchema } from "@/models/agent.schema";
 import {
   AGENT_NESTED_STREAM_PART_TYPE, AGENT_PASTE_PART_TYPE, DEMO_SUGGESTIONS_PART_TYPE, directInvokeParts,
+  quizInvokeParts, quizSaveInvokeParts,
 } from "@/models/agent.model";
+import { QUIZ_PART_TYPE, type QuizPartData } from "@/models/quiz.model";
 
 vi.mock("@/actions/demo.actions", () => ({ getDemoAiTargets: vi.fn() }));
 vi.mock("@/actions/job.actions", () => ({ getJobDetails: vi.fn() }));
@@ -31,6 +35,7 @@ const matched = (id: string, title: string, body: string) => ({
 const JOBS: Record<string, unknown> = {
   j1: matched("j1", "Developer", "## Summary\nA strong fit for the portal team."),
   j2: matched("j2", "Analyst", "## Summary\nA weaker fit for the data team."),
+  quiz: { ...matched("quiz", "Full Stack Developer", ""), jobUrl: DEMO_QUIZ_JOB_URL },
   bare: { ...matched("bare", "Tester", ""), matchData: null, CoverLetter: null },
   prerank: { ...matched("prerank", "Tester", ""), matchData: JSON.stringify({ prerankScore: 3, analyzed: false }) },
 };
@@ -45,6 +50,7 @@ const TARGETS = {
   match: { id: "j1", label: "Developer at Acme" },
   coverLetter: { id: "j2", label: "Analyst at Acme" },
   review: { id: "r1", label: "Full Stack" },
+  quiz: { id: "quiz", label: "Full Stack Developer at Acme" },
 };
 const jobLink = (target: { id: string; label: string }) =>
   ({ kind: "link", label: target.label, href: `/dashboard/myjobs/${target.id}` });
@@ -54,14 +60,16 @@ function openChat(pathname = "/dashboard", delayMs = 0) {
   const transport = new DemoChatTransport({ delayMs });
   const send = vi.spyOn(transport, "sendMessages");
   const streamed: string[] = [];
+  const quizSizes: number[] = [];
   const chat = new Chat<UIMessage>({
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
       if (part.type === AGENT_NESTED_STREAM_PART_TYPE) streamed.push((part.data as { delta: string }).delta);
+      if (part.type === QUIZ_PART_TYPE) quizSizes.push((part.data as QuizPartData).questions.length);
     },
   });
-  return { chat, send, streamedText: () => streamed.join("") };
+  return { chat, send, streamedText: () => streamed.join(""), quizSizes };
 }
 
 const say = (chat: Chat<UIMessage>, text: string) =>
@@ -179,6 +187,55 @@ describe("nothing saved to play", () => {
   });
 });
 
+describe("technical quiz", () => {
+  it("plays the prepared quiz on its job's page, one question at a time", async () => {
+    const { chat, quizSizes } = openChat("/dashboard/myjobs/quiz");
+    await chat.sendMessage({ parts: quizInvokeParts("Technical quiz", {}) });
+
+    expect(quizSizes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const { toolCallId, ...part } = toolPart(chat);
+    expect(part).toMatchObject({
+      type: "tool-start_quiz",
+      state: "output-available",
+      output: {
+        status: "ok", jobTitle: "Full Stack Developer", company: "Acme", questionCount: 10, requested: 10,
+      },
+    });
+    expect(quizPartOf(chat.lastMessage!, toolCallId)).toEqual({
+      job: { id: "quiz", title: "Full Stack Developer", company: "Acme" },
+      target: 10,
+      questions: DEMO_QUIZ_QUESTIONS,
+    });
+  });
+
+  it.each([
+    ["another job", "/dashboard/myjobs/j1"],
+    ["no job open", "/dashboard/tasks"],
+  ])("links %s to the quiz's job", async (_name, pathname) => {
+    const { chat } = openChat(pathname);
+    await chat.sendMessage({ parts: quizInvokeParts("Technical quiz", {}) });
+
+    expect(toolPart(chat)).toBeUndefined();
+    expect(replyText(chat)).not.toBe("");
+    expect(suggestions(chat)).toEqual([jobLink(TARGETS.quiz)]);
+  });
+
+  it("saves no missed question and says so", async () => {
+    const { chat } = openChat("/dashboard/myjobs/quiz");
+    const questions = [{ question: "What is a closure?", answer: "A function with its scope.", tags: ["JavaScript"] }];
+    await chat.sendMessage({ parts: quizSaveInvokeParts("Add 1 to question bank", questions, "add-1") });
+
+    expect(toolPart(chat)).toMatchObject({
+      type: "tool-add_question",
+      toolCallId: "add-1",
+      state: "output-available",
+      input: { questions },
+      output: { items: [], error: "Changes aren't saved in the demo." },
+    });
+    expect(suggestions(chat)).toBeUndefined();
+  });
+});
+
 describe("adding a job", () => {
   it("asks for approval with a sample the real tool would accept", async () => {
     const { chat } = await addSampleJob();
@@ -252,7 +309,7 @@ it("stops mid-reply and answers the next message normally", async () => {
   expect(toolPart(chat).state).toBe("input-available");
 
   await say(chat, "hello");
-  expect(suggestions(chat)).toHaveLength(5);
+  expect(suggestions(chat)).toHaveLength(6);
   expect(chat.status).toBe("ready");
   expect(streamedText()).toBe(cutOff);
 });

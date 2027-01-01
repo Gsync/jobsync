@@ -10,6 +10,7 @@ import { addOllamaTimings, readOllamaTimings, type OllamaTimings } from "@/lib/a
 import { startAiCall, statusOf, usageOfSteps, type TokenUsage } from "@/lib/aiUsage/tracker";
 import { contentAttrs, genAiRequestAttrs, PHOENIX_ENABLED, runInSpan, startSpan, SURFACES } from "@/lib/telemetry";
 import { AGENT_TURN_TIMEOUT_PART_TYPE, type PageContext } from "@/models/agent.model";
+import { askedQuestions } from "@/lib/quiz/parts";
 import { mapAgentError } from "../errors";
 import { agentChatSystemPrompt } from "../prompt";
 import { findChatAddedJobId } from "../steps/jobLookup";
@@ -112,11 +113,16 @@ export function runChatTurn(input: {
         };
         turnTimeout.addEventListener("abort", onTurnTimeout, { once: true });
         const progress = recordToolProgress(writer);
+        const call = directCallFor(messages.at(-1));
         const tools = traceTools(buildAgentTools({
           userId,
           pastedText,
           pageContext,
           addedJobId: findChatAddedJobId(messages),
+          quizRequest: call?.quiz,
+          fromQuiz: call?.fromQuiz,
+          // The full chat, not the windowed copy, or old questions could repeat
+          quizAsked: (jobId) => askedQuestions(messages, jobId),
           model,
           provider,
           modelName,
@@ -126,7 +132,6 @@ export function runChatTurn(input: {
         const toolApproval = buildAgentToolApproval(pastedText, userId);
         // Every tool stays built, so history, direct runs and approvals keep them
         const activeTools = buildAgentActiveTools(messages.at(-1));
-        const call = directCallFor(messages.at(-1));
         direct = call ? runToolDirect({
           call, tools, toolApproval, writer, lastProgress: progress.lastProgress,
           messages: modelMessages, abortSignal: turnSignal, onError: mapTurnError,

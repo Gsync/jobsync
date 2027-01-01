@@ -174,3 +174,17 @@ describe("add_question agent tool", () => {
     });
   });
 });
+
+describe("similarAsNew", () => {
+  const input = { questions: [{ question: "Why Postgres?" }], similarAsNew: true, fromQuiz: true };
+  const optionsFor = async (similarAsNew?: boolean) => {
+    vi.mocked(saveQuestions).mockClear().mockResolvedValue([]);
+    await execute(buildAddQuestionTool({ userId: "user-1", writer, similarAsNew }), input);
+    return vi.mocked(saveQuestions).mock.calls[0][2];
+  };
+
+  it("is set only by the app, never by the input", async () => {
+    expect((await optionsFor()).similarAsNew).toBeUndefined();
+    expect((await optionsFor(true)).similarAsNew).toBe(true);
+  });
+});

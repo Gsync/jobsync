@@ -91,7 +91,7 @@ describe("agent.nested span", () => {
       userId: "user-1",
     });
 
-    expect(result).toEqual({ status: "incomplete" });
+    expect(result).toEqual({ status: "incomplete", finishReason: "length" });
     expect(otlp.getTelemetryStats().queuedSpans).toBe(1);
   });
 

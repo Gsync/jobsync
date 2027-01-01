@@ -15,6 +15,7 @@ const chat = {
   stoppedReplies: new Map<string, string>(),
   dismissInterrupted: vi.fn(),
   toolStreams: {} as Record<string, string>,
+  quiz: { read: () => undefined },
 };
 vi.mock("@/components/agent/AgentChatProvider", () => ({
   useAgentChat: () => chat,
@@ -411,6 +412,23 @@ describe("AgentChatMessages", () => {
     ])];
     view.rerender(<AgentChatMessages />);
     expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
+  });
+
+  it("adds nothing under a finished quiz: no Thinking… and no Continue", () => {
+    const quiz = assistant([{
+      type: "tool-start_quiz", toolCallId: "q1", state: "output-available", input: {},
+      output: { status: "ok", jobTitle: "Engineer", company: "Acme", questionCount: 4, requested: 10 },
+    }]);
+    chat.status = "streaming";
+    chat.messages = [quiz];
+    const view = render(<AgentChatMessages />);
+    expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
+
+    // Continue regenerates the reply, which would discard the quiz
+    chat.status = "ready";
+    chat.interruptedTurn = true;
+    view.rerender(<AgentChatMessages />);
+    expect(screen.queryByRole("button", { name: /continue/i })).not.toBeInTheDocument();
   });
 
   it("marks a review interrupted when the reply was stopped", () => {

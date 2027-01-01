@@ -70,5 +70,7 @@ export type SaveQuestionResult = { index: number; question: string } & (
 export type SaveQuestionsOptions = {
   createdVia: string;
   replaceAgentCreatedOnly: boolean;
+  // Set only by the app, for quiz misses the user ticked
+  similarAsNew?: boolean;
   onStep?: (step: "duplicate" | "save") => void;
 };

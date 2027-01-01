@@ -82,7 +82,7 @@ describe("review_resume agent tool", () => {
 
 
   it("is registered in the tool registry", () => {
-    const tools = buildAgentTools({ ...ctx(), nestedGuard: ctx().guard });
+    const tools = buildAgentTools({ ...ctx(), nestedGuard: ctx().guard, quizAsked: () => [] });
     expect(Object.keys(tools)).toContain("review_resume");
   });
 

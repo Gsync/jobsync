@@ -1,0 +1,25 @@
+Junior Data Analyst
+Maple & Main Grocers | Halifax, NS
+
+Maple & Main runs 46 grocery stores in Atlantic Canada. Our analytics team of five helps store managers decide what to stock, when to discount and how to staff. We are looking for a junior analyst who enjoys clean data and clear answers. This is an entry-level role: new graduates and career changers are welcome.
+
+Your day to day
+- Write SQL queries against our sales and inventory warehouse
+- Build and maintain Power BI dashboards for store and regional managers
+- Clean and combine spreadsheets from suppliers in Excel
+- Check weekly sales reports for errors and explain unusual changes
+- Help analyse simple promotions tests and present the results
+
+What you bring
+- A degree or certificate in a numerate subject, or equivalent experience
+- SQL basics: joins, GROUP BY, filtering, handling NULLs
+- Confident Excel skills: lookups, pivot tables, conditional formulas
+- Introductory statistics: averages, variation, sampling, correlation
+- Some Python with pandas, from a course or a personal project
+- The ability to explain a chart to someone who does not work with data
+
+Nice to have
+- Power BI or Tableau
+- Exposure to dbt or Git
+
+Full time, Monday to Friday. $52,000 - $60,000 a year, staff discount and health benefits.

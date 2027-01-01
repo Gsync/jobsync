@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 
 const sendMessage = vi.fn();
 vi.mock("@/components/agent/AgentChatProvider", () => ({
-  useAgentChat: () => ({ sendMessage }),
+  useAgentChat: () => ({ sendMessage, busy: false, preflight: { ok: true } }),
 }));
 
 import { AgentResultCard } from "@/components/agent/AgentResultCard";

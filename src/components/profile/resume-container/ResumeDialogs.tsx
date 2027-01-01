@@ -47,10 +47,13 @@ export function AttachPdfDialog({
 }
 
 export function ClearChatBeforeReviewDialog({
+  approvalPending,
   open,
   onOpenChange,
   onConfirm,
 }: {
+  // Otherwise the warning is about an unfinished quiz
+  approvalPending: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -61,8 +64,9 @@ export function ClearChatBeforeReviewDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Clear the assistant conversation?</AlertDialogTitle>
           <AlertDialogDescription>
-            A job is waiting for your approval in the assistant. Starting a
-            review clears the conversation, and that job will not be saved.
+            {approvalPending
+              ? "A job is waiting for your approval in the assistant. Starting a review clears the conversation, and that job will not be saved."
+              : "Your quiz is unfinished or has missed questions you haven't added. Starting this clears the conversation and the quiz."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

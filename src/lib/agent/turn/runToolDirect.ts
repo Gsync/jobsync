@@ -5,7 +5,7 @@ import {
 } from "ai";
 import {
   AGENT_DIRECT_INVOKE_PART_TYPE, AGENT_TOOL_PROGRESS_PART_TYPE, HELD_CHOICE_FAILED_TEXT,
-  HELD_CHOICE_STALE_TARGET_TEXT, type AgentAddJobResult, type AgentAddQuestionResult,
+  HELD_CHOICE_STALE_TARGET_TEXT, type AgentAddJobResult, type AgentAddQuestionResult, type QuizRequest,
 } from "@/models/agent.model";
 import { FOREIGN_MERGE_ID } from "@/lib/questions/decide";
 import { isDirectInvokeTool, type AgentToolName } from "../registry";
@@ -18,6 +18,10 @@ type DirectCall = {
   approval?: { confirmedInput: unknown };
   // A held-question click: it ends on its own result or error, never the model
   heldChoice?: { malformed: boolean };
+  // A quiz button's own job, kept out of the tool's input
+  quiz?: QuizRequest;
+  // An add from a quiz card, which saves similar questions as new
+  fromQuiz?: true;
 };
 
 // A tool that finished after cancellation, so the turn can still record it.
@@ -31,12 +35,23 @@ export type DirectRun = { messages?: ModelMessage[]; committed?: CommittedOutput
 const HELD_CHOICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // A bad client id gets a fresh one only so its error card can render
-function heldChoiceCall(data: { toolCallId?: unknown; input?: unknown }): DirectCall {
+function heldChoiceCall(data: { toolCallId?: unknown; input?: unknown; fromQuiz?: unknown }): DirectCall {
   const id = data.toolCallId;
   if (typeof id !== "string" || !HELD_CHOICE_ID.test(id)) {
     return { toolName: "add_question", toolCallId: generateId(), input: undefined, heldChoice: { malformed: true } };
   }
-  return { toolName: "add_question", toolCallId: id, input: data.input, heldChoice: { malformed: false } };
+  const fromQuiz = data.fromQuiz === true && { fromQuiz: true as const };
+  return { toolName: "add_question", toolCallId: id, input: data.input, heldChoice: { malformed: false }, ...fromQuiz };
+}
+
+// An unusable job id becomes "", which matches no job. Left out, the quiz
+// would fall back to the open page's job.
+function quizCall({ jobId, more }: { jobId?: unknown; more?: unknown }): DirectCall {
+  const quiz: QuizRequest = {
+    ...(jobId !== undefined && { jobId: typeof jobId === "string" ? jobId : "" }),
+    ...(more === true && { more }),
+  };
+  return { toolName: "start_quiz", toolCallId: generateId(), input: {}, quiz };
 }
 
 // A well-formed click id, looked up in the stored chat before it runs again
@@ -66,8 +81,12 @@ export function directCallFor(message?: UIMessage): DirectCall | undefined {
   if (message?.role !== "user") return;
   const part = message.parts.find(p => p.type === AGENT_DIRECT_INVOKE_PART_TYPE);
   if (part?.type !== AGENT_DIRECT_INVOKE_PART_TYPE) return;
-  const data = part.data as { toolName?: string; toolCallId?: unknown; input?: { resumeTitle?: unknown } } | null;
+  const data = part.data as {
+    toolName?: string; toolCallId?: unknown; input?: { resumeTitle?: unknown }; jobId?: unknown; more?: unknown;
+    fromQuiz?: unknown;
+  } | null;
   if (data?.toolName === "add_question") return heldChoiceCall(data);
+  if (data?.toolName === "start_quiz") return quizCall(data);
   if (typeof data?.toolName !== "string" || !isDirectInvokeTool(data.toolName)) return;
   const title = data.input?.resumeTitle;
   if (title !== undefined && (typeof title !== "string" || !title.trim())) return;

@@ -13,6 +13,7 @@
     "eval:agent-chat": "tsx agent-chat/generate-tools.ts && tsx run-eval.ts agent-chat/promptfooconfig.yaml",
     "eval:agent-chat-latency": "tsx agent-chat/generate-tools.ts && tsx agent-chat/latency.ts",
     "eval:match-stability": "tsx job-match/stability.ts",
+    "eval:technical-quiz": "tsx technical-quiz/quality.ts",
     "eval:all": "tsx run-all.ts",
     "eval:view": "promptfoo view"
   },

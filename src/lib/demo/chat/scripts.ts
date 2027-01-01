@@ -13,12 +13,14 @@ import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo/mode";
 import {
   AGENT_DIRECT_INVOKE_PART_TYPE, AGENT_NESTED_STREAM_PART_TYPE, DEMO_SUGGESTIONS_PART_TYPE, isAgentPastePart,
   type AgentAddJobResult, type AgentAddQuestionResult, type AgentCoverLetterResult,
-  type AgentMatchJobResult, type AgentResumeSource, type AgentReviewResumeResult,
+  type AgentMatchJobResult, type AgentQuizResult, type AgentResumeSource, type AgentReviewResumeResult,
   type DemoSuggestion, type DemoSuggestionsData, type PageContext,
 } from "@/models/agent.model";
 import type { ResumeReviewData } from "@/models/ai.schemas";
 import type { JobResponse } from "@/models/job.model";
 import type { Resume } from "@/models/profile.model";
+import { QUIZ_PART_TYPE, type QuizPartData } from "@/models/quiz.model";
+import { DEMO_QUIZ_JOB_URL, DEMO_QUIZ_QUESTIONS } from "./quiz";
 import { SAMPLE_JOB_INPUT, SAMPLE_POSTING, SAMPLE_QUESTION } from "./samples";
 
 export type Stage = {
@@ -191,11 +193,48 @@ async function generateCoverLetter(stage: Stage) {
   });
 }
 
+async function startQuiz(stage: Stage) {
+  const { writer, pause } = stage;
+  const job = await openJob(stage);
+  if (job?.jobUrl !== DEMO_QUIZ_JOB_URL) {
+    return suggestSaved(stage, noSavedJobResult(job, "quiz"), "quiz");
+  }
+  const { jobId, jobTitle, company } = jobFields(job);
+  const target = DEMO_QUIZ_QUESTIONS.length;
+  const toolCallId = generateId();
+  const publish = (count: number) => writer.write({
+    type: QUIZ_PART_TYPE,
+    id: toolCallId,
+    data: {
+      job: { id: jobId, title: jobTitle, company },
+      target,
+      questions: DEMO_QUIZ_QUESTIONS.slice(0, count),
+    } satisfies QuizPartData,
+  });
+
+  writer.write({ type: "start" });
+  writer.write({ type: "tool-input-available", toolCallId, toolName: "start_quiz", input: {} });
+  const report = toolStepReporter("start_quiz", writer, toolCallId);
+  report("job");
+  await pause(STEP_TICKS);
+  publish(0);
+  report("generate");
+  for (let count = 1; count <= target; count++) {
+    await pause(STEP_TICKS);
+    publish(count);
+  }
+  report.finish();
+  const output: AgentQuizResult = { status: "ok", jobTitle, company, questionCount: target, requested: target };
+  writer.write({ type: "tool-output-available", toolCallId, output });
+  writer.write({ type: "finish", finishReason: "stop" });
+}
+
 // Typed by the registry, so a new button-run tool fails here until it has a script
 const TOOL_SCRIPTS: Record<DirectInvokeToolName, (stage: Stage) => Promise<void>> = {
   review_resume: reviewResume,
   match_job: matchJob,
   generate_cover_letter: generateCoverLetter,
+  start_quiz: startQuiz,
 };
 
 async function addJob({ writer, pause }: Stage) {
@@ -223,17 +262,23 @@ async function answerApproval(
   writer.write({ type: "finish", finishReason: "stop" });
 }
 
-async function addQuestion(stage: Stage) {
-  const { writer, pause } = stage;
-  const toolCallId = generateId();
+async function refuseQuestions({ writer, pause }: Stage, { toolCallId, input }: { toolCallId: string; input: unknown }) {
   const output: AgentAddQuestionResult = { items: [], error: DEMO_READ_ONLY_MESSAGE };
   await pause(STEP_TICKS);
   writer.write({ type: "start" });
-  writer.write({
-    type: "tool-input-available", toolCallId, toolName: "add_question", input: { questions: [SAMPLE_QUESTION] },
-  });
+  writer.write({ type: "tool-input-available", toolCallId, toolName: "add_question", input });
   await pause(STEP_TICKS);
   writer.write({ type: "tool-output-available", toolCallId, output });
+}
+
+async function addMissedQuestions(stage: Stage, click: QuizAddClick) {
+  await refuseQuestions(stage, click);
+  stage.writer.write({ type: "finish", finishReason: "stop" });
+}
+
+async function addQuestion(stage: Stage) {
+  const { writer } = stage;
+  await refuseQuestions(stage, { toolCallId: generateId(), input: { questions: [SAMPLE_QUESTION] } });
   await say(stage, "In your own JobSync, this question would now be in your question bank, with its tags.");
   writer.write({ type: "finish", finishReason: "stop" });
 }
@@ -244,17 +289,20 @@ function answeredApproval(message: UIMessage) {
   return { toolCallId: part.toolCallId, approved: part.approval.approved };
 }
 
-function invokedTool(message: UIMessage): DirectInvokeToolName | undefined {
+type QuizAddClick = { toolName: "add_question"; fromQuiz: true; toolCallId: string; input: unknown };
+type ButtonClick = QuizAddClick | { toolName: string; fromQuiz?: undefined };
+
+function buttonClick(message: UIMessage): ButtonClick | undefined {
   const part = message.parts.find((p) => p.type === AGENT_DIRECT_INVOKE_PART_TYPE);
-  const toolName = (part as { data?: { toolName?: string } } | undefined)?.data?.toolName;
-  return toolName && isDirectInvokeTool(toolName) ? toolName : undefined;
+  return (part as { data: ButtonClick } | undefined)?.data;
 }
 
 export async function playScript(stage: Stage, message: UIMessage) {
   const approval = answeredApproval(message);
   if (approval) return answerApproval(stage, approval);
-  const toolName = invokedTool(message);
-  if (toolName) return TOOL_SCRIPTS[toolName](stage);
+  const click = buttonClick(message);
+  if (click && isDirectInvokeTool(click.toolName)) return TOOL_SCRIPTS[click.toolName](stage);
+  if (click?.fromQuiz) return addMissedQuestions(stage, click);
   if (message.parts.some((p) => isAgentPastePart(p) && p.data.text === SAMPLE_POSTING)) return addJob(stage);
   if (message.parts.some((p) => p.type === "text" && p.text === SAMPLE_QUESTION.question)) return addQuestion(stage);
   return suggest(

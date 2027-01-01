@@ -1,7 +1,7 @@
 import type { StopCondition } from "ai";
 import type { InferToolInput, LanguageModel, ToolApprovalStatus, ToolSet, UIMessage, UIMessageStreamWriter } from "ai";
 import { AGENT_CHAT_TERMINAL_TOOLS, AGENT_TOOL_NAMES, type AgentToolName } from "@/lib/agent/registry";
-import { addJobSettled, isAgentPastePart, type PageContext } from "@/models/agent.model";
+import { addJobSettled, isAgentPastePart, type PageContext, type QuizRequest } from "@/models/agent.model";
 import type { NestedGenerationGuard } from "@/lib/agent/steps/nestedGeneration";
 import { addJobNeedsApprovalForUser, buildAddJobTool } from "./addJob";
 import { buildGetResumeTool } from "./getResume";
@@ -10,12 +10,18 @@ import { buildReviewResumeTool } from "./reviewResume";
 import { buildMatchJobTool } from "./matchJob";
 import { buildGenerateCoverLetterTool } from "./generateCoverLetter";
 import { addQuestionSettled, buildAddQuestionTool } from "./addQuestion";
+import { buildStartQuizTool } from "./startQuiz";
 
 export type AgentToolContext = {
   userId: string;
   pastedText?: string;
   pageContext?: PageContext;
   addedJobId?: string;
+  quizRequest?: QuizRequest;
+  // The click came from a quiz card's Add button
+  fromQuiz?: boolean;
+  // Question texts already used for a job in this chat
+  quizAsked: (jobId: string) => string[];
   model: LanguageModel;
   provider: string;
   modelName: string;
@@ -75,8 +81,18 @@ const AGENT_TOOL_SERVER: Record<AgentToolName, AgentToolServerEntry> = {
       userId: ctx.userId,
       pastedText: ctx.pastedText,
       writer: ctx.writer,
+      similarAsNew: ctx.fromQuiz,
     }),
     settled: addQuestionSettled,
+  },
+  start_quiz: {
+    build: (ctx) => buildStartQuizTool({
+      ...ctx,
+      pageJobId: ctx.pageContext?.jobId,
+      request: ctx.quizRequest,
+      askedFor: ctx.quizAsked,
+      guard: ctx.nestedGuard,
+    }),
   },
 };
 
@@ -129,4 +145,5 @@ export {
   buildMatchJobTool,
   buildGenerateCoverLetterTool,
   buildAddQuestionTool,
+  buildStartQuizTool,
 };

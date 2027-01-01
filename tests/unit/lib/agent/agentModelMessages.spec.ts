@@ -1,4 +1,5 @@
-import type { UIMessage } from "ai";
+import { simulateReadableStream, streamText, type UIMessage } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { buildModelMessages } from "@/lib/agent/memory/modelMessages";
 import { AGENT_PASTE_ONLY_USER_MESSAGE, buildPageContextMessage } from "@/lib/agent/prompt";
 
@@ -34,9 +35,16 @@ describe("buildModelMessages", () => {
   it("appends pasted text after the page block", async () => {
     const result = await buildModelMessages({ messages: [message("user")], pastedText: "posting" });
     expect(result.ok && result.modelMessages.slice(1)).toEqual([
-      { role: "user", content: buildPageContextMessage(undefined) },
+      { role: "user", content: buildPageContextMessage(undefined, "posting") },
       { role: "user", content: expect.stringContaining("\nposting\n") },
     ]);
+  });
+
+  it("leaves the quiz out of only the current page hint while a paste is live", async () => {
+    const marked = { ...message("user"), metadata: { pageLocation: "elsewhere" } };
+    const result = await buildModelMessages({ messages: [marked, message("assistant"), marked], pastedText: "posting" });
+    const hints = result.ok ? result.modelMessages.map(m => JSON.stringify(m)).filter(m => m.includes("<page-context>")) : [];
+    expect(hints.map(hint => hint.includes("start_quiz"))).toEqual([true, false]);
   });
 
   it("says how much of a long paste the model sees", async () => {
@@ -141,5 +149,70 @@ describe("buildModelMessages", () => {
   it("counts dropped transcript messages before adding context", async () => {
     const messages = Array.from({ length: 25 }, (_, i) => message("user", String(i)));
     expect(await buildModelMessages({ messages })).toMatchObject({ ok: true, historyDropped: 9 });
+  });
+
+  describe("a call that never got a result", () => {
+    const usage = { inputTokens: { total: 1, noCache: 1 }, outputTokens: { total: 1, text: 1 } };
+    const replyModel = () => new MockLanguageModelV4({
+      doStream: async () => ({ stream: simulateReadableStream({ chunks: [
+        { type: "stream-start", warnings: [] },
+        { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Sure." }, { type: "text-end", id: "t" },
+        { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+      ] as never }) }),
+    });
+
+    it.each(["start_quiz", "match_job"])("does not break the message after a stopped %s", async (toolName) => {
+      const stopped = { ...message("assistant"), parts: [
+        { type: "step-start" },
+        { type: `tool-${toolName}`, toolCallId: "c1", state: "input-available", input: {} },
+      ] } as UIMessage;
+      const result = await buildModelMessages({ messages: [message("user"), stopped, message("user")] });
+      if (!result.ok) throw new Error("conversion failed");
+
+      let failure: unknown;
+      const reply = streamText({ model: replyModel(), messages: result.modelMessages, onError: ({ error }) => { failure = error; } });
+      await reply.consumeStream();
+      expect(failure).toBeUndefined();
+      expect(await reply.text).toBe("Sure.");
+      expect(JSON.stringify(result.modelMessages)).not.toContain(`"toolName":"${toolName}"`);
+    });
+
+    it.each([
+      ["approved", { approved: true }], ["cancelled", { approved: false, reason: "wrong company" }],
+    ])("keeps an %s add_job", async (_label, response) => {
+      const answered = { ...message("assistant"), parts: [
+        { type: "step-start" },
+        { type: "tool-add_job", toolCallId: "c1", state: "approval-responded", input: { title: "Dev" }, approval: { id: "ap1", ...response } },
+      ] } as UIMessage;
+      const result = await buildModelMessages({ messages: [message("user"), answered] });
+      expect(result.ok && result.modelMessages.slice(-2)).toEqual([
+        { role: "assistant", content: [
+          { type: "tool-call", toolCallId: "c1", toolName: "add_job", input: { title: "Dev" }, providerExecuted: undefined },
+          expect.objectContaining({ type: "tool-approval-request", approvalId: "ap1", toolCallId: "c1" }),
+        ] },
+        { role: "tool", content: expect.arrayContaining([
+          expect.objectContaining({ type: "tool-approval-response", approvalId: "ap1", ...response }),
+        ]) },
+      ]);
+    });
+  });
+
+  it("sends a short version of a quiz and counts only that against the budget", async () => {
+    const question = {
+      question: "What is one?", options: ["a", "b", "c", "d"], correct: 1, explanation: "Because.",
+      topic: "Testing", difficulty: "Easy", skills: ["Testing"],
+    };
+    const output = { status: "ok", jobTitle: "Engineer", company: "Acme", questionCount: 1, requested: 10 };
+    const quiz = { ...message("assistant"), parts: [
+      { type: "data-quiz", id: "c1", data: { job: { id: "j1", title: "Engineer", company: "Acme" }, target: 10, questions: [question] } },
+      { type: "tool-start_quiz", toolCallId: "c1", state: "output-available", input: {}, output },
+      { type: "data-quiz-progress", id: "c1", data: {
+        rev: 2, phase: "results", answers: [{ q: 0, pick: 3 }], total: 1, missed: [0], unticked: [],
+      } },
+    ] } as UIMessage;
+    expect(await outputs([message("user"), quiz, message("user")])).toEqual([{ type: "json", value: {
+      ...output, finished: true, answered: 1, correct: 0,
+      missed: [{ question: "What is one?", userAnswer: "d", correctAnswer: "b", explanation: "Because." }],
+    } }]);
   });
 });

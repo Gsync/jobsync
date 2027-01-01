@@ -74,7 +74,7 @@ import {
 } from "@/lib/agent/prompt";
 import { APP_CONSTANTS } from "@/lib/constants";
 import { AGENT_CHAT_TERMINAL_TOOLS } from "@/lib/agent/registry";
-import { AGENT_PASTE_PART_TYPE } from "@/models/agent.model";
+import { AGENT_PASTE_PART_TYPE, quizSaveInvokeParts } from "@/models/agent.model";
 
 // signal is not optional on a real Request — the route composes the turn's
 // abort signal from it so a client disconnect stops generation.
@@ -327,6 +327,7 @@ describe("POST /api/ai/chat", () => {
       "match_job",
       "generate_cover_letter",
       "add_question",
+      "start_quiz",
     ]);
   });
 
@@ -480,6 +481,36 @@ describe("POST /api/ai/chat", () => {
     expect(abortSignal.aborted).toBe(false);
     controller.abort();
     expect(abortSignal.aborted).toBe(true);
+  });
+
+  describe("adding from a quiz", () => {
+    const questions = [{ question: "Why Postgres?", answer: "Joins and constraints." }];
+    const click = { id: "k1", role: "user", parts: quizSaveInvokeParts("Add 1", questions, "click_1") };
+    const stored = {
+      id: "a1",
+      role: "assistant" as const,
+      parts: [{
+        type: "tool-add_question" as const,
+        toolCallId: "click_1",
+        state: "output-available" as const,
+        input: { questions },
+        output: { items: [{ index: 1, question: "Why Postgres?", status: "saved" }] },
+      }],
+    };
+
+    it("tells the tools the click came from a quiz", async () => {
+      await (await POST(req({ messages: [click] }))).text().catch(() => {});
+      expect(buildAgentTools).toHaveBeenCalledWith(expect.objectContaining({ fromQuiz: true }));
+    });
+
+    // Continue after Stop sends the same click again
+    it("writes nothing when the click's result is already stored", async () => {
+      vi.mocked(getChatConversation).mockResolvedValue({ success: true, data: [click as any, stored] });
+      const body = await (await POST(req({ messages: [click] }))).text();
+      expect(body).toContain('"status":"saved"');
+      expect(buildAgentTools).not.toHaveBeenCalled();
+      expect(saveChatConversation).not.toHaveBeenCalled();
+    });
   });
 
   describe("turn deadline", () => {

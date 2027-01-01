@@ -8,6 +8,7 @@ const chat = {
   sendMessage: vi.fn(),
   clear: vi.fn(async () => {}),
   approvalPending: false,
+  quiz: { atRisk: false },
 };
 vi.mock("@/components/agent/AgentChatProvider", () => ({
   useAgentChat: () => chat,
@@ -50,6 +51,7 @@ describe("ResumeContainer — Review button", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     chat.approvalPending = false;
+    chat.quiz = { atRisk: false };
     chat.clear.mockImplementation(async () => {});
   });
 
@@ -114,5 +116,20 @@ describe("ResumeContainer — Review button", () => {
     expect(chat.clear).not.toHaveBeenCalled();
     expect(chat.sendMessage).not.toHaveBeenCalled();
     expect(chat.open).not.toHaveBeenCalled();
+  });
+
+  it("warns before clearing an unfinished quiz, and cancel keeps it", async () => {
+    chat.quiz = { atRisk: true };
+    render(<ResumeContainer resume={resume} defaultResumeId={null} />);
+    await clickReview();
+    expect(screen.getByText(/unfinished or has missed questions/i)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(chat.clear).not.toHaveBeenCalled();
+    expect(chat.sendMessage).not.toHaveBeenCalled();
+
+    await clickReview();
+    await userEvent.click(screen.getByRole("button", { name: /clear and review/i }));
+    expect(chat.sendMessage).toHaveBeenCalled();
   });
 });

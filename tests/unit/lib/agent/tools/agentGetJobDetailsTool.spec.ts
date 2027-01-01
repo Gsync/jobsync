@@ -41,6 +41,7 @@ const toolCtx = {
   modelName: "qwen3.5:9b",
   writer: { write: () => {}, merge: () => {}, onError: undefined } as any,
   nestedGuard: { running: false, elapsedMs: 0 },
+  quizAsked: () => [],
 };
 
 describe("get_job_details agent tool", () => {

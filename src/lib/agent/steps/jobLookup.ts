@@ -1,6 +1,7 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import prisma from "@/lib/db";
 import { APP_CONSTANTS } from "@/lib/constants";
+import { isButtonClick } from "@/lib/agent/memory/paste";
 import type { AgentJobChoice, AgentJobSource } from "@/models/agent.model";
 import type { JobResponse } from "@/models/job.model";
 
@@ -44,7 +45,7 @@ export function findChatAddedJobId(messages: UIMessage[]): string | undefined {
   let userMessagesSeen = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message?.role === "user") {
+    if (message?.role === "user" && !isButtonClick(message)) {
       userMessagesSeen++;
       if (userMessagesSeen > APP_CONSTANTS.AGENT_CHAT_ADDED_JOB_ACTIVE_USER_MESSAGES) {
         return undefined;
